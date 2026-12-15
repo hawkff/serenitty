@@ -456,7 +456,7 @@ Based on Chromium 133.0.6943.49
 diff --git a/DEPS b/DEPS
 --- a/DEPS
 +++ b/DEPS
-@@ -305,6 +305,7 @@ vars = {
+@@ -311,6 +311,7 @@ vars = {
    'download_libvpx_testdata': False,
  
    'android_git': 'https://android.googlesource.com',
@@ -464,10 +464,10 @@ diff --git a/DEPS b/DEPS
    'aomedia_git': 'https://aomedia.googlesource.com',
    'boringssl_git': 'https://boringssl.googlesource.com',
    'chrome_git': 'https://chrome-internal.googlesource.com',
-@@ -557,6 +558,11 @@ vars = {
+@@ -563,6 +564,11 @@ vars = {
    # the commit queue can handle CLs rolling clusterfuzz-data
    # and whatever else without interference from each other.
-   'clusterfuzz_data_revision':'db1fa22b3f283ddc2cbe9263651ba48fa5625d8e',
+   'clusterfuzz_data_revision':'9b936f40fd375a914d88c973e0a638c6838f5540',
 +
 +  # Three lines of non-changing comments so that
 +  # the commit queue can handle CLs rolling feed
@@ -476,7 +476,7 @@ diff --git a/DEPS b/DEPS
    # Three lines of non-changing comments so that
    # the commit queue can handle CLs rolling agents-internal
    # and whatever else without interference from each other.
-@@ -1772,6 +1778,10 @@ deps = {
+@@ -1828,6 +1834,10 @@ deps = {
      'condition': 'checkout_android and checkout_src_internal',
    },
  
@@ -485,7 +485,7 @@ diff --git a/DEPS b/DEPS
 +  },
 +
    'src/docs/website': {
-     'url': Var('chromium_git') + '/website.git' + '@' + 'd8303f620f61ba5c155466d46501d1c3e096c699',
+     'url': Var('chromium_git') + '/website.git' + '@' + '24c8d8555d0ce70422a9d0ea33d275ed84cad82a',
    },
 diff --git a/LICENSE b/LICENSE
 --- a/LICENSE
@@ -552,7 +552,7 @@ diff --git a/base/threading/thread_restrictions.h b/base/threading/thread_restri
  namespace ash {
  class LoginEventRecorder;
  class StartupCustomizationDocument;
-@@ -682,6 +689,8 @@ class BASE_EXPORT ScopedAllowBlocking {
+@@ -679,6 +686,8 @@ class BASE_EXPORT ScopedAllowBlocking {
    friend class ::ProfileIOSDirectoryBuilder;
  #endif
  
@@ -564,7 +564,7 @@ diff --git a/base/threading/thread_restrictions.h b/base/threading/thread_restri
 diff --git a/base/trace_event/builtin_categories.h b/base/trace_event/builtin_categories.h
 --- a/base/trace_event/builtin_categories.h
 +++ b/base/trace_event/builtin_categories.h
-@@ -144,6 +144,7 @@ PERFETTO_DEFINE_CATEGORIES_IN_NAMESPACE_WITH_ATTRS(
+@@ -143,6 +143,7 @@ PERFETTO_DEFINE_CATEGORIES_IN_NAMESPACE_WITH_ATTRS(
      perfetto::Category("extensions.content_verifier.debug").SetDescription(
        "Traces for the extension file (content) verification process at "
        "//extensions/browser/content_verifier.").SetTags("debug"),
@@ -26275,7 +26275,7 @@ new file mode 100644
 diff --git a/content/browser/loader/navigation_url_loader_impl.cc b/content/browser/loader/navigation_url_loader_impl.cc
 --- a/content/browser/loader/navigation_url_loader_impl.cc
 +++ b/content/browser/loader/navigation_url_loader_impl.cc
-@@ -1680,7 +1680,7 @@ void NavigationURLLoaderImpl::OnReceiveRedirect(
+@@ -1683,7 +1683,7 @@ void NavigationURLLoaderImpl::OnReceiveRedirect(
        bypass_redirect_checks = bypass_redirect_checks_;
      }
  
@@ -26298,7 +26298,7 @@ diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/b
  
  #include "content/browser/renderer_host/render_frame_host_impl.h"
  
-@@ -3985,6 +3989,12 @@ void RenderFrameHostImpl::ExecuteJavaScriptMethod(
+@@ -3964,6 +3968,12 @@ void RenderFrameHostImpl::ExecuteJavaScriptMethod(
        std::move(callback));
  }
  
@@ -26325,7 +26325,7 @@ diff --git a/content/browser/renderer_host/render_frame_host_impl.h b/content/br
  
  #ifndef CONTENT_BROWSER_RENDERER_HOST_RENDER_FRAME_HOST_IMPL_H_
  #define CONTENT_BROWSER_RENDERER_HOST_RENDER_FRAME_HOST_IMPL_H_
-@@ -529,6 +533,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
+@@ -518,6 +522,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
                                 const std::u16string& method_name,
                                 base::ListValue arguments,
                                 JavaScriptResultCallback callback) override;
@@ -26421,7 +26421,7 @@ diff --git a/content/public/test/fake_local_frame.h b/content/public/test/fake_l
  
  #ifndef CONTENT_PUBLIC_TEST_FAKE_LOCAL_FRAME_H_
  #define CONTENT_PUBLIC_TEST_FAKE_LOCAL_FRAME_H_
-@@ -89,6 +93,7 @@ class FakeLocalFrame : public blink::mojom::LocalFrame {
+@@ -91,6 +95,7 @@ class FakeLocalFrame : public blink::mojom::LocalFrame {
        RequestVideoFrameAtWithBoundsHintCallback callback) override;
    void PluginActionAt(const gfx::Point& location,
                        blink::mojom::PluginActionType action) override;
@@ -26443,7 +26443,7 @@ diff --git a/extensions/browser/api/web_request/web_request_proxying_url_loader_
  #include "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.h"
  
  #include <memory>
-@@ -515,7 +519,7 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::OnReceiveRedirect(
+@@ -517,7 +521,7 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::OnReceiveRedirect(
      AuthorizeBypassRedirectChecks();
    }
  
@@ -26513,7 +26513,7 @@ diff --git a/third_party/blink/public/mojom/frame/frame.mojom b/third_party/blin
  
  module blink.mojom;
  
-@@ -989,6 +993,10 @@ interface LocalFrame {
+@@ -1048,6 +1052,10 @@ interface LocalFrame {
    PluginActionAt(
        gfx.mojom.Point location, blink.mojom.PluginActionType action);
  
@@ -26538,7 +26538,7 @@ diff --git a/third_party/blink/public/web/web_document.h b/third_party/blink/pub
  #ifndef THIRD_PARTY_BLINK_PUBLIC_WEB_WEB_DOCUMENT_H_
  #define THIRD_PARTY_BLINK_PUBLIC_WEB_WEB_DOCUMENT_H_
  
-@@ -155,6 +159,14 @@ class BLINK_EXPORT WebDocument : public WebNode {
+@@ -154,6 +158,14 @@ class BLINK_EXPORT WebDocument : public WebNode {
        WebCssOrigin = WebCssOrigin::kAuthor,
        BackForwardCacheAware = BackForwardCacheAware::kAllow);
  
@@ -26567,7 +26567,7 @@ diff --git a/third_party/blink/renderer/core/dom/events/event_target.cc b/third_
  #include "third_party/blink/renderer/core/dom/events/event_target.h"
  
  #include <memory>
-@@ -871,7 +875,10 @@ bool EventTarget::dispatchEventForBindings(Event* event,
+@@ -911,7 +915,10 @@ bool EventTarget::dispatchEventForBindings(Event* event,
    if (!GetExecutionContext())
      return false;
  
@@ -26653,8 +26653,8 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b
  
  #include "third_party/blink/renderer/core/frame/local_frame_mojo_handler.h"
  
-@@ -376,6 +380,14 @@ LocalFrameMojoHandler::LocalFrameMojoHandler(blink::LocalFrame& frame)
-       WrapWeakPersistent(this)));
+@@ -383,6 +387,14 @@ LocalFrameMojoHandler::LocalFrameMojoHandler(blink::LocalFrame& frame)
+                     WrapWeakPersistent(this)));
  }
  
 +void LocalFrameMojoHandler::InsertAbpElemhideStylesheet(
@@ -26682,7 +26682,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h b/
  
  #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_LOCAL_FRAME_MOJO_HANDLER_H_
  #define THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_LOCAL_FRAME_MOJO_HANDLER_H_
-@@ -118,6 +122,7 @@ class LocalFrameMojoHandler
+@@ -125,6 +129,7 @@ class CORE_EXPORT LocalFrameMojoHandler
    void AddMessageToConsole(mojom::blink::ConsoleMessageLevel level,
                             const String& message,
                             bool discard_duplicates) final;
@@ -26693,7 +26693,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h b/
 diff --git a/third_party/blink/renderer/core/html/html_element.cc b/third_party/blink/renderer/core/html/html_element.cc
 --- a/third_party/blink/renderer/core/html/html_element.cc
 +++ b/third_party/blink/renderer/core/html/html_element.cc
-@@ -3802,7 +3802,13 @@ void HTMLElement::setSpellcheck(bool enable) {
+@@ -3949,7 +3949,13 @@ void HTMLElement::setSpellcheck(bool enable) {
  }
  
  void HTMLElement::click() {
@@ -26722,7 +26722,7 @@ diff --git a/third_party/blink/renderer/platform/loader/fetch/url_loader/mojo_ur
  #include "third_party/blink/renderer/platform/loader/fetch/url_loader/mojo_url_loader_client.h"
  
  #include <iterator>
-@@ -409,7 +413,7 @@ void MojoURLLoaderClient::OnReceiveRedirect(
+@@ -554,7 +558,7 @@ void MojoURLLoaderClient::OnReceiveRedirect(
    // since the redirect target is never loaded or executed.
    bool is_manual_redirect = response_head->response_type ==
                              network::mojom::FetchResponseType::kOpaqueRedirect;
@@ -27372,7 +27372,7 @@ diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_
  # This file is used to assign starting resource ids for resources and strings
  # used by Chromium.  This is done to ensure that resource ids are unique
  # across all the grd files.  If you are adding a new grd file, please add
-@@ -1427,6 +1431,14 @@
+@@ -1428,6 +1432,14 @@
    "components/user_scripts/browser/resources/browser_resources.grd": {
      "includes": [7625],
    },
@@ -27401,7 +27401,7 @@ diff --git a/tools/metrics/histograms/metadata/extensions/enums.xml b/tools/metr
  -->
  
  <!--
-@@ -215,7 +219,7 @@ Called by update_extension_histograms.py.-->
+@@ -216,7 +220,7 @@ Called by update_extension_histograms.py.-->
    <int value="19" label="APP_WINDOW_ON_MAXIMIZED"/>
    <int value="20" label="APP_WINDOW_ON_MINIMIZED"/>
    <int value="21" label="APP_WINDOW_ON_RESTORED"/>
@@ -27410,7 +27410,7 @@ diff --git a/tools/metrics/histograms/metadata/extensions/enums.xml b/tools/metr
    <int value="23" label="DELETED_AUDIO_MODEM_ON_TRANSMIT_FAIL"/>
    <int value="24" label="DELETED_AUDIO_ON_DEVICE_CHANGED"/>
    <int value="25" label="AUDIO_ON_DEVICES_CHANGED"/>
-@@ -3348,6 +3352,8 @@ Called by update_extension_permission.py.-->
+@@ -3354,6 +3358,8 @@ Called by update_extension_permission.py.-->
    <int value="273" label="kPublicSuffix"/>
    <int value="274" label="kEnterpriseWebrtc"/>
    <int value="275" label="kMimeTypesHandlerPdf"/>

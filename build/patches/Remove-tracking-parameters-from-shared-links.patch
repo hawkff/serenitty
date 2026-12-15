@@ -29,10 +29,10 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../chrome/browser/ChromeTabbedActivity.java  |   3 +-
  .../ChromeContextMenuPopulator.java           |   4 +-
  .../CustomTabsShareBroadcastReceiver.java     |   2 +
- .../browser/history/HistoryManager.java       |   9 +-
  .../bookmarks/BookmarkManagerMediator.java    |   4 +-
  .../bookmarks/BookmarkToolbarMediator.java    |   3 +-
  .../download/home/list/ShareUtils.java        |   3 +-
+ .../browser/history/HistoryManager.java       |   9 +-
  .../browser/omnibox/UrlBarMediator.java       |  31 ++-
  .../omnibox/UrlBarMediatorUnitTest.java       |  50 +++++
  ...tracking-parameters-from-shared-links.grdp |   9 +
@@ -88,15 +88,15 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences_cromite.xml b/chrom
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -430,6 +430,7 @@ import org.chromium.content_public.common.ContentSwitches;
+@@ -429,6 +429,7 @@ import org.chromium.content_public.common.ContentSwitches;
  import org.chromium.ui.base.ActivityWindowAndroid;
  import org.chromium.ui.base.Clipboard;
  import org.chromium.ui.base.DeviceFormFactor;
 +import org.chromium.ui.base.LinkCleaner;
  import org.chromium.ui.base.PageTransition;
  import org.chromium.ui.base.SelectFileDialog;
- import org.chromium.ui.base.WindowAndroid;
-@@ -4636,7 +4637,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+ import org.chromium.ui.base.UiAndroidFeatureList;
+@@ -4700,7 +4701,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              Clipboard.getInstance()
                      .setText(
                              currentTab.getTitle(),
@@ -116,7 +116,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
  import org.chromium.ui.base.WindowAndroid;
  import org.chromium.ui.listmenu.ListItemType;
  import org.chromium.ui.listmenu.ListMenuItemProperties;
-@@ -1147,7 +1148,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -1183,7 +1184,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
              copyLinkUrlIfAllowedByPolicy(
                      () ->
                              mItemDelegate.onSaveToClipboard(
@@ -145,32 +145,6 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Cust
          Intent shareIntent = new Intent(Intent.ACTION_SEND);
          shareIntent.setType("text/plain");
          shareIntent.putExtra(Intent.EXTRA_TEXT, url);
-diff --git a/chrome/android/java/src/org/chromium/chrome/browser/history/HistoryManager.java b/chrome/android/java/src/org/chromium/chrome/browser/history/HistoryManager.java
---- a/chrome/android/java/src/org/chromium/chrome/browser/history/HistoryManager.java
-+++ b/chrome/android/java/src/org/chromium/chrome/browser/history/HistoryManager.java
-@@ -59,6 +59,7 @@ import org.chromium.ui.base.ActivityResultTracker;
- import org.chromium.ui.base.Clipboard;
- import org.chromium.ui.base.DeviceFormFactor;
- import org.chromium.ui.base.DeviceInput;
-+import org.chromium.ui.base.LinkCleaner;
- import org.chromium.ui.base.WindowAndroid;
- import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
- import org.chromium.ui.modaldialog.ModalDialogManager;
-@@ -391,7 +392,13 @@ public class HistoryManager
-         } else if (item.getItemId() == R.id.selection_mode_copy_link) {
-             mUmaRecorder.recordCopyLink(mIsSearching);
-             Clipboard.getInstance()
--                    .setText(mSelectionDelegate.getSelectedItemsAsList().get(0).getUrl().getSpec());
-+                    .setText(
-+                            LinkCleaner.cleanIfEnabled(
-+                                    mSelectionDelegate
-+                                            .getSelectedItemsAsList()
-+                                            .get(0)
-+                                            .getUrl()
-+                                            .getSpec()));
-             mSelectionDelegate.clearSelection();
-             Snackbar snackbar =
-                     Snackbar.make(
 diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkManagerMediator.java b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkManagerMediator.java
 --- a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkManagerMediator.java
 +++ b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkManagerMediator.java
@@ -182,7 +156,7 @@ diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/brows
  import org.chromium.ui.listmenu.ListMenu;
  import org.chromium.ui.listmenu.ListMenuItemProperties;
  import org.chromium.ui.modaldialog.ModalDialogManager;
-@@ -2059,7 +2060,8 @@ class BookmarkManagerMediator
+@@ -2076,7 +2077,8 @@ class BookmarkManagerMediator
                          BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmarkId);
                          assumeNonNull(bookmarkItem);
                          if (!bookmarkItem.isFolder()) {
@@ -203,7 +177,7 @@ diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/brows
  import org.chromium.ui.modelutil.PropertyModel;
  
  import java.util.List;
-@@ -268,7 +269,7 @@ class BookmarkToolbarMediator
+@@ -285,7 +286,7 @@ class BookmarkToolbarMediator
              assert selectedItems.size() == 1;
              BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(selectedItems.get(0));
              assumeNonNull(bookmarkItem);
@@ -232,6 +206,32 @@ diff --git a/chrome/browser/download/internal/android/java/src/org/chromium/chro
              }
          }
  
+diff --git a/chrome/browser/history/java/src/org/chromium/chrome/browser/history/HistoryManager.java b/chrome/browser/history/java/src/org/chromium/chrome/browser/history/HistoryManager.java
+--- a/chrome/browser/history/java/src/org/chromium/chrome/browser/history/HistoryManager.java
++++ b/chrome/browser/history/java/src/org/chromium/chrome/browser/history/HistoryManager.java
+@@ -52,6 +52,7 @@ import org.chromium.components.search_engines.TemplateUrl;
+ import org.chromium.components.user_prefs.UserPrefs;
+ import org.chromium.ui.base.ActivityResultTracker;
+ import org.chromium.ui.base.Clipboard;
++import org.chromium.ui.base.LinkCleaner;
+ import org.chromium.ui.base.DeviceFormFactor;
+ import org.chromium.ui.base.DeviceInput;
+ import org.chromium.ui.base.WindowAndroid;
+@@ -432,7 +433,13 @@ public class HistoryManager
+         } else if (item.getItemId() == R.id.selection_mode_copy_link) {
+             mUmaRecorder.recordCopyLink(mIsSearching);
+             Clipboard.getInstance()
+-                    .setText(mSelectionDelegate.getSelectedItemsAsList().get(0).getUrl().getSpec());
++                    .setText(
++                            LinkCleaner.cleanIfEnabled(
++                                    mSelectionDelegate
++                                            .getSelectedItemsAsList()
++                                            .get(0)
++                                            .getUrl()
++                                            .getSpec()));
+             mSelectionDelegate.clearSelection();
+             Snackbar snackbar =
+                     Snackbar.make(
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarMediator.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarMediator.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarMediator.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarMediator.java
@@ -251,7 +251,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.ui.modelutil.PropertyModel;
  import org.chromium.url.GURL;
  
-@@ -438,12 +440,15 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
+@@ -480,12 +482,15 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
  
      @Override
      public @Nullable String getReplacementCutCopyText(String currentText, TextSelection selection) {
@@ -269,7 +269,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  
          if (minSel != 0) return null;
  
-@@ -478,10 +483,28 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
+@@ -520,10 +525,28 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
          // URL and keep any further modifications by the user.
          if (!currentText.startsWith(formattedUrlLocation)
                  || maxSel < formattedUrlLocation.length()) {
@@ -412,7 +412,7 @@ diff --git a/components/browser_ui/share/android/java/src/org/chromium/component
 diff --git a/ui/android/BUILD.gn b/ui/android/BUILD.gn
 --- a/ui/android/BUILD.gn
 +++ b/ui/android/BUILD.gn
-@@ -419,6 +419,7 @@ android_library("ui_no_recycler_view_java") {
+@@ -418,6 +418,7 @@ android_library("ui_no_recycler_view_java") {
      "java/src/org/chromium/ui/base/IntentRequestTracker.java",
      "java/src/org/chromium/ui/base/IntentRequestTrackerImpl.java",
      "java/src/org/chromium/ui/base/KeyNavigationUtil.java",
@@ -420,7 +420,7 @@ diff --git a/ui/android/BUILD.gn b/ui/android/BUILD.gn
      "java/src/org/chromium/ui/base/LocalizationUtils.java",
      "java/src/org/chromium/ui/base/MaterialDatePickerProvider.java",
      "java/src/org/chromium/ui/base/MimeTypeUtils.java",
-@@ -805,6 +806,7 @@ robolectric_library("ui_android_junit_tests") {
+@@ -808,6 +809,7 @@ robolectric_library("ui_android_junit_tests") {
      "junit/src/org/chromium/ui/base/DeviceInputTest.java",
      "junit/src/org/chromium/ui/base/EventForwarderTest.java",
      "junit/src/org/chromium/ui/base/EventOffsetHandlerTest.java",
@@ -431,7 +431,7 @@ diff --git a/ui/android/BUILD.gn b/ui/android/BUILD.gn
 diff --git a/ui/android/java/src/org/chromium/ui/base/ClipboardImpl.java b/ui/android/java/src/org/chromium/ui/base/ClipboardImpl.java
 --- a/ui/android/java/src/org/chromium/ui/base/ClipboardImpl.java
 +++ b/ui/android/java/src/org/chromium/ui/base/ClipboardImpl.java
-@@ -853,7 +853,7 @@ public class ClipboardImpl extends Clipboard
+@@ -872,7 +872,7 @@ public class ClipboardImpl extends Clipboard
                  new ClipData(
                          "url",
                          new String[] {URL_MIME_TYPE, PLAIN_TEXT_MIME_TYPE},

@@ -60,7 +60,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -3336,6 +3336,7 @@ source_set("browser") {
+@@ -3362,6 +3362,7 @@ source_set("browser") {
        "//components/storage_monitor",
        "//components/ui_metrics",
        "//components/unexportable_keys",
@@ -71,7 +71,7 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -259,6 +259,7 @@
+@@ -250,6 +250,7 @@
  #include "sandbox/policy/features.h"
  #include "sandbox/policy/switches.h"
  #include "services/device/public/cpp/device_features.h"
@@ -82,8 +82,8 @@ diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 diff --git a/chrome/browser/download/android/download_controller.cc b/chrome/browser/download/android/download_controller.cc
 --- a/chrome/browser/download/android/download_controller.cc
 +++ b/chrome/browser/download/android/download_controller.cc
-@@ -226,6 +226,35 @@ ui::WindowAndroid* GetCurrentWindow() {
-   return nullptr;
+@@ -246,6 +246,35 @@ bool HasMultipleLiveTabbedModels(const Profile* profile) {
+   return count > 1;
  }
  
 +const net::NetworkTrafficAnnotationTag traffic_annotation =
@@ -118,7 +118,7 @@ diff --git a/chrome/browser/download/android/download_controller.cc b/chrome/bro
  }  // namespace
  
  // static
-@@ -272,7 +301,7 @@ static void JNI_DownloadController_DownloadUrl(
+@@ -292,7 +321,7 @@ void DownloadController::DownloadUrl(const std::string& url,
      std::unique_ptr<download::DownloadUrlParameters> dl_params =
          content::DownloadRequestUtils::CreateDownloadForWebContentsMainFrame(
              web_contents, GURL(url),
@@ -127,7 +127,7 @@ diff --git a/chrome/browser/download/android/download_controller.cc b/chrome/bro
      dl_params->set_content_initiated(false);
      dl_params->set_download_source(download::DownloadSource::TOOLBAR_MENU);
      download_manager->DownloadUrl(std::move(dl_params));
-@@ -302,8 +331,7 @@ static void JNI_DownloadController_DownloadLocalFile(
+@@ -322,8 +351,7 @@ void DownloadController::DownloadLocalFile(const std::string& url,
  
    std::unique_ptr<download::DownloadUrlParameters> dl_params =
        content::DownloadRequestUtils::CreateDownloadForWebContentsMainFrame(
@@ -140,7 +140,7 @@ diff --git a/chrome/browser/download/android/download_controller.cc b/chrome/bro
 diff --git a/chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.cc b/chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.cc
 --- a/chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.cc
 +++ b/chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.cc
-@@ -243,13 +243,43 @@ void DuplicateCheckDone(const GURL& url,
+@@ -245,13 +245,43 @@ void DuplicateCheckDone(const GURL& url,
        base::BindOnce(&OnDuplicateDialogConfirmed, std::move(callback)));
  }
  
@@ -310,12 +310,12 @@ new file mode 100644
 diff --git a/net/BUILD.gn b/net/BUILD.gn
 --- a/net/BUILD.gn
 +++ b/net/BUILD.gn
-@@ -1279,6 +1279,7 @@ component("net") {
+@@ -1338,6 +1338,7 @@ component("net") {
      "//components/unexportable_keys",
      "//components/network_session_configurator/common",
      "//net/http:transport_security_state_generated_files",
 +    "//services/firewall/public:firewall_builders",
-     "//third_party/rust/sfv/v0_15/wrapper",
+     "//third_party/rust/sfv/v0_16/wrapper",
      "//third_party/simdutf",
    ]
 diff --git a/net/traffic_annotation/network_traffic_annotation.h b/net/traffic_annotation/network_traffic_annotation.h
@@ -335,7 +335,7 @@ diff --git a/net/traffic_annotation/network_traffic_annotation.h b/net/traffic_a
 diff --git a/net/url_request/url_request_http_job.cc b/net/url_request/url_request_http_job.cc
 --- a/net/url_request/url_request_http_job.cc
 +++ b/net/url_request/url_request_http_job.cc
-@@ -426,6 +426,9 @@ URLRequestHttpJob::URLRequestHttpJob(
+@@ -432,6 +432,9 @@ URLRequestHttpJob::URLRequestHttpJob(
      : URLRequestJob(request),
        http_user_agent_settings_(http_user_agent_settings) {
    ResetTimer();
@@ -345,7 +345,7 @@ diff --git a/net/url_request/url_request_http_job.cc b/net/url_request/url_reque
  }
  
  URLRequestHttpJob::~URLRequestHttpJob() {
-@@ -685,6 +688,18 @@ void URLRequestHttpJob::MaybeStartTransactionInternal(int result) {
+@@ -710,6 +713,18 @@ void URLRequestHttpJob::MaybeStartTransactionInternal(int result) {
  void URLRequestHttpJob::StartTransactionInternal() {
    DCHECK(!override_response_headers_);
  
@@ -367,15 +367,15 @@ diff --git a/net/url_request/url_request_http_job.cc b/net/url_request/url_reque
 diff --git a/net/url_request/url_request_http_job.h b/net/url_request/url_request_http_job.h
 --- a/net/url_request/url_request_http_job.h
 +++ b/net/url_request/url_request_http_job.h
-@@ -29,6 +29,7 @@
- #include "net/http/http_request_info.h"
+@@ -31,6 +31,7 @@
+ #include "net/net_buildflags.h"
  #include "net/socket/connection_attempts.h"
  #include "net/url_request/url_request_job.h"
 +#include "services/firewall/public/firewall_service.h"
  
  #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
- #include "net/device_bound_sessions/session_service.h"
-@@ -82,6 +83,8 @@ class NET_EXPORT_PRIVATE URLRequestHttpJob : public URLRequestJob {
+ #include "net/device_bound_sessions/session_error.h"
+@@ -85,6 +86,8 @@ class NET_EXPORT_PRIVATE URLRequestHttpJob : public URLRequestJob {
  
    RequestPriority priority() const { return priority_; }
  
@@ -457,8 +457,8 @@ new file mode 100644
 +static_library("firewall_builders") {
 +  sources = get_target_outputs(":gen_firewall_builders")
 +
++  public_deps = [ ":gen_firewall_builders" ]
 +  deps = [
-+    ":gen_firewall_builders",
 +    ":firewall_cpp",
 +    "//base",
 +  ]
@@ -1686,7 +1686,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
  #include "services/network/brokered_client_socket_factory.h"
  #include "services/network/connection_change_observer.h"
  #include "services/network/cookie_manager.h"
-@@ -2461,6 +2462,9 @@ void NetworkContext::OnNewSCTAuditingReportSent() {
+@@ -2555,6 +2556,9 @@ void NetworkContext::OnNewSCTAuditingReportSent() {
  void NetworkContext::CreateUDPSocket(
      mojo::PendingReceiver<mojom::UDPSocket> receiver,
      mojo::PendingRemote<mojom::UDPSocketListener> listener) {
@@ -1696,7 +1696,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateUDPSocket(std::move(receiver), std::move(listener));
  }
  
-@@ -2475,6 +2479,17 @@ void NetworkContext::CreateRestrictedUDPSocket(
+@@ -2569,6 +2573,17 @@ void NetworkContext::CreateRestrictedUDPSocket(
      bool allow_source_specific_multicast,
      CreateRestrictedUDPSocketCallback callback) {
    // SimpleHostResolver is transitively owned by |this|.
@@ -1714,7 +1714,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateRestrictedUDPSocket(
        addr, mode, traffic_annotation, std::move(params), std::move(receiver),
        std::move(listener), SimpleHostResolver::Create(this), allow_multicast,
-@@ -2487,6 +2502,17 @@ void NetworkContext::CreateTCPServerSocket(
+@@ -2581,6 +2596,17 @@ void NetworkContext::CreateTCPServerSocket(
      const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
      mojo::PendingReceiver<mojom::TCPServerSocket> receiver,
      CreateTCPServerSocketCallback callback) {
@@ -1732,7 +1732,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateTCPServerSocket(
        local_addr, std::move(options),
        static_cast<net::NetworkTrafficAnnotationTag>(traffic_annotation),
-@@ -2501,6 +2527,21 @@ void NetworkContext::CreateTCPConnectedSocket(
+@@ -2595,6 +2621,21 @@ void NetworkContext::CreateTCPConnectedSocket(
      mojo::PendingReceiver<mojom::TCPConnectedSocket> receiver,
      mojo::PendingRemote<mojom::SocketObserver> observer,
      CreateTCPConnectedSocketCallback callback) {
@@ -1754,7 +1754,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateTCPConnectedSocket(
        local_addr, remote_addr_list, std::move(tcp_connected_socket_options),
        traffic_annotation, std::move(receiver), std::move(observer),
-@@ -2512,6 +2553,20 @@ void NetworkContext::CreateTCPBoundSocket(
+@@ -2606,6 +2647,20 @@ void NetworkContext::CreateTCPBoundSocket(
      const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
      mojo::PendingReceiver<mojom::TCPBoundSocket> receiver,
      CreateTCPBoundSocketCallback callback) {
@@ -1775,7 +1775,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateTCPBoundSocket(
        local_addr,
        static_cast<net::NetworkTrafficAnnotationTag>(traffic_annotation),
-@@ -2603,6 +2658,24 @@ void NetworkContext::CreateWebSocket(
+@@ -2697,6 +2752,24 @@ void NetworkContext::CreateWebSocket(
      const base::UnguessableToken& network_restrictions_id,
      mojom::IPAddressSpace target_address_space,
      std::optional<int64_t> target_network) {
@@ -1803,7 +1803,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
 diff --git a/services/network/public/cpp/simple_url_loader.cc b/services/network/public/cpp/simple_url_loader.cc
 --- a/services/network/public/cpp/simple_url_loader.cc
 +++ b/services/network/public/cpp/simple_url_loader.cc
-@@ -1379,6 +1379,8 @@ SimpleURLLoaderImpl::SimpleURLLoaderImpl(
+@@ -1291,6 +1291,8 @@ SimpleURLLoaderImpl::SimpleURLLoaderImpl(
        timeout_timer_(timeout_tick_clock_) {
    // Allow creation and use on different threads.
    DETACH_FROM_SEQUENCE(sequence_checker_);
@@ -1812,7 +1812,7 @@ diff --git a/services/network/public/cpp/simple_url_loader.cc b/services/network
  #if DCHECK_IS_ON()
    if (resource_request_->request_body) {
      for (const DataElement& element :
-@@ -1917,6 +1919,21 @@ void SimpleURLLoaderImpl::StartRequest(
+@@ -1801,6 +1803,21 @@ void SimpleURLLoaderImpl::StartRequest(
      resource_request_->request_body->AppendDataPipe(
          string_upload_data_pipe_getter_->GetRemoteForNewUpload());
    }
@@ -1845,7 +1845,7 @@ diff --git a/services/network/public/cpp/simple_url_loader.h b/services/network/
  
  class GURL;
  
-@@ -508,6 +509,8 @@ class COMPONENT_EXPORT(NETWORK_CPP) SimpleURLLoader {
+@@ -492,6 +493,8 @@ class COMPONENT_EXPORT(NETWORK_CPP) SimpleURLLoader {
   protected:
    SimpleURLLoader();
  
@@ -2077,7 +2077,7 @@ diff --git a/third_party/blink/renderer/platform/loader/fetch/fetch_utils.cc b/t
 diff --git a/third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader.cc b/third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader.cc
 --- a/third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader.cc
 +++ b/third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader.cc
-@@ -280,7 +280,7 @@ void URLLoader::Context::Start(
+@@ -286,7 +286,7 @@ void URLLoader::Context::Start(
            download_to_blob_registry.InitWithNewPipeAndPassReceiver());
      }
      net::NetworkTrafficAnnotationTag tag =
@@ -2086,7 +2086,7 @@ diff --git a/third_party/blink/renderer/platform/loader/fetch/url_loader/url_loa
      resource_request_sender_->SendSync(
          std::move(request), tag, loader_options, sync_load_response,
          url_loader_factory_, std::move(throttles), timeout_interval,
-@@ -293,7 +293,7 @@ void URLLoader::Context::Start(
+@@ -299,7 +299,7 @@ void URLLoader::Context::Start(
    TRACE_EVENT("loading", "URLLoader::Context::Start",
                perfetto::Flow::FromPointer(this));
    net::NetworkTrafficAnnotationTag tag =
@@ -2098,7 +2098,7 @@ diff --git a/third_party/blink/renderer/platform/loader/fetch/url_loader/url_loa
 diff --git a/tools/traffic_annotation/scripts/auditor/auditor.py b/tools/traffic_annotation/scripts/auditor/auditor.py
 --- a/tools/traffic_annotation/scripts/auditor/auditor.py
 +++ b/tools/traffic_annotation/scripts/auditor/auditor.py
-@@ -1070,6 +1070,7 @@ class ArchivedAnnotation:
+@@ -1307,6 +1307,7 @@ class ArchivedAnnotation:
      "type",
      "second_id",
      "reserved",

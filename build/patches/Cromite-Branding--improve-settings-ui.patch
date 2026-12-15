@@ -19,7 +19,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
 --- a/chrome/android/chrome_java_resources.gni
 +++ b/chrome/android/chrome_java_resources.gni
-@@ -684,7 +684,7 @@ chrome_java_resources = [
+@@ -659,7 +659,7 @@ chrome_java_resources = [
    "java/res/xml/on_startup_preferences.xml",
    "java/res/xml/personalize_google_services_preferences.xml",
    "java/res/xml/incognito_preferences.xml",
@@ -248,7 +248,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/setting
  import static org.chromium.components.content_settings.PrefNames.COOKIE_CONTROLS_MODE;
  
  import android.content.Context;
-@@ -190,7 +189,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+@@ -193,7 +192,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
      public void onCreatePreferencesCromite(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
          mPageTitle.set(getString(R.string.prefs_privacy_security));
  
@@ -257,7 +257,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/setting
  
          mSnackbar = Snackbar.make(
                          getActivity().getString(R.string.ui_relaunch_notice),
-@@ -263,7 +262,9 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+@@ -266,7 +265,9 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
  
          ChromeSwitchPreference passwordLeakTogglePref =
                  (ChromeSwitchPreference) findPreference(PREF_PASSWORD_LEAK_DETECTION);
@@ -268,7 +268,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/setting
  
          mSearchSuggestions = (ChromeSwitchPreference) findPreference(PREF_SEARCH_SUGGESTIONS);
          mSearchSuggestions.setOnPreferenceChangeListener(this);
-@@ -390,20 +391,9 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+@@ -393,12 +394,6 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
              scrollToPreference(PREF_ADVANCED_PROTECTION_INFO);
          }
  
@@ -278,7 +278,11 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/setting
 -        }
 -        recordUniversalOptOutSettingsVisibility(universalOptOutSettingsVisible);
 -
+         setUpNestedRows();
          updatePreferences();
+     }
+@@ -433,11 +428,6 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+                 && SettingsIaArmHelper.isNestedInPrivacy(MainSettings.PREF_SAFETY_HUB);
      }
  
 -    private void recordUniversalOptOutSettingsVisibility(boolean universalOptOutSettingsVisible) {
@@ -289,7 +293,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/setting
      private static boolean isAdvancedProtectionEnabled() {
          return AdvancedProtectionStatusManagerAndroidBridge.isUnderAdvancedProtection();
      }
-@@ -830,9 +820,8 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+@@ -864,9 +854,8 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
                                  frag, PREF_HTTPS_FIRST_MODE_LEGACY, textId);
                      }
  
@@ -304,10 +308,10 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/setting
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
-@@ -1026,6 +1026,8 @@ public class MainSettings extends ChromeBaseSettingsFragment
-                 public void updateDynamicPreferences(
-                         Context context, SettingsIndexData indexData, Profile profile) {
-                     indexData.removeEntry(getUniqueId(PREF_SETTINGS_PROMO_CARD));
+@@ -1150,6 +1150,8 @@ public class MainSettings extends ChromeBaseSettingsFragment
+                     } else {
+                         SettingsIaArmHelper.removeSummariesFromSearchIndex(indexData, this);
+                     }
 +                    // The Google services row is hidden, so its page is left out of search.
 +                    indexData.removeEntry(getUniqueId(PREF_GOOGLE_SERVICES));
                      if (!shouldShowAddressBarPref(context)) {

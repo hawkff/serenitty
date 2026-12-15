@@ -1,6 +1,17 @@
 {
 	"dependencies": {
-		"global-agent": "^3.0.0",
-		"webdriverio": "^8.39.0"
+		"global-agent": "^4.1.10",
+		"webdriverio": "^10.2.0"
+	},
+	"engines": {
+		"node": ">=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1"
+	},
+	"overrides": {
+		"readdir-glob": {
+			"minimatch": "^11.0.13"
+		},
+		"cheerio-select": {
+			"css-what": "^8.1.0"
+		}
 	}
 }

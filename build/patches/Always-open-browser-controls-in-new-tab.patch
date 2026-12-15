@@ -26,19 +26,19 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextM
  import org.chromium.chrome.browser.tabmodel.TabModelSelector;
  import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
  import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-@@ -364,6 +366,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
+@@ -386,6 +388,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
              @Nullable Referrer referrer,
              boolean navigateToTab,
              @Nullable AdditionalNavigationParams additionalNavigationParams) {
-+        TabBrowserControlsConstraintsHelper.get(mTab).update(BrowserControlsState.SHOWN, true);
++        TabBrowserControlsConstraintsHelper.update(mTab, BrowserControlsState.SHOWN, true);
          RecordUserAction.record("MobileNewTabOpened");
          RecordUserAction.record("LinkOpenedInNewTab");
          LoadUrlParams loadUrlParams = new LoadUrlParams(url.getSpec());
-@@ -391,6 +394,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
+@@ -413,6 +416,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
              GURL url,
              @Nullable Referrer referrer,
              @Nullable AdditionalNavigationParams additionalNavigationParams) {
-+        TabBrowserControlsConstraintsHelper.get(mTab).update(BrowserControlsState.SHOWN, true);
++        TabBrowserControlsConstraintsHelper.update(mTab, BrowserControlsState.SHOWN, true);
          RecordUserAction.record("MobileNewTabOpened");
          RecordUserAction.record("LinkOpenedInNewTab");
          LoadUrlParams loadUrlParams = new LoadUrlParams(url.getSpec());

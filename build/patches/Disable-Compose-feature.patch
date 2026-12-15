@@ -6,14 +6,14 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  chrome/browser/glic/BUILD.gn                        | 5 +++++
  chrome/browser/renderer_context_menu/BUILD.gn       | 6 +++---
- components/compose/core/browser/compose_features.cc | 3 +++
+ components/compose/core/browser/compose_features.cc | 2 ++
  components/compose/features.gni                     | 2 +-
- 4 files changed, 12 insertions(+), 4 deletions(-)
+ 4 files changed, 11 insertions(+), 4 deletions(-)
 
 diff --git a/chrome/browser/glic/BUILD.gn b/chrome/browser/glic/BUILD.gn
 --- a/chrome/browser/glic/BUILD.gn
 +++ b/chrome/browser/glic/BUILD.gn
-@@ -1460,6 +1460,11 @@ if (!is_android) {
+@@ -1610,6 +1610,11 @@ if (!is_android) {
        "//content/test:test_support",
        "//ui/display:test_support",
      ]
@@ -23,8 +23,8 @@ diff --git a/chrome/browser/glic/BUILD.gn b/chrome/browser/glic/BUILD.gn
 +      ]
 +    }
      if (enable_pdf) {
-       deps += [
-         "//chrome/browser/pdf:pdf_extension_test_utils",
+       deps += [ "//chrome/browser/pdf:pdf_extension_test_utils" ]
+     }
 diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/renderer_context_menu/BUILD.gn
 --- a/chrome/browser/renderer_context_menu/BUILD.gn
 +++ b/chrome/browser/renderer_context_menu/BUILD.gn
@@ -46,7 +46,7 @@ diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/rend
        "//chrome/browser/indigo",
      ]
    }
-@@ -407,7 +407,7 @@ if (!is_android) {
+@@ -410,7 +410,7 @@ if (!is_android) {
        ":test_support",
        "//base/test:test_support",
        "//chrome/browser",
@@ -58,11 +58,10 @@ diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/rend
 diff --git a/components/compose/core/browser/compose_features.cc b/components/compose/core/browser/compose_features.cc
 --- a/components/compose/core/browser/compose_features.cc
 +++ b/components/compose/core/browser/compose_features.cc
-@@ -76,4 +76,7 @@ BASE_FEATURE(kComposeUpfrontInputModes, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -53,4 +53,6 @@ BASE_FEATURE(kHappinessTrackingSurveysForComposeNudgeClose,
  BASE_FEATURE(kComposeHideComposeNudgesAsynchronously,
               base::FEATURE_ENABLED_BY_DEFAULT);
  
-+SET_CROMITE_FEATURE_DISABLED(kEnableCompose);
 +SET_CROMITE_FEATURE_DISABLED(kComposeEligible);
 +
  }  // namespace compose::features

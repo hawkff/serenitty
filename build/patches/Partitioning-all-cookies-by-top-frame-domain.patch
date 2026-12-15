@@ -24,20 +24,19 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  net/cookies/cookie_deletion_info.cc           |  3 +-
  net/cookies/cookie_monster.cc                 |  1 +
  net/cookies/cookie_util.cc                    |  1 +
- net/cookies/cookie_util.h                     |  2 +-
- net/cookies/parsed_cookie.h                   |  6 +++-
+ net/cookies/parsed_cookie.h                   |  3 +-
  .../sqlite/sqlite_persistent_cookie_store.cc  |  8 ++++++
  net/url_request/url_request.cc                |  3 +-
  net/url_request/url_request_http_job.cc       |  2 ++
- services/network/cookie_settings.cc           |  6 ++--
+ services/network/cookie_settings.cc           |  9 ++----
  services/network/cors/cors_url_loader.cc      |  1 +
- services/network/url_loader.cc                |  1 +
+ services/network/url_loader.cc                | 15 +---------
  .../modules/cookie_store/cookie_init.idl      |  2 +-
  .../modules/cookie_store/cookie_store.cc      |  3 ++
  .../cookie_store_delete_options.idl           |  2 +-
  ui/webui/webui_allowlist.cc                   |  1 +
  url/url_features.cc                           |  1 +
- 28 files changed, 70 insertions(+), 48 deletions(-)
+ 27 files changed, 67 insertions(+), 63 deletions(-)
  create mode 100644 cromite_flags/components/content_settings/core/common/features_cc/Partitioning-all-cookies-by-top-frame-domain.inc
  create mode 100644 cromite_flags/components/permissions/features_cc/Partitioning-all-cookies-by-top-frame-domain.inc
  create mode 100644 cromite_flags/content/public/common/content_features_cc/Partitioning-all-cookies-by-top-frame-domain.inc
@@ -47,7 +46,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3790,7 +3790,7 @@ bool ChromeContentBrowserClient::IsFullCookieAccessAllowed(
+@@ -3873,7 +3873,7 @@ bool ChromeContentBrowserClient::IsFullCookieAccessAllowed(
    scoped_refptr<content_settings::CookieSettings> cookie_settings =
        CookieSettingsFactory::GetForProfile(profile);
    if (!cookie_settings) {
@@ -59,7 +58,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/browser/net/profile_network_context_service.cc
 --- a/chrome/browser/net/profile_network_context_service.cc
 +++ b/chrome/browser/net/profile_network_context_service.cc
-@@ -1114,8 +1114,8 @@ ProfileNetworkContextService::CreateCookieManagerParams(
+@@ -1115,8 +1115,8 @@ ProfileNetworkContextService::CreateCookieManagerParams(
    // UI to interact with SameSite cookies on accounts.google.com, which is used
    // for displaying a list of available accounts on the NTP
    // (chrome://new-tab-page), etc.
@@ -70,7 +69,7 @@ diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/brow
  #if !BUILDFLAG(IS_ANDROID)
    // TODO(crbug.com/483614998): Granting Lens side panel is a temporary
    // exception to use SameSite cookies while it migrates to a <webview>
-@@ -1131,10 +1131,10 @@ ProfileNetworkContextService::CreateCookieManagerParams(
+@@ -1132,10 +1132,10 @@ ProfileNetworkContextService::CreateCookieManagerParams(
    // TODO(chlily): To be consistent with the content_settings version of
    // CookieSettings, we should probably also add kExtensionScheme to the list of
    // matching_scheme_cookies_allowed_schemes.
@@ -88,7 +87,7 @@ diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/brow
 diff --git a/chrome/browser/storage_access_api/storage_access_grant_permission_context.cc b/chrome/browser/storage_access_api/storage_access_grant_permission_context.cc
 --- a/chrome/browser/storage_access_api/storage_access_grant_permission_context.cc
 +++ b/chrome/browser/storage_access_api/storage_access_grant_permission_context.cc
-@@ -193,6 +193,7 @@ FederatedIdentityPermissionContext* IsAutograntViaFedCmAllowed(
+@@ -196,6 +196,7 @@ FederatedIdentityPermissionContext* IsAutograntViaFedCmAllowed(
      const url::Origin& embedding_origin,
      const net::SchemefulSite& embedding_site,
      const net::SchemefulSite& requesting_site) {
@@ -96,7 +95,7 @@ diff --git a/chrome/browser/storage_access_api/storage_access_grant_permission_c
    CHECK(browser_context);
    if (!rfh->IsFeatureEnabled(
            network::mojom::PermissionsPolicyFeature::kIdentityCredentialsGet)) {
-@@ -428,6 +429,12 @@ void StorageAccessGrantPermissionContext::DecidePermission(
+@@ -438,6 +439,12 @@ void StorageAccessGrantPermissionContext::DecidePermission(
      return;
    }
  
@@ -121,7 +120,7 @@ diff --git a/components/browser_ui/strings/android/site_settings.grdp b/componen
    </message>
    <message name="IDS_THIRD_PARTY_COOKIES_LINK_ROW_SUB_LABEL_DISABLED" desc="3 of 3 possible states for the Third-party cookies setting. This text appears beneath the 'Third-party cookies' button label." >
      Third-party cookies are blocked
-@@ -682,7 +682,7 @@
+@@ -679,7 +679,7 @@
      A site you visit can embed content from other sites, for example, images, ads, and text. Cookies set by these other sites are called third-party cookies.
    </message>
    <message name="IDS_WEBSITE_SETTINGS_THIRD_PARTY_COOKIES_PAGE_ALLOW_RADIO_LABEL" desc="1 of 3 options the user has to configure cookies. See the cookies page for context: chrome://settings/cookies.">
@@ -133,7 +132,7 @@ diff --git a/components/browser_ui/strings/android/site_settings.grdp b/componen
 diff --git a/components/content_settings/core/common/cookie_settings_base.cc b/components/content_settings/core/common/cookie_settings_base.cc
 --- a/components/content_settings/core/common/cookie_settings_base.cc
 +++ b/components/content_settings/core/common/cookie_settings_base.cc
-@@ -85,12 +85,6 @@ bool IsStorageAccessAllowedByPermissionsPolicy(
+@@ -83,12 +83,6 @@ bool IsStorageAccessAllowedByPermissionsPolicy(
        network::mojom::PermissionsPolicyFeature::kStorageAccessAPI, origin);
  }
  
@@ -145,8 +144,8 @@ diff --git a/components/content_settings/core/common/cookie_settings_base.cc b/c
 -
  }  // namespace
  
- 
-@@ -277,9 +271,10 @@ bool CookieSettingsBase::IsAnyStorageAccessAllowed(
+ CookieSettingsBase::CookieSettingsBase() = default;
+@@ -274,9 +268,10 @@ bool CookieSettingsBase::IsAnyStorageAccessAllowed(
      *cookie_settings = setting_with_metadata;
    }
  
@@ -159,7 +158,7 @@ diff --git a/components/content_settings/core/common/cookie_settings_base.cc b/c
           // Allow storage when --test-third-party-cookie-phaseout is used, but
           // ensure that only partitioned storage is available. This developer
           // flag is meant to simulate Chrome's behavior when 3P cookies are
-@@ -393,27 +388,12 @@ CookieSettingsBase::DecideAccess(const GURL& url,
+@@ -392,27 +387,12 @@ CookieSettingsBase::DecideAccess(const GURL& url,
          ThirdPartyCookieAllowMechanism::kAllowByGlobalSetting};
    }
  
@@ -187,10 +186,10 @@ diff --git a/components/content_settings/core/common/cookie_settings_base.cc b/c
    if (is_explicit_setting) {
      return AllowAllCookies{
          ThirdPartyCookieAllowMechanism::kAllowByExplicitSetting};
-@@ -448,7 +428,7 @@ CookieSettingsBase::GetCookieSettingInternal(
+@@ -446,7 +426,7 @@ CookieSettingsBase::GetCookieSettingInternal(
      }
      return CookieSettingWithMetadata{/*cookie_setting=*/CONTENT_SETTING_ALLOW,
-                                      /*allow_partitioned_cookies=*/true,
+                                      allow_partitioned_cookies,
 -                                     /*is_explicit_setting=*/false,
 +                                     /*is_explicit_setting=*/true,
                                       /*third_party_cookie_allow_mechanism=*/
@@ -249,7 +248,7 @@ diff --git a/extensions/browser/api/cookies/cookies_helpers.cc b/extensions/brow
 diff --git a/net/cookies/canonical_cookie.cc b/net/cookies/canonical_cookie.cc
 --- a/net/cookies/canonical_cookie.cc
 +++ b/net/cookies/canonical_cookie.cc
-@@ -1156,10 +1156,6 @@ CanonicalCookie::IsCanonicalForFromStorage(
+@@ -1115,10 +1115,6 @@ CanonicalCookie::IsCanonicalForFromStorage(
      return Fail(CanonicalizationFailure::kEmptyNameWithAmbiguousValue);
    }
  
@@ -295,18 +294,6 @@ diff --git a/net/cookies/cookie_util.cc b/net/cookies/cookie_util.cc
    if (!partition_key || CookiePartitionKey::HasNonce(partition_key)) {
      return true;
    }
-diff --git a/net/cookies/cookie_util.h b/net/cookies/cookie_util.h
---- a/net/cookies/cookie_util.h
-+++ b/net/cookies/cookie_util.h
-@@ -89,7 +89,7 @@ enum class StorageAccessStatusOutcome {
- enum class ActivateStorageAccessLoadOutcome {
-   // Applies when the `Activate-Storage-Access` header behavior is not enabled
-   // under the existing feature flags or content settings.
--  // kFailureHeaderDisabled = 0, // Deprecated (feature is always enabled).
-+  kFailureHeaderDisabled = 0, // Deprecated (feature is always enabled).
-   // Applies when a response includes the `Activate-Storage-Access: load`
-   // header, but its corresponding request either has an omitted storage access
-   // status, or has a storage access status of `none`.
 diff --git a/net/cookies/parsed_cookie.h b/net/cookies/parsed_cookie.h
 --- a/net/cookies/parsed_cookie.h
 +++ b/net/cookies/parsed_cookie.h
@@ -318,22 +305,19 @@ diff --git a/net/cookies/parsed_cookie.h b/net/cookies/parsed_cookie.h
  #include "net/base/net_export.h"
  #include "net/cookies/cookie_constants.h"
  
-@@ -85,7 +86,10 @@ class NET_EXPORT ParsedCookie {
+@@ -85,7 +86,7 @@ class NET_EXPORT ParsedCookie {
    // attribute value.
    std::pair<CookieSameSite, CookieSameSiteString> SameSite() const;
    CookiePriority Priority() const;
 -  bool IsPartitioned() const { return partitioned_index_ != 0; }
-+  bool IsPartitioned() const {
-+     if ((true)) return true;
-+     return partitioned_index_ != 0;
-+  }
-   bool HasInternalHtab() const { return internal_htab_; }
++  bool IsPartitioned() const { return true; }
    std::optional<NamelessCookieLineParseType>
    NamelessCookieLineParseTypeForMetrics() const {
+     return nameless_parse_type_;
 diff --git a/net/extras/sqlite/sqlite_persistent_cookie_store.cc b/net/extras/sqlite/sqlite_persistent_cookie_store.cc
 --- a/net/extras/sqlite/sqlite_persistent_cookie_store.cc
 +++ b/net/extras/sqlite/sqlite_persistent_cookie_store.cc
-@@ -856,6 +856,14 @@ bool SQLitePersistentCookieStore::Backend::DoInitializeDatabase() {
+@@ -860,6 +860,14 @@ bool SQLitePersistentCookieStore::Backend::DoInitializeDatabase() {
    if (!restore_old_session_cookies_)
      DeleteSessionCookiesOnStartup();
  
@@ -351,7 +335,7 @@ diff --git a/net/extras/sqlite/sqlite_persistent_cookie_store.cc b/net/extras/sq
 diff --git a/net/url_request/url_request.cc b/net/url_request/url_request.cc
 --- a/net/url_request/url_request.cc
 +++ b/net/url_request/url_request.cc
-@@ -1443,8 +1443,7 @@ StorageAccessStatusCache URLRequest::CalculateStorageAccessStatus() const {
+@@ -1446,8 +1446,7 @@ StorageAccessStatusCache URLRequest::CalculateStorageAccessStatus() const {
    // `deferred_redirect_info_` that has to be used when calculating new storage
    // access status.
    std::optional<net::cookie_util::StorageAccessStatus> storage_access_status =
@@ -364,7 +348,7 @@ diff --git a/net/url_request/url_request.cc b/net/url_request/url_request.cc
 diff --git a/net/url_request/url_request_http_job.cc b/net/url_request/url_request_http_job.cc
 --- a/net/url_request/url_request_http_job.cc
 +++ b/net/url_request/url_request_http_job.cc
-@@ -1627,6 +1627,8 @@ bool URLRequestHttpJob::NeedsAuth() {
+@@ -1767,6 +1767,8 @@ bool URLRequestHttpJob::NeedsAuth() {
  }
  
  bool URLRequestHttpJob::NeedsRetryWithStorageAccess() {
@@ -376,7 +360,7 @@ diff --git a/net/url_request/url_request_http_job.cc b/net/url_request/url_reque
 diff --git a/services/network/cookie_settings.cc b/services/network/cookie_settings.cc
 --- a/services/network/cookie_settings.cc
 +++ b/services/network/cookie_settings.cc
-@@ -42,8 +42,7 @@ namespace network {
+@@ -41,8 +41,7 @@ namespace network {
  namespace {
  
  bool ShouldApply3pcdRelatedReasons(const net::CanonicalCookie& cookie) {
@@ -386,20 +370,23 @@ diff --git a/services/network/cookie_settings.cc b/services/network/cookie_setti
  }
  
  bool IsValidType(ContentSettingsType type) {
-@@ -89,8 +88,7 @@ bool IsOriginOpaqueHttpOrHttps(
+@@ -88,10 +87,8 @@ bool IsOriginOpaqueHttpOrHttps(
  // static
  bool CookieSettings::IsCookieAllowed(const net::CanonicalCookie& cookie,
                                       const CookieSettingWithMetadata& setting) {
--  return IsAllowed(setting.cookie_setting()) ||
--         (cookie.IsPartitioned() && setting.allow_partitioned_cookies());
-+  return IsAllowed(setting.cookie_setting());
+-  if (cookie.IsPartitioned()) {
+-    return setting.allow_partitioned_cookies();
+-  }
+-  return IsAllowed(setting.cookie_setting());
++  return IsAllowed(setting.cookie_setting()) &&
++         (!cookie.IsPartitioned() || setting.allow_partitioned_cookies());
  }
  
  // static
 diff --git a/services/network/cors/cors_url_loader.cc b/services/network/cors/cors_url_loader.cc
 --- a/services/network/cors/cors_url_loader.cc
 +++ b/services/network/cors/cors_url_loader.cc
-@@ -1187,6 +1187,7 @@ bool CorsURLLoader::ShouldIncludeOriginHeader() const {
+@@ -1201,6 +1201,7 @@ bool CorsURLLoader::ShouldIncludeOriginHeader() const {
    }
  
    if (request_.credentials_mode == mojom::CredentialsMode::kInclude &&
@@ -410,14 +397,28 @@ diff --git a/services/network/cors/cors_url_loader.cc b/services/network/cors/co
 diff --git a/services/network/url_loader.cc b/services/network/url_loader.cc
 --- a/services/network/url_loader.cc
 +++ b/services/network/url_loader.cc
-@@ -2627,6 +2627,7 @@ bool URLLoader::ShouldSetLoadWithStorageAccess() const {
+@@ -2689,20 +2689,7 @@ bool URLLoader::ShouldSetLoadWithStorageAccess() const {
+       !IncludesValidLoadField(url_request_->response_headers())) {
+     return false;
+   }
+-  if (!url_request_->storage_access_status().IsSet()) {
+-    url_request_->set_storage_access_status(
+-        url_request_->CalculateStorageAccessStatus());
+-  }
+-  switch (url_request_->storage_access_status()
+-              .GetStatusForThirdPartyContext()
+-              .value_or(net::cookie_util::StorageAccessStatus::kNone)) {
+-    case net::cookie_util::StorageAccessStatus::kNone:
+-      return false;
+-    case net::cookie_util::StorageAccessStatus::kInactive:
+-    case net::cookie_util::StorageAccessStatus::kActive:
+-      return true;
+-  }
+-  NOTREACHED();
++  return false;  // Disable Activate-Storage-Access: load.
+ }
  
-   auto determine_storage_access_load_outcome =
-       [&]() -> net::cookie_util::ActivateStorageAccessLoadOutcome {
-+    if ((true)) return net::cookie_util::ActivateStorageAccessLoadOutcome::kFailureHeaderDisabled;
-     if (!url_request_->storage_access_status().IsSet()) {
-       url_request_->set_storage_access_status(
-           url_request_->CalculateStorageAccessStatus());
+ const mojom::ClientSecurityState* URLLoader::GetClientSecurityState() {
 diff --git a/third_party/blink/renderer/modules/cookie_store/cookie_init.idl b/third_party/blink/renderer/modules/cookie_store/cookie_init.idl
 --- a/third_party/blink/renderer/modules/cookie_store/cookie_init.idl
 +++ b/third_party/blink/renderer/modules/cookie_store/cookie_init.idl

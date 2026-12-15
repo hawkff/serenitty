@@ -14,12 +14,12 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../homepage/settings/HomepageSettings.java      | 12 ++++++++++++
  .../chrome/browser/metrics/LaunchMetrics.java    |  1 -
  .../browser/tabmodel/ChromeTabCreator.java       |  8 ++++++++
- .../preferences/ChromePreferenceKeys.java        |  1 +
+ .../preferences/ChromePreferenceKeys.java        |  2 ++
  .../preferences/LegacyChromePreferenceKeys.java  |  1 +
  .../android/strings/android_chrome_strings.grd   |  3 +++
  chrome/browser/ui/browser_ui_prefs.cc            |  2 ++
  chrome/common/pref_names.h                       |  4 ++++
- 13 files changed, 79 insertions(+), 4 deletions(-)
+ 13 files changed, 80 insertions(+), 4 deletions(-)
 
 diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridDialogMediator.java b/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridDialogMediator.java
 --- a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGridDialogMediator.java
@@ -32,7 +32,7 @@ diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser
  import org.chromium.components.tab_group_sync.EitherId.EitherGroupId;
  import org.chromium.components.tab_group_sync.LocalTabGroupId;
  import org.chromium.components.tab_group_sync.TabGroupSyncService;
-@@ -128,6 +129,9 @@ import java.util.Objects;
+@@ -131,6 +132,9 @@ import java.util.Objects;
  import java.util.Set;
  import java.util.function.Supplier;
  
@@ -42,7 +42,7 @@ diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser
  /**
   * A mediator for the TabGridDialog component, responsible for communicating with the components'
   * coordinator as well as managing the business logic for dialog show/hide.
-@@ -1091,9 +1095,15 @@ public class TabGridDialogMediator
+@@ -1102,9 +1106,15 @@ public class TabGridDialogMediator
              UrlConstantResolver urlConstantResolver =
                      UrlConstantResolverFactory.getForProfile(profile);
  
@@ -56,7 +56,7 @@ diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser
                      tabModel,
 -                    urlConstantResolver.getNtpUrl(),
 +                    url,
-                     tabGroupId,
+                     TabGroupId.fromOptionalToken(tabGroupId),
                      TabLaunchType.FROM_TAB_GROUP_UI);
              RecordUserAction.record(
 diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGroupUiMediator.java b/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabGroupUiMediator.java
@@ -70,7 +70,7 @@ diff --git a/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser
  import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
  import org.chromium.chrome.browser.layouts.LayoutType;
  import org.chromium.chrome.browser.profiles.Profile;
-@@ -450,10 +451,15 @@ public class TabGroupUiMediator implements BackPressHandler {
+@@ -449,10 +450,15 @@ public class TabGroupUiMediator implements BackPressHandler {
                              UrlConstantResolverFactory.getForProfile(currentTabProfile);
  
                      Tab parentTabToAttach = tabsInGroup.get(tabsInGroup.size() - 1);
@@ -105,7 +105,7 @@ diff --git a/chrome/android/java/res/xml/homepage_preferences.xml b/chrome/andro
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabGroupContextMenuCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabGroupContextMenuCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabGroupContextMenuCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabGroupContextMenuCoordinator.java
-@@ -105,6 +105,9 @@ import java.util.Objects;
+@@ -106,6 +106,9 @@ import java.util.Objects;
  import java.util.function.BiConsumer;
  import java.util.function.Supplier;
  
@@ -115,7 +115,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/over
  /**
   * A coordinator for the context menu on the tab strip by long-pressing on the group titles. It is
   * responsible for creating a list of menu items, setting up the menu and displaying the menu.
-@@ -313,9 +316,14 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tok
+@@ -322,9 +325,14 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tok
              } else if (menuId == R.id.open_new_tab_in_group) {
                  UrlConstantResolver resolver =
                          UrlConstantResolverFactory.getForProfile(tabModel.getProfile());
@@ -128,7 +128,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/over
                          tabModel,
 -                        resolver.getNtpUrl(),
 +                        url,
-                         tabGroupId,
+                         TabGroupId.fromOptionalToken(tabGroupId),
                          TabLaunchType.FROM_TAB_GROUP_UI);
                  TabStripMenuMetricsUtils.recordGroupMenuUserAction(
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/homepage/HomepageManager.java b/chrome/android/java/src/org/chromium/chrome/browser/homepage/HomepageManager.java
@@ -202,12 +202,12 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/metrics/LaunchM
          if (homepageGurl.isEmpty()) {
 -            assert !showHomeButton : "Homepage should be disabled for an empty GURL";
          }
-         LaunchMetricsJni.get()
-                 .recordHomePageLaunchMetrics(showHomeButton, homepageIsNtp, homepageGurl);
+         LaunchMetricsJni.get().recordHomePageLaunchMetrics(showHomeButton, homepageIsNtp);
+     }
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java
-@@ -25,6 +25,7 @@ import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingDelegateFact
+@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.WarmupManager;
  import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTask;
  import org.chromium.chrome.browser.compositor.CompositorViewHolder;
  import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -215,7 +215,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/Chrome
  import org.chromium.chrome.browser.incognito.IncognitoUtils;
  import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
  import org.chromium.chrome.browser.prefetch.settings.PreloadPagesState;
-@@ -610,6 +611,13 @@ public class ChromeTabCreator implements TabCreator, NeedsTabModel, NeedsTabMode
+@@ -613,6 +614,13 @@ public class ChromeTabCreator implements TabCreator, NeedsTabModel, NeedsTabMode
       */
      public @Nullable Tab launchUrl(
              String url, @TabLaunchType int type, @Nullable Intent intent, long intentTimestamp) {
@@ -232,7 +232,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/Chrome
 diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
 --- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
 +++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
-@@ -473,6 +473,7 @@ public final class ChromePreferenceKeys {
+@@ -439,6 +439,7 @@ public final class ChromePreferenceKeys {
      public static final String HOMEPAGE_USE_CHROME_NTP = "Chrome.Homepage.UseNTP";
      public static final String HOMEPAGE_USE_DEFAULT_URI = "homepage_partner_enabled";
  
@@ -240,21 +240,29 @@ diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/bro
      /** Key used to save homepage location set by enterprise policy */
      public static final String DEPRECATED_HOMEPAGE_LOCATION_POLICY =
              "Chrome.Policy.HomepageLocation";
+@@ -1330,6 +1331,7 @@ public final class ChromePreferenceKeys {
+                 HISTORY_SHOW_HISTORY_INFO,
+                 HOMEPAGE_ENABLED,
+                 HOMEPAGE_USE_DEFAULT_URI,
++                HOMEPAGE_NTP_IS_HOMEPAGE,
+                 DYNAMIC_SHORTCUTS_ADDED,
+                 LATEST_UNSUPPORTED_VERSION,
+                 LOCALE_MANAGER_AUTO_SWITCH,
 diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/LegacyChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/LegacyChromePreferenceKeys.java
 --- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/LegacyChromePreferenceKeys.java
 +++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/LegacyChromePreferenceKeys.java
-@@ -60,6 +60,7 @@ public class LegacyChromePreferenceKeys {
-                 ChromePreferenceKeys.HISTORY_SHOW_HISTORY_INFO,
-                 ChromePreferenceKeys.HOMEPAGE_ENABLED,
-                 ChromePreferenceKeys.HOMEPAGE_USE_DEFAULT_URI,
-+                ChromePreferenceKeys.HOMEPAGE_NTP_IS_HOMEPAGE,
-                 ChromePreferenceKeys.DYNAMIC_SHORTCUTS_ADDED,
-                 ChromePreferenceKeys.LATEST_UNSUPPORTED_VERSION,
-                 ChromePreferenceKeys.LOCALE_MANAGER_AUTO_SWITCH,
+@@ -92,6 +92,7 @@ final class LegacyChromePreferenceKeys {
+                 "last_bookmark_folder_id",
+                 "lightweight_first_run_flow",
+                 "locale",
++                "newtabpage_is_homepage",
+                 "notification_trigger_scheduler.next_trigger",
+                 "ntp.personalized_signin_promo_dismissed",
+                 "ntp.signin_promo_suppression_period_start",
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -1440,6 +1440,9 @@ Your Google account may have other forms of browsing history like searches and a
+@@ -1467,6 +1467,9 @@ Your Google account may have other forms of browsing history like searches and a
        <message name="IDS_CLEAR_BROWSING_DATA_TAB_PERIOD_HOUR" desc="The option to delete browsing data from the last hour.">
          Last hour
        </message>
@@ -267,7 +275,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
 diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
 --- a/chrome/browser/ui/browser_ui_prefs.cc
 +++ b/chrome/browser/ui/browser_ui_prefs.cc
-@@ -140,6 +140,8 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+@@ -138,6 +138,8 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
                                  pref_registration_flags);
    registry->RegisterBooleanPref(prefs::kPinSplitTabButton, false,
                                  pref_registration_flags);
@@ -279,7 +287,7 @@ diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_u
 diff --git a/chrome/common/pref_names.h b/chrome/common/pref_names.h
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -550,6 +550,10 @@ inline constexpr char kSplitViewDragAndDropNudgeUsedCount[] =
+@@ -562,6 +562,10 @@ inline constexpr char kSplitViewDragAndDropNudgeUsedCount[] =
  // recently used tabs.
  inline constexpr char kCtrlTabMru[] = "browser.ctrl_tab_mru";
  

@@ -3,16 +3,16 @@ Date: Sat, 9 Apr 2022 21:43:35 +0200
 Subject: Disable crash reporting
 
 ---
- chrome/browser/chrome_content_browser_client.cc          | 9 ---------
- content/browser/renderer_host/render_frame_host_impl.cc  | 2 +-
- content/browser/web_contents/web_contents_impl.cc        | 2 +-
- .../controller/javascript_call_stack_collector.cc        | 2 +-
- 4 files changed, 3 insertions(+), 12 deletions(-)
+ chrome/browser/chrome_content_browser_client.cc       |  9 ---------
+ .../browser/renderer_host/render_frame_host_impl.cc   | 11 -----------
+ content/browser/web_contents/web_contents_impl.cc     |  2 +-
+ .../controller/javascript_call_stack_collector.cc     |  2 +-
+ 4 files changed, 2 insertions(+), 22 deletions(-)
 
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3122,15 +3122,6 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+@@ -3214,15 +3214,6 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
          base::NumberToString(pid));
    }
  #endif
@@ -31,23 +31,28 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
 --- a/content/browser/renderer_host/render_frame_host_impl.cc
 +++ b/content/browser/renderer_host/render_frame_host_impl.cc
-@@ -17762,11 +17762,11 @@ void RenderFrameHostImpl::OnSameDocumentCommitProcessed(
+@@ -4780,17 +4780,6 @@ void RenderFrameHostImpl::RenderProcessGone(
+           ? PrerenderFinalStatus::kRendererProcessCrashed
+           : PrerenderFinalStatus::kRendererProcessKilled));
  
- void RenderFrameHostImpl::MaybeGenerateCrashReport(
-     const ChildProcessTerminationInfo& info) {
-+  if ((true)) return;
-   if (has_reported_crash_) {
-     return;
-   }
-   has_reported_crash_ = true;
+-  // Generate crash reports for this frame and any descendant frames hosted in
+-  // the crashed process before `owned_render_widget_host_->RendererExited()`
+-  // resets the widget's visibility state, and before `ResetChildren()` and
+-  // `RenderFrameDeleted()` destroy descendant frames (and expire their
+-  // reporting sources in `~RenderFrameHostImpl()`).
+-  ForEachRenderFrameHostImpl([&](RenderFrameHostImpl* rfh) {
+-    if (rfh->GetProcess() == GetProcess()) {
+-      crash_report::MaybeGenerate(*rfh, info);
+-    }
+-  });
 -
-   if (!last_committed_url_.SchemeIsHTTPOrHTTPS()) {
-     return;
+   if (owned_render_widget_host_) {
+     owned_render_widget_host_->RendererExited();
    }
 diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
-@@ -11525,7 +11525,7 @@ void WebContentsImpl::RendererUnresponsive(
+@@ -11626,7 +11626,7 @@ void WebContentsImpl::RendererUnresponsive(
    base::UmaHistogramEnumeration(
        "ReportingAndNEL.UnresponsiveRenderer.CrashReportOutcome", outcome);
  
@@ -59,7 +64,7 @@ diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser
 diff --git a/third_party/blink/renderer/controller/javascript_call_stack_collector.cc b/third_party/blink/renderer/controller/javascript_call_stack_collector.cc
 --- a/third_party/blink/renderer/controller/javascript_call_stack_collector.cc
 +++ b/third_party/blink/renderer/controller/javascript_call_stack_collector.cc
-@@ -97,7 +97,7 @@ void GenerateJavaScriptCallStack(v8::Isolate* isolate, void* data) {
+@@ -100,7 +100,7 @@ void GenerateJavaScriptCallStack(v8::Isolate* isolate, void* data) {
      return;
    }
    ExecutionContext* execution_context = ToExecutionContext(script_state);

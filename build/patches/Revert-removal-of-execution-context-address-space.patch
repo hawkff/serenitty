@@ -26,17 +26,19 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  ...alled_service_worker_module_script_fetcher.cc |  1 +
  .../modulescript/module_script_loader_test.cc    |  1 +
  .../modulescript/worker_module_script_fetcher.cc |  3 ++-
+ .../renderer/core/messaging/message_port_test.cc |  1 +
  .../renderer/core/workers/dedicated_worker.cc    |  1 +
  .../workers/dedicated_worker_global_scope.cc     |  4 ++++
  .../core/workers/dedicated_worker_global_scope.h |  1 +
+ .../core/workers/dedicated_worker_test.cc        |  2 +-
  .../core/workers/global_scope_creation_params.cc |  3 +++
  .../core/workers/global_scope_creation_params.h  |  7 +++++++
  .../core/workers/installed_scripts_manager.cc    | 16 ++++++++++++++++
  .../core/workers/installed_scripts_manager.h     |  5 +++++
- .../core/workers/main_thread_worklet_test.cc     |  1 +
+ .../core/workers/main_thread_worklet_test.cc     |  2 ++
  .../core/workers/shared_worker_global_scope.cc   |  6 ++++++
  .../core/workers/shared_worker_global_scope.h    |  1 +
- .../workers/threaded_worklet_messaging_proxy.cc  |  5 ++++-
+ .../workers/threaded_worklet_messaging_proxy.cc  |  1 +
  .../core/workers/threaded_worklet_test.cc        |  1 +
  .../core/workers/worker_classic_script_loader.cc |  6 +++++-
  .../core/workers/worker_classic_script_loader.h  |  6 ++++++
@@ -44,6 +46,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../renderer/core/workers/worker_global_scope.h  |  3 +++
  .../renderer/core/workers/worker_thread_test.cc  |  1 +
  .../core/workers/worker_thread_test_helper.h     |  5 +++++
+ .../workers/worklet_module_responses_map_test.cc |  1 +
  .../csspaint/paint_worklet_global_scope_proxy.cc |  2 +-
  .../modules/exported/web_embedded_worker_impl.cc |  1 +
  .../service_worker_global_scope.cc               |  9 ++++++++-
@@ -51,12 +54,12 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../webaudio/audio_worklet_global_scope_test.cc  |  1 +
  .../webaudio/audio_worklet_thread_test.cc        |  1 +
  .../worklet/worklet_thread_test_common.cc        |  2 +-
- 34 files changed, 129 insertions(+), 8 deletions(-)
+ 37 files changed, 130 insertions(+), 8 deletions(-)
 
 diff --git a/third_party/blink/renderer/core/execution_context/execution_context.cc b/third_party/blink/renderer/core/execution_context/execution_context.cc
 --- a/third_party/blink/renderer/core/execution_context/execution_context.cc
 +++ b/third_party/blink/renderer/core/execution_context/execution_context.cc
-@@ -529,6 +529,15 @@ void ExecutionContext::SetReferrerPolicy(
+@@ -534,6 +534,15 @@ void ExecutionContext::SetReferrerPolicy(
    SetInitiatorStateToken(new_initiator_state_token);
  }
  
@@ -96,7 +99,7 @@ diff --git a/third_party/blink/renderer/core/execution_context/execution_context
 diff --git a/third_party/blink/renderer/core/exported/web_shared_worker_impl.cc b/third_party/blink/renderer/core/exported/web_shared_worker_impl.cc
 --- a/third_party/blink/renderer/core/exported/web_shared_worker_impl.cc
 +++ b/third_party/blink/renderer/core/exported/web_shared_worker_impl.cc
-@@ -287,6 +287,7 @@ void WebSharedWorkerImpl::StartWorkerContext(
+@@ -329,6 +329,7 @@ void WebSharedWorkerImpl::StartWorkerContext(
        MakeGarbageCollected<WorkerClients>(),
        std::make_unique<SharedWorkerContentSettingsProxy>(
            std::move(content_settings)),
@@ -184,7 +187,7 @@ diff --git a/third_party/blink/renderer/core/loader/modulescript/installed_servi
 diff --git a/third_party/blink/renderer/core/loader/modulescript/module_script_loader_test.cc b/third_party/blink/renderer/core/loader/modulescript/module_script_loader_test.cc
 --- a/third_party/blink/renderer/core/loader/modulescript/module_script_loader_test.cc
 +++ b/third_party/blink/renderer/core/loader/modulescript/module_script_loader_test.cc
-@@ -222,6 +222,7 @@ void ModuleScriptLoaderTest::InitializeForWorklet() {
+@@ -223,6 +223,7 @@ void ModuleScriptLoaderTest::InitializeForWorklet() {
        network::mojom::ReferrerPolicy::kDefault, security_origin_.get(),
        true /* is_secure_context */, HttpsState::kModern,
        nullptr /* worker_clients */, nullptr /* content_settings_client */,
@@ -203,7 +206,7 @@ diff --git a/third_party/blink/renderer/core/loader/modulescript/worker_module_s
  #include "services/network/public/mojom/referrer_policy.mojom-blink.h"
  #include "third_party/blink/public/common/features.h"
  #include "third_party/blink/public/common/loader/network_utils.h"
-@@ -198,7 +199,7 @@ void WorkerModuleScriptFetcher::NotifyClient(
+@@ -208,7 +209,7 @@ void WorkerModuleScriptFetcher::NotifyClient(
  
      // Step 12.3-12.6 are implemented in Initialize().
      global_scope_->Initialize(
@@ -211,11 +214,22 @@ diff --git a/third_party/blink/renderer/core/loader/modulescript/worker_module_s
 +        response_url, response_referrer_policy, response.AddressSpace(),
          ParseContentSecurityPolicyHeaders(
              ContentSecurityPolicyResponseHeaders(response)),
-         // TODO(crbug.com/488090079): Plumb Document Policy in Module Workers.
+         std::move(response_document_policy),
+diff --git a/third_party/blink/renderer/core/messaging/message_port_test.cc b/third_party/blink/renderer/core/messaging/message_port_test.cc
+--- a/third_party/blink/renderer/core/messaging/message_port_test.cc
++++ b/third_party/blink/renderer/core/messaging/message_port_test.cc
+@@ -126,6 +126,7 @@ class MessagePortAudioWorkletOriginTest : public PageTestBase {
+         window->GetReferrerPolicy(), window->GetSecurityOrigin(),
+         window->IsSecureContext(), window->GetHttpsState(),
+         nullptr /* worker_clients */, nullptr /* content_settings_client */,
++        window->AddressSpace(),
+         nullptr /* inherited_trial_features */,
+         base::UnguessableToken::Create(), nullptr /* worker_settings */,
+         mojom::blink::V8CacheOptions::kDefault,
 diff --git a/third_party/blink/renderer/core/workers/dedicated_worker.cc b/third_party/blink/renderer/core/workers/dedicated_worker.cc
 --- a/third_party/blink/renderer/core/workers/dedicated_worker.cc
 +++ b/third_party/blink/renderer/core/workers/dedicated_worker.cc
-@@ -557,6 +557,7 @@ DedicatedWorker::CreateGlobalScopeCreationParams(
+@@ -628,6 +628,7 @@ DedicatedWorker::CreateGlobalScopeCreationParams(
        execution_context->GetSecurityOrigin(),
        execution_context->IsSecureContext(), execution_context->GetHttpsState(),
        MakeGarbageCollected<WorkerClients>(), CreateWebContentSettingsClient(),
@@ -226,7 +240,7 @@ diff --git a/third_party/blink/renderer/core/workers/dedicated_worker.cc b/third
 diff --git a/third_party/blink/renderer/core/workers/dedicated_worker_global_scope.cc b/third_party/blink/renderer/core/workers/dedicated_worker_global_scope.cc
 --- a/third_party/blink/renderer/core/workers/dedicated_worker_global_scope.cc
 +++ b/third_party/blink/renderer/core/workers/dedicated_worker_global_scope.cc
-@@ -235,6 +235,7 @@ const AtomicString& DedicatedWorkerGlobalScope::InterfaceName() const {
+@@ -234,6 +234,7 @@ const AtomicString& DedicatedWorkerGlobalScope::InterfaceName() const {
  void DedicatedWorkerGlobalScope::Initialize(
      const KURL& response_url,
      network::mojom::ReferrerPolicy response_referrer_policy,
@@ -234,7 +248,7 @@ diff --git a/third_party/blink/renderer/core/workers/dedicated_worker_global_sco
      Vector<network::mojom::blink::ContentSecurityPolicyPtr> response_csp,
      DocumentPolicy::DocumentPolicyBundle response_document_policy,
      const Vector<String>* /* response_origin_trial_tokens */) {
-@@ -251,6 +252,9 @@ void DedicatedWorkerGlobalScope::Initialize(
+@@ -250,6 +251,9 @@ void DedicatedWorkerGlobalScope::Initialize(
    // parsing the `Referrer-Policy` header of response."
    SetReferrerPolicy(response_referrer_policy);
  
@@ -247,7 +261,7 @@ diff --git a/third_party/blink/renderer/core/workers/dedicated_worker_global_sco
 diff --git a/third_party/blink/renderer/core/workers/dedicated_worker_global_scope.h b/third_party/blink/renderer/core/workers/dedicated_worker_global_scope.h
 --- a/third_party/blink/renderer/core/workers/dedicated_worker_global_scope.h
 +++ b/third_party/blink/renderer/core/workers/dedicated_worker_global_scope.h
-@@ -111,6 +111,7 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
+@@ -114,6 +114,7 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
    void Initialize(
        const KURL& response_url,
        network::mojom::ReferrerPolicy response_referrer_policy,
@@ -255,10 +269,22 @@ diff --git a/third_party/blink/renderer/core/workers/dedicated_worker_global_sco
        Vector<network::mojom::blink::ContentSecurityPolicyPtr> response_csp,
        DocumentPolicy::DocumentPolicyBundle response_document_policy,
        const Vector<String>* response_origin_trial_tokens) override;
+diff --git a/third_party/blink/renderer/core/workers/dedicated_worker_test.cc b/third_party/blink/renderer/core/workers/dedicated_worker_test.cc
+--- a/third_party/blink/renderer/core/workers/dedicated_worker_test.cc
++++ b/third_party/blink/renderer/core/workers/dedicated_worker_test.cc
+@@ -2996,7 +2996,7 @@ class DedicatedWorkerOpaqueOriginIsolationTest : public DedicatedWorkerTest {
+         std::move(outside_csp), mojo::NullRemote(),
+         network::mojom::ReferrerPolicy::kDefault, starter_origin.get(),
+         /*starter_secure_context=*/true, HttpsState::kModern,
+-        MakeGarbageCollected<WorkerClients>(), nullptr, nullptr,
++        MakeGarbageCollected<WorkerClients>(), nullptr, std::nullopt, nullptr,
+         base::UnguessableToken::Create(), std::move(worker_settings),
+         mojom::blink::V8CacheOptions::kDefault, nullptr, mojo::NullRemote(),
+         mojo::NullRemote(), mojo::NullRemote(), BeginFrameProviderParams(),
 diff --git a/third_party/blink/renderer/core/workers/global_scope_creation_params.cc b/third_party/blink/renderer/core/workers/global_scope_creation_params.cc
 --- a/third_party/blink/renderer/core/workers/global_scope_creation_params.cc
 +++ b/third_party/blink/renderer/core/workers/global_scope_creation_params.cc
-@@ -35,6 +35,7 @@ GlobalScopeCreationParams::GlobalScopeCreationParams(
+@@ -36,6 +36,7 @@ GlobalScopeCreationParams::GlobalScopeCreationParams(
      HttpsState starter_https_state,
      WorkerClients* worker_clients,
      std::unique_ptr<WebContentSettingsClient> content_settings_client,
@@ -266,7 +292,7 @@ diff --git a/third_party/blink/renderer/core/workers/global_scope_creation_param
      const Vector<mojom::blink::OriginTrialFeature>* inherited_trial_features,
      const base::UnguessableToken& parent_devtools_token,
      std::unique_ptr<WorkerSettings> worker_settings,
-@@ -79,6 +80,7 @@ GlobalScopeCreationParams::GlobalScopeCreationParams(
+@@ -81,6 +82,7 @@ GlobalScopeCreationParams::GlobalScopeCreationParams(
        starter_https_state(starter_https_state),
        worker_clients(worker_clients),
        content_settings_client(std::move(content_settings_client)),
@@ -274,7 +300,7 @@ diff --git a/third_party/blink/renderer/core/workers/global_scope_creation_param
        parent_devtools_token(parent_devtools_token),
        worker_settings(std::move(worker_settings)),
        v8_cache_options(v8_cache_options),
-@@ -145,6 +147,7 @@ GlobalScopeCreationParams::CreateForWorkerForTesting(
+@@ -143,6 +145,7 @@ GlobalScopeCreationParams::CreateForWorkerForTesting(
        /*starter_secure_context=*/false, CalculateHttpsState(starter_origin),
        MakeGarbageCollected<WorkerClients>(),
        /*content_settings_client=*/nullptr,
@@ -285,15 +311,15 @@ diff --git a/third_party/blink/renderer/core/workers/global_scope_creation_param
 diff --git a/third_party/blink/renderer/core/workers/global_scope_creation_params.h b/third_party/blink/renderer/core/workers/global_scope_creation_params.h
 --- a/third_party/blink/renderer/core/workers/global_scope_creation_params.h
 +++ b/third_party/blink/renderer/core/workers/global_scope_creation_params.h
-@@ -15,6 +15,7 @@
+@@ -17,6 +17,7 @@
  #include "net/storage_access_api/status.h"
  #include "services/metrics/public/cpp/ukm_source_id.h"
  #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
-+#include "services/network/public/mojom/ip_address_space.mojom-blink-forward.h"
++#include "services/network/public/mojom/ip_address_space.mojom-blink.h"
  #include "services/network/public/mojom/referrer_policy.mojom-blink-forward.h"
  #include "third_party/blink/public/common/permissions_policy/document_policy.h"
  #include "third_party/blink/public/common/tokens/tokens.h"
-@@ -66,6 +67,7 @@ struct CORE_EXPORT GlobalScopeCreationParams final {
+@@ -69,6 +70,7 @@ struct CORE_EXPORT GlobalScopeCreationParams final {
        HttpsState starter_https_state,
        WorkerClients*,
        std::unique_ptr<WebContentSettingsClient>,
@@ -301,7 +327,7 @@ diff --git a/third_party/blink/renderer/core/workers/global_scope_creation_param
        const Vector<mojom::blink::OriginTrialFeature>* inherited_trial_features,
        const base::UnguessableToken& parent_devtools_token,
        std::unique_ptr<WorkerSettings>,
-@@ -204,6 +206,11 @@ struct CORE_EXPORT GlobalScopeCreationParams final {
+@@ -208,6 +210,11 @@ struct CORE_EXPORT GlobalScopeCreationParams final {
  
    std::unique_ptr<WebContentSettingsClient> content_settings_client;
  
@@ -386,10 +412,18 @@ diff --git a/third_party/blink/renderer/core/workers/main_thread_worklet_test.cc
          OriginTrialContext::GetInheritedTrialFeatures(window).get(),
          base::UnguessableToken::Create(), nullptr /* worker_settings */,
          mojom::blink::V8CacheOptions::kDefault,
+@@ -203,6 +204,7 @@ TEST_F(MainThreadWorkletTest, HttpsStateInSandboxedHttpsFrame) {
+       window->GetReferrerPolicy(), window->GetSecurityOrigin(),
+       window->IsSecureContext(), window->GetHttpsState(),
+       nullptr /* worker_clients */, nullptr /* content_settings_client */,
++      window->AddressSpace(),
+       OriginTrialContext::GetInheritedTrialFeatures(window).get(),
+       base::UnguessableToken::Create(), nullptr /* worker_settings */,
+       mojom::blink::V8CacheOptions::kDefault,
 diff --git a/third_party/blink/renderer/core/workers/shared_worker_global_scope.cc b/third_party/blink/renderer/core/workers/shared_worker_global_scope.cc
 --- a/third_party/blink/renderer/core/workers/shared_worker_global_scope.cc
 +++ b/third_party/blink/renderer/core/workers/shared_worker_global_scope.cc
-@@ -82,6 +82,7 @@ const AtomicString& SharedWorkerGlobalScope::InterfaceName() const {
+@@ -89,6 +89,7 @@ const AtomicString& SharedWorkerGlobalScope::InterfaceName() const {
  void SharedWorkerGlobalScope::Initialize(
      const KURL& response_url,
      network::mojom::ReferrerPolicy response_referrer_policy,
@@ -397,7 +431,7 @@ diff --git a/third_party/blink/renderer/core/workers/shared_worker_global_scope.
      Vector<network::mojom::blink::ContentSecurityPolicyPtr> response_csp,
      DocumentPolicy::DocumentPolicyBundle response_document_policy,
      const Vector<String>* response_origin_trial_tokens) {
-@@ -96,6 +97,9 @@ void SharedWorkerGlobalScope::Initialize(
+@@ -103,6 +104,9 @@ void SharedWorkerGlobalScope::Initialize(
    // parsing the `Referrer-Policy` header of response."
    SetReferrerPolicy(response_referrer_policy);
  
@@ -407,7 +441,7 @@ diff --git a/third_party/blink/renderer/core/workers/shared_worker_global_scope.
    // Step 12.6. "Execute the Initialize a global object's CSP list algorithm
    // on worker global scope and response. [CSP]"
    // SharedWorkerGlobalScope inherits the outside's CSP instead of the response
-@@ -105,6 +109,8 @@ void SharedWorkerGlobalScope::Initialize(
+@@ -112,6 +116,8 @@ void SharedWorkerGlobalScope::Initialize(
    // https://fetch.spec.whatwg.org/#local-scheme
    //
    // https://w3c.github.io/webappsec-csp/#initialize-global-object-csp
@@ -419,7 +453,7 @@ diff --git a/third_party/blink/renderer/core/workers/shared_worker_global_scope.
 diff --git a/third_party/blink/renderer/core/workers/shared_worker_global_scope.h b/third_party/blink/renderer/core/workers/shared_worker_global_scope.h
 --- a/third_party/blink/renderer/core/workers/shared_worker_global_scope.h
 +++ b/third_party/blink/renderer/core/workers/shared_worker_global_scope.h
-@@ -64,6 +64,7 @@ class CORE_EXPORT SharedWorkerGlobalScope final : public WorkerGlobalScope {
+@@ -70,6 +70,7 @@ class CORE_EXPORT SharedWorkerGlobalScope final : public WorkerGlobalScope {
    void Initialize(
        const KURL& response_url,
        network::mojom::ReferrerPolicy response_referrer_policy,
@@ -430,18 +464,7 @@ diff --git a/third_party/blink/renderer/core/workers/shared_worker_global_scope.
 diff --git a/third_party/blink/renderer/core/workers/threaded_worklet_messaging_proxy.cc b/third_party/blink/renderer/core/workers/threaded_worklet_messaging_proxy.cc
 --- a/third_party/blink/renderer/core/workers/threaded_worklet_messaging_proxy.cc
 +++ b/third_party/blink/renderer/core/workers/threaded_worklet_messaging_proxy.cc
-@@ -91,7 +91,9 @@ void ThreadedWorkletMessagingProxy::Initialize(
-         starter_secure_context,
-         /*starter_https_state=*/HttpsState::kNone,
-         /*worker_clients=*/nullptr,
--        /*content_settings_client=*/nullptr, &inherited_trial_features,
-+        /*content_settings_client=*/nullptr,
-+        /*response_address_space*/network::mojom::IPAddressSpace::kUnknown,
-+        &inherited_trial_features,
-         /*parent_devtools_token=*/
-         client_provided_global_scope_creation_params->devtools_token,
-         /*worker_settings=*/nullptr,
-@@ -142,6 +144,7 @@ void ThreadedWorkletMessagingProxy::Initialize(
+@@ -74,6 +74,7 @@ void ThreadedWorkletMessagingProxy::Initialize(
            window->GetReferrerPolicy(), window->GetSecurityOrigin(),
            window->IsSecureContext(), window->GetHttpsState(), worker_clients,
            frame_client->CreateWorkerContentSettingsClient(),
@@ -452,7 +475,7 @@ diff --git a/third_party/blink/renderer/core/workers/threaded_worklet_messaging_
 diff --git a/third_party/blink/renderer/core/workers/threaded_worklet_test.cc b/third_party/blink/renderer/core/workers/threaded_worklet_test.cc
 --- a/third_party/blink/renderer/core/workers/threaded_worklet_test.cc
 +++ b/third_party/blink/renderer/core/workers/threaded_worklet_test.cc
-@@ -218,6 +218,7 @@ class ThreadedWorkletMessagingProxyForTest
+@@ -237,6 +237,7 @@ class ThreadedWorkletMessagingProxyForTest
              GetExecutionContext()->IsSecureContext(),
              GetExecutionContext()->GetHttpsState(), worker_clients,
              nullptr /* content_settings_client */,
@@ -482,7 +505,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_classic_script_loade
  
  void WorkerClassicScriptLoader::LoadSynchronously(
      ExecutionContext& execution_context,
-@@ -257,6 +260,7 @@ void WorkerClassicScriptLoader::DidReceiveResponse(
+@@ -264,6 +267,7 @@ void WorkerClassicScriptLoader::DidReceiveResponse(
    identifier_ = identifier;
    response_url_ = response.ResponseUrl();
    response_encoding_ = response.TextEncodingName();
@@ -512,7 +535,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_classic_script_loade
    const Vector<String>* OriginTrialTokens() const {
      return origin_trial_tokens_.get();
    }
-@@ -180,6 +185,7 @@ class CORE_EXPORT WorkerClassicScriptLoader final
+@@ -183,6 +188,7 @@ class CORE_EXPORT WorkerClassicScriptLoader final
    uint64_t identifier_ = 0;
    std::unique_ptr<Vector<uint8_t>> cached_metadata_;
    Member<ContentSecurityPolicy> content_security_policy_;
@@ -523,7 +546,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_classic_script_loade
 diff --git a/third_party/blink/renderer/core/workers/worker_global_scope.cc b/third_party/blink/renderer/core/workers/worker_global_scope.cc
 --- a/third_party/blink/renderer/core/workers/worker_global_scope.cc
 +++ b/third_party/blink/renderer/core/workers/worker_global_scope.cc
-@@ -641,6 +641,7 @@ void WorkerGlobalScope::DidFetchClassicScript(
+@@ -633,6 +633,7 @@ void WorkerGlobalScope::DidFetchClassicScript(
    // is set, and with the following callback steps given evaluationStatus:"
    RunClassicScript(
        classic_script_loader->ResponseURL(), response_referrer_policy,
@@ -531,7 +554,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_global_scope.cc b/th
        classic_script_loader->GetContentSecurityPolicy()
            ? mojo::Clone(classic_script_loader->GetContentSecurityPolicy()
                              ->GetParsedPolicies())
-@@ -658,6 +659,7 @@ void WorkerGlobalScope::DidFetchClassicScript(
+@@ -650,6 +651,7 @@ void WorkerGlobalScope::DidFetchClassicScript(
  void WorkerGlobalScope::RunClassicScript(
      const KURL& response_url,
      network::mojom::ReferrerPolicy response_referrer_policy,
@@ -539,7 +562,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_global_scope.cc b/th
      Vector<network::mojom::blink::ContentSecurityPolicyPtr> response_csp,
      DocumentPolicy::DocumentPolicyBundle response_document_policy,
      const Vector<String>* response_origin_trial_tokens,
-@@ -670,8 +672,9 @@ void WorkerGlobalScope::RunClassicScript(
+@@ -662,8 +664,9 @@ void WorkerGlobalScope::RunClassicScript(
    // [ServiceWorker] Step 8.1: "Set workerGlobalScope to be the result of
    // running the Setup ServiceWorkerGlobalScope algorithm with serviceWorker."
    // [spec text]
@@ -562,7 +585,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_global_scope.h b/thi
  #include "third_party/blink/public/common/tokens/tokens.h"
  #include "third_party/blink/public/mojom/loader/code_cache.mojom-blink-forward.h"
  #include "third_party/blink/public/mojom/script/script_type.mojom-blink-forward.h"
-@@ -182,6 +183,7 @@ class CORE_EXPORT WorkerGlobalScope
+@@ -179,6 +180,7 @@ class CORE_EXPORT WorkerGlobalScope
    virtual void Initialize(
        const KURL& response_url,
        network::mojom::ReferrerPolicy response_referrer_policy,
@@ -581,10 +604,10 @@ diff --git a/third_party/blink/renderer/core/workers/worker_global_scope.h b/thi
 diff --git a/third_party/blink/renderer/core/workers/worker_thread_test.cc b/third_party/blink/renderer/core/workers/worker_thread_test.cc
 --- a/third_party/blink/renderer/core/workers/worker_thread_test.cc
 +++ b/third_party/blink/renderer/core/workers/worker_thread_test.cc
-@@ -10,6 +10,7 @@
- #include "base/run_loop.h"
+@@ -13,6 +13,7 @@
  #include "base/synchronization/lock.h"
  #include "base/synchronization/waitable_event.h"
+ #include "gin/public/gin_embedders.h"
 +#include "services/network/public/mojom/ip_address_space.mojom-blink.h"
  #include "testing/gmock/include/gmock/gmock.h"
  #include "testing/gtest/include/gtest/gtest.h"
@@ -617,6 +640,17 @@ diff --git a/third_party/blink/renderer/core/workers/worker_thread_test_helper.h
      InitContentSecurityPolicyFromVector(std::move(response_csp));
      BindContentSecurityPolicyToExecutionContext();
  
+diff --git a/third_party/blink/renderer/core/workers/worklet_module_responses_map_test.cc b/third_party/blink/renderer/core/workers/worklet_module_responses_map_test.cc
+--- a/third_party/blink/renderer/core/workers/worklet_module_responses_map_test.cc
++++ b/third_party/blink/renderer/core/workers/worklet_module_responses_map_test.cc
+@@ -63,6 +63,7 @@ class WorkletModuleResponsesMapTest : public PageTestBase {
+         network::mojom::ReferrerPolicy::kDefault, security_origin_.get(),
+         true /* is_secure_context */, HttpsState::kModern,
+         nullptr /* worker_clients */, nullptr /* content_settings_client */,
++        std::nullopt,
+         nullptr /* inherited_trial_features */,
+         base::UnguessableToken::Create(), nullptr /* worker_settings */,
+         mojom::blink::V8CacheOptions::kDefault,
 diff --git a/third_party/blink/renderer/modules/csspaint/paint_worklet_global_scope_proxy.cc b/third_party/blink/renderer/modules/csspaint/paint_worklet_global_scope_proxy.cc
 --- a/third_party/blink/renderer/modules/csspaint/paint_worklet_global_scope_proxy.cc
 +++ b/third_party/blink/renderer/modules/csspaint/paint_worklet_global_scope_proxy.cc
@@ -643,7 +677,7 @@ diff --git a/third_party/blink/renderer/modules/exported/web_embedded_worker_imp
 diff --git a/third_party/blink/renderer/modules/service_worker/service_worker_global_scope.cc b/third_party/blink/renderer/modules/service_worker/service_worker_global_scope.cc
 --- a/third_party/blink/renderer/modules/service_worker/service_worker_global_scope.cc
 +++ b/third_party/blink/renderer/modules/service_worker/service_worker_global_scope.cc
-@@ -409,6 +409,7 @@ ServiceWorkerGlobalScope::GetAssociatedInterfaceRegistry() {
+@@ -408,6 +408,7 @@ ServiceWorkerGlobalScope::GetAssociatedInterfaceRegistry() {
  void ServiceWorkerGlobalScope::Initialize(
      const KURL& response_url,
      network::mojom::ReferrerPolicy response_referrer_policy,
@@ -651,7 +685,7 @@ diff --git a/third_party/blink/renderer/modules/service_worker/service_worker_gl
      Vector<network::mojom::blink::ContentSecurityPolicyPtr> response_csp,
      DocumentPolicy::DocumentPolicyBundle response_document_policy,
      const Vector<String>* response_origin_trial_tokens) {
-@@ -423,6 +424,9 @@ void ServiceWorkerGlobalScope::Initialize(
+@@ -422,6 +423,9 @@ void ServiceWorkerGlobalScope::Initialize(
    // script resource's referrer policy."
    SetReferrerPolicy(response_referrer_policy);
  
@@ -661,7 +695,7 @@ diff --git a/third_party/blink/renderer/modules/service_worker/service_worker_gl
    // This is quoted from the "Content Security Policy" algorithm in the service
    // workers spec:
    // "Whenever a user agent invokes Run Service Worker algorithm with a service
-@@ -433,6 +437,9 @@ void ServiceWorkerGlobalScope::Initialize(
+@@ -432,6 +436,9 @@ void ServiceWorkerGlobalScope::Initialize(
    // - If serviceWorker's script resource was delivered with a
    //   Content-Security-Policy-Report-Only HTTP header containing the value
    //   policy, the user agent must monitor policy for serviceWorker."
@@ -671,7 +705,7 @@ diff --git a/third_party/blink/renderer/modules/service_worker/service_worker_gl
    InitContentSecurityPolicyFromVector(std::move(response_csp));
    BindContentSecurityPolicyToExecutionContext();
  
-@@ -478,7 +485,7 @@ void ServiceWorkerGlobalScope::LoadAndRunInstalledClassicScript(
+@@ -477,7 +484,7 @@ void ServiceWorkerGlobalScope::LoadAndRunInstalledClassicScript(
    }
  
    RunClassicScript(
@@ -694,14 +728,14 @@ diff --git a/third_party/blink/renderer/modules/service_worker/service_worker_gl
 diff --git a/third_party/blink/renderer/modules/webaudio/audio_worklet_global_scope_test.cc b/third_party/blink/renderer/modules/webaudio/audio_worklet_global_scope_test.cc
 --- a/third_party/blink/renderer/modules/webaudio/audio_worklet_global_scope_test.cc
 +++ b/third_party/blink/renderer/modules/webaudio/audio_worklet_global_scope_test.cc
-@@ -122,6 +122,7 @@ class AudioWorkletGlobalScopeTest : public PageTestBase, public ModuleTestBase {
-             window->GetReferrerPolicy(), window->GetSecurityOrigin(),
-             window->IsSecureContext(), window->GetHttpsState(),
-             nullptr /* worker_clients */, nullptr /* content_settings_client */,
-+            window->AddressSpace(),
-             OriginTrialContext::GetInheritedTrialFeatures(window).get(),
-             base::UnguessableToken::Create(), nullptr /* worker_settings */,
-             mojom::blink::V8CacheOptions::kDefault,
+@@ -137,6 +137,7 @@ class AudioWorkletGlobalScopeTest : public PageTestBase, public ModuleTestBase {
+         window->GetReferrerPolicy(), window->GetSecurityOrigin(),
+         window->IsSecureContext(), window->GetHttpsState(),
+         nullptr /* worker_clients */, nullptr /* content_settings_client */,
++        window->AddressSpace(),
+         OriginTrialContext::GetInheritedTrialFeatures(window).get(),
+         base::UnguessableToken::Create(), nullptr /* worker_settings */,
+         mojom::blink::V8CacheOptions::kDefault,
 diff --git a/third_party/blink/renderer/modules/webaudio/audio_worklet_thread_test.cc b/third_party/blink/renderer/modules/webaudio/audio_worklet_thread_test.cc
 --- a/third_party/blink/renderer/modules/webaudio/audio_worklet_thread_test.cc
 +++ b/third_party/blink/renderer/modules/webaudio/audio_worklet_thread_test.cc

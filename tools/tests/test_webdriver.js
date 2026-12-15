@@ -2,8 +2,6 @@ const { remote } = require('webdriverio');
 const { bootstrap } = require('global-agent');
 const path = require('node:path');
 const fs = require('node:fs/promises');
-const { appendFile } = require('node:fs');
-const { count } = require('node:console');
 
 // export GLOBAL_AGENT_HTTP_PROXY=$HTTPS_PROXY
 bootstrap();
@@ -11,20 +9,25 @@ bootstrap();
 let driver;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-const click = async el => {
-	try {
-		const x = await driver.$(el);
-		await x.click();
-		return true;
-	}
-	catch {
-		return false;
-	}
+const clickIfPresent = async id => {
+	const element = await driver.$('id=' + id);
+	if (!await element.isExisting()) return false;
+	await element.click();
+	return true;
 }
 const clickByUIautomator = async el => {
 	const x = await driver.$("-android uiautomator:" + el);
 	await x.click();
 	return x;
+}
+const setSwitch = async (label, enabled) => {
+	const row = `//*[@text="${label}"]/ancestor-or-self::*[@clickable="true"][1]`;
+	const control = await driver.$(`${row}/descendant-or-self::*[@checkable="true"]`);
+	const checked = String(await control.getAttribute('checked'));
+	if (checked !== 'true' && checked !== 'false') throw new Error(`Cannot read ${label}`);
+	if (checked === String(enabled)) return false;
+	await driver.$(row).click();
+	return true;
 }
 const pressBack = async times => {
 	for (let t = 0; t < times; t++)
@@ -35,9 +38,9 @@ const downFor = async times => {
 		await driver.executeScript("mobile: pressKey", [{ "keycode": 20 }]); // DOWN
 }
 const goto = async (selectorKey, url) => {
-	let el4 = await clickByUIautomator(
+	const urlBar = await clickByUIautomator(
 		'new UiSelector().resourceId("' + selectorKey + ':id/url_bar")');
-	await el4.addValue(url);
+	await urlBar.setValue(url);
 	await clickByUIautomator(
 		'new UiSelector().resourceId("' + selectorKey + ':id/line_1")');
 }
@@ -101,6 +104,7 @@ async function testApp(isLocal, config) {
 		platformName: 'android',
 		'appium:automationName': 'UiAutomator2',
 		'appium:appPackage': selectorKey,
+		'appium:noReset': true,
 		'appium:appActivity': 'com.google.android.apps.chrome.Main',
 
 		'appium:showChromedriverLog': true,
@@ -115,6 +119,7 @@ async function testApp(isLocal, config) {
 	const capabilities_bs = {
 		"platformName": "android",
 
+		"appium:automationName": "UiAutomator2",
 		"appium:deviceName": config.deviceName,
 		"appium:app": config.appName,
 
@@ -141,7 +146,7 @@ async function testApp(isLocal, config) {
 			protocol: 'https',
 			port: 443,
 			strictSSL: true,
-			logLevel: 'trace',
+			logLevel: 'warn',
 		});
 	} else {
 		driver = await remote({
@@ -158,29 +163,18 @@ async function testApp(isLocal, config) {
 		await fs.writeFile(MakePath(config, "info.json"), JSON.stringify(info));
 
 		// cromite
-		const terms_accept_present = await driver.findElement("id", selectorKey + ":id/terms_accept");
-		console.log(!terms_accept_present.error);
-		if (!terms_accept_present.error) {
-			await click("id:" + selectorKey + ":id/terms_accept");
-
+		if (await clickIfPresent(selectorKey + ":id/terms_accept")) {
 			await clickByUIautomator(
 				'new UiSelector().resourceId("' + selectorKey + ':id/default_search_engine_dialog_options")' +
 				'.childSelector(new UiSelector().className("android.widget.RadioButton"))');
 
-			await click("id:" + selectorKey + ":id/button_primary");
+			await clickIfPresent(selectorKey + ":id/button_primary");
 		}
 
 		// chromium
 		if (isChromium) await sleep(4000);
-		const signin_fre_dismiss_button = await await driver.findElement("id", selectorKey + ":id/signin_fre_dismiss_button");
-		if (!signin_fre_dismiss_button.error) {
-			await click("id:" + selectorKey + ":id/signin_fre_dismiss_button");
-		}
-		else {
-			const signin_fre_continue_button = await await driver.findElement("id", selectorKey + ":id/signin_fre_continue_button");
-			if (!signin_fre_continue_button.error) {
-				await click("id:" + selectorKey + ":id/signin_fre_continue_button");
-			}
+		if (!await clickIfPresent(selectorKey + ":id/signin_fre_dismiss_button")) {
+			await clickIfPresent(selectorKey + ":id/signin_fre_continue_button");
 		}
 
 		// click menu
@@ -189,19 +183,18 @@ async function testApp(isLocal, config) {
 		await sleep(1000);
 
 		// click on preferences
-		if (!await click("id:" + selectorKey + ":id/preferences_id")) {
+		if (!await clickIfPresent(selectorKey + ":id/preferences_id")) {
 			await driver.executeScript("mobile:flingGesture",
 				[{ "left": 400, "top": 100, "width": 200, "height": 200, "direction": "down" }]);
-			await click("id:" + selectorKey + ":id/preferences_id");
+			await driver.$("id=" + selectorKey + ":id/preferences_id").click();
 		}
 		await sleep(1000);
 
 		// disable adblock
 		await clickByUIautomator(
-			'new UiSelector().text("Adblock Plus settings")');
+			'new UiSelector().text("Ad blocking")');
 		await sleep(1000);
-		await clickByUIautomator(
-			'new UiSelector().text("Enable Adblock Plus")');
+		await setSwitch('Block ads', false);
 
 		// go back on preferences
 		await pressBack(1);
@@ -218,32 +211,18 @@ async function testApp(isLocal, config) {
 		await clickByUIautomator(
 			'new UiSelector().text("Developer options")');
 
-		// enable cromite test pref
-		await clickByUIautomator(
-			'new UiSelector().text("Enable support for cromite test")');
-
-		// enable webview mode (only if chromium or is local)
-		if (!isLocal && !isChromium) {
+		const testChanged = await setSwitch('Enable support for cromite test', true);
+		const webviewChanged = !isChromium &&
+			await setSwitch('Enable webview support for cromite test', !isLocal);
+		if (testChanged || webviewChanged) {
 			await clickByUIautomator(
-				'new UiSelector().text("Enable webview support for cromite test")');
+				'new UiSelector().resourceId("' + selectorKey + ':id/snackbar_button")');
+			await sleep(2000);
+		} else {
+			await pressBack(2);
 		}
 
-		// enable pixel perfect mode
-		await clickByUIautomator(
-			'new UiSelector().text("Pixel Perfect Mode")');
-
-		// restart cromite
-		await clickByUIautomator(
-			'new UiSelector().resourceId("' + selectorKey + ':id/snackbar_button")');
-		await sleep(2000);
-
-		// wait for restart
-		let count = 0;
-		while ((await driver.findElement("id", selectorKey + ":id/url_bar")).error) {
-			await sleep(1000);
-			count++;
-			if (count > 10) break;
-		}
+		await driver.$("id=" + selectorKey + ":id/url_bar").waitForExist({ timeout: 11000 });
 
 		// open chrome://version
 		await goto(selectorKey, "chrome://version");
@@ -263,12 +242,12 @@ async function testApp(isLocal, config) {
 
 		// start update of cromite fonts pack
 		await driver.executeScript(
-			'await window.cromite.startComponentUpdate("gcmjkmgdlgnkkcocmoeiminaijmmjnii")', []);
+			'return window.cromite.startComponentUpdate("gcmjkmgdlgnkkcocmoeiminaijmmjnii");', []);
 
-		count = 0;
+		let count = 0;
 		for (; ;) {
-			let version = await driver.executeScript(
-				'return JSON.parse(await window.cromite.getComponentData("gcmjkmgdlgnkkcocmoeiminaijmmjnii")).version;', []);
+			const version = await driver.executeScript(
+				'return window.cromite.getComponentData("gcmjkmgdlgnkkcocmoeiminaijmmjnii").then(data => JSON.parse(data).version);', []);
 			console.log(version);
 			if (version != "0.0.0.0") break;
 

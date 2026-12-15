@@ -4,27 +4,50 @@ Subject: Add search engine
 
 Add a Google search engine that forces languages to English,
 disable from all its searches RLZ and field experiments querystring parameters.
-Add DuckDuckGo Lite
+Add DuckDuckGo Lite.
+Exclude Yandex from the built-in regional search choices.
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
+ .../regional_capabilities_utils_unittest.cc   |  10 +++++
  .../search_engine_choice/default_favicon.png  | Bin 0 -> 903 bytes
  components/search_engines/BUILD.gn            |   3 ++
  components/search_engines/cromite/BUILD.gn    |  12 ++++++
- .../cromite/cromite_prepopulated_engines.json |  37 ++++++++++++++++++
+ .../cromite/cromite_prepopulated_engines.json |  37 +++++++++++++++++
  .../search_engine_choice_utils.cc             |   5 +--
  .../search_engines/search_engine_type.h       |   5 +++
- .../template_url_prepopulate_data.cc          |  23 ++++++++++-
- .../template_url_prepopulate_data.h           |   9 -----
+ .../template_url_prepopulate_data.cc          |   9 ++++-
+ .../template_url_prepopulate_data.h           |   4 +-
+ .../template_url_prepopulate_data_resolver.cc |  17 +++++---
  tools/json_to_struct/json_to_struct.gni       |   9 +++++
- tools/json_to_struct/json_to_struct.py        |  27 ++++++++++---
+ tools/json_to_struct/json_to_struct.py        |  38 +++++++++++++++---
  tools/json_to_struct/struct_generator.py      |  12 ++++--
  tools/variations/fieldtrial_to_struct.py      |   1 +
- 12 files changed, 119 insertions(+), 24 deletions(-)
+ 14 files changed, 140 insertions(+), 22 deletions(-)
  create mode 100644 components/resources/default_100_percent/search_engine_choice/default_favicon.png
  create mode 100644 components/search_engines/cromite/BUILD.gn
  create mode 100644 components/search_engines/cromite/cromite_prepopulated_engines.json
 
+diff --git a/components/regional_capabilities/regional_capabilities_utils_unittest.cc b/components/regional_capabilities/regional_capabilities_utils_unittest.cc
+--- a/components/regional_capabilities/regional_capabilities_utils_unittest.cc
++++ b/components/regional_capabilities/regional_capabilities_utils_unittest.cc
+@@ -112,6 +112,16 @@ TEST(RegionalCapabilitiesUtilsTest,
+       regional_capabilities::GetAllPrepopulatedEngines()));
+ }
+ 
++TEST(RegionalCapabilitiesUtilsTest, RegionalListsExcludeYandex) {
++  for (const auto& [country, settings] :
++       TemplateURLPrepopulateData::kRegionalSettings) {
++    EXPECT_FALSE(settings->search_engines.empty()) << country.CountryCode();
++    for (const PrepopulatedEngine* engine : settings->search_engines) {
++      EXPECT_NE(SEARCH_ENGINE_YANDEX, engine->type) << country.CountryCode();
++    }
++  }
++}
++
+ TEST(RegionalCapabilitiesUtilsTest, GetPrepopulatedEngines) {
+   sync_preferences::TestingPrefServiceSyncable pref_service;
+   regional_capabilities::prefs::RegisterProfilePrefs(pref_service.registry());
 diff --git a/components/resources/default_100_percent/search_engine_choice/default_favicon.png b/components/resources/default_100_percent/search_engine_choice/default_favicon.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..6533419f2d6b40f7735054dec62c51ddf1ee1201
@@ -176,7 +199,7 @@ diff --git a/components/search_engines/search_engine_type.h b/components/search_
 diff --git a/components/search_engines/template_url_prepopulate_data.cc b/components/search_engines/template_url_prepopulate_data.cc
 --- a/components/search_engines/template_url_prepopulate_data.cc
 +++ b/components/search_engines/template_url_prepopulate_data.cc
-@@ -31,6 +31,8 @@
+@@ -30,6 +30,8 @@
  #include "components/search_engines/template_url_data_util.h"
  #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
  
@@ -185,35 +208,7 @@ diff --git a/components/search_engines/template_url_prepopulate_data.cc b/compon
  namespace TemplateURLPrepopulateData {
  
  // Helpers --------------------------------------------------------------------
-@@ -181,7 +183,7 @@ int GetDataVersion(PrefService* prefs) {
-   return kCurrentDataVersion;
- }
- 
--std::vector<std::unique_ptr<TemplateURLData>> GetPrepopulatedEngines(
-+std::vector<std::unique_ptr<TemplateURLData>> GetPrepopulatedEnginesChromium(
-     PrefService& prefs,
-     const std::vector<raw_ptr<const PrepopulatedEngine>>&
-         regional_prepopulated_engines) {
-@@ -197,6 +199,18 @@ std::vector<std::unique_ptr<TemplateURLData>> GetPrepopulatedEngines(
-                         &PrepopulatedEngineToTemplateURLData);
- }
- 
-+std::vector<std::unique_ptr<TemplateURLData>> GetPrepopulatedEngines(
-+    PrefService& prefs,
-+    const std::vector<raw_ptr<const PrepopulatedEngine>>&
-+        regional_prepopulated_engines) {
-+  std::vector<std::unique_ptr<TemplateURLData>> t_urls =
-+      GetPrepopulatedEnginesChromium(prefs, regional_prepopulated_engines);
-+  t_urls.push_back(TemplateURLDataFromPrepopulatedEngine(googleen));
-+  t_urls.push_back(TemplateURLDataFromPrepopulatedEngine(duckduckgo_light));
-+  t_urls.push_back(TemplateURLDataFromPrepopulatedEngine(kagi));
-+  return t_urls;
-+}
-+
- std::unique_ptr<TemplateURLData> GetPrepopulatedEngine(
-     PrefService& prefs,
-     const std::vector<raw_ptr<const PrepopulatedEngine>>&
-@@ -218,10 +232,15 @@ std::vector<std::unique_ptr<TemplateURLData>> GetLocalPrepopulatedEngines(
+@@ -190,10 +192,15 @@ std::vector<std::unique_ptr<TemplateURLData>> GetLocalPrepopulatedEngines(
      return std::vector<std::unique_ptr<TemplateURLData>>();
    }
  
@@ -233,22 +228,87 @@ diff --git a/components/search_engines/template_url_prepopulate_data.cc b/compon
 diff --git a/components/search_engines/template_url_prepopulate_data.h b/components/search_engines/template_url_prepopulate_data.h
 --- a/components/search_engines/template_url_prepopulate_data.h
 +++ b/components/search_engines/template_url_prepopulate_data.h
-@@ -28,15 +28,6 @@ struct PrepopulatedEngine;
- 
- extern const int kMaxPrepopulatedEngineID;
- 
--// The maximum number of prepopulated search engines that can be returned in
--// any of the EEA countries by `GetPrepopulatedEngines()`.
--//
--// Note: If this is increased, please also increase the declared variant count
--// for the `Search.ChoiceScreenShowedEngineAt.Index{Index}` histogram.
--// TODO(crbug.com/408932087): Investigate moving it to the file that actually
--// populates these, `//c/regional_capabilities/r*c*_util.cc`.
+@@ -36,13 +36,13 @@ extern const int kMaxPrepopulatedEngineID;
+ // for the `Search.ChoiceScreenShowedEngineAt.Index{Index}` histogram.
+ // TODO(crbug.com/408932087): Investigate moving it to the file that actually
+ // populates these, `//c/regional_capabilities/r*c*_util.cc`.
 -inline constexpr size_t kMaxEeaPrepopulatedEngines = 8;
--
++inline constexpr size_t kMaxEeaPrepopulatedEngines = 8 + 3;
+ 
  // The maximum number of prepopulated search engines that can be returned in
- // in the rest of the world by `GetPrepopulatedEngines()`.
+ // the rest of the world by `Resolver::GetPrepopulatedEngines()`.
  // TODO(crbug.com/408932087): Investigate deduping it with the constant
+ // `kTopSearchEnginesThreshold` in `//c/regional_capabilities/r*c*_util.cc`.
+-inline constexpr size_t kMaxRowPrepopulatedEngines = 5;
++inline constexpr size_t kMaxRowPrepopulatedEngines = 5 + 3;
+ 
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
+ 
+diff --git a/components/search_engines/template_url_prepopulate_data_resolver.cc b/components/search_engines/template_url_prepopulate_data_resolver.cc
+--- a/components/search_engines/template_url_prepopulate_data_resolver.cc
++++ b/components/search_engines/template_url_prepopulate_data_resolver.cc
+@@ -16,6 +16,7 @@
+ #include "components/regional_capabilities/regional_capabilities_service.h"
+ #include "components/regional_capabilities/regional_capabilities_switches.h"
+ #include "components/regional_capabilities/regional_capabilities_utils.h"
++#include "components/search_engines/cromite/cromite_prepopulated_engines.h"
+ #include "components/search_engines/keyword_table.h"
+ #include "components/search_engines/keyword_web_data_service.h"
+ #include "components/search_engines/search_engine_type.h"
+@@ -31,14 +32,18 @@ Resolver::Resolver(
+     : profile_prefs_(prefs), regional_capabilities_(regional_capabilities) {}
+ 
+ PrepopulatedEngineVector Resolver::GetPrepopulatedEngines() const {
+-  return regional_capabilities_->GetRegionalPrepopulatedEngines();
++  auto engines = regional_capabilities_->GetRegionalPrepopulatedEngines();
++  engines.push_back(&googleen);
++  engines.push_back(&duckduckgo_light);
++  engines.push_back(&kagi);
++  return engines;
+ }
+ 
+ std::unique_ptr<TemplateURLData> Resolver::GetPrepopulatedEngine(
+     int prepopulated_id) const {
+   return TemplateURLPrepopulateData::GetPrepopulatedEngine(
+       profile_prefs_.get(),
+-      regional_capabilities_->GetRegionalPrepopulatedEngines(),
++      GetPrepopulatedEngines(),
+       prepopulated_id);
+ }
+ 
+@@ -46,7 +51,7 @@ std::unique_ptr<TemplateURLData> Resolver::GetEngineFromFullList(
+     int prepopulated_id) const {
+   return TemplateURLPrepopulateData::GetPrepopulatedEngineFromFullList(
+       profile_prefs_.get(),
+-      regional_capabilities_->GetRegionalPrepopulatedEngines(),
++      GetPrepopulatedEngines(),
+       regional_capabilities_->GetRegionalVariants(), prepopulated_id);
+ }
+ 
+@@ -54,20 +59,20 @@ std::unique_ptr<TemplateURLData> Resolver::GetEngineFromFullList(
+     std::u16string_view keyword) const {
+   return TemplateURLPrepopulateData::GetPrepopulatedEngineFromFullList(
+       profile_prefs_.get(),
+-      regional_capabilities_->GetRegionalPrepopulatedEngines(),
++      GetPrepopulatedEngines(),
+       regional_capabilities_->GetRegionalVariants(), keyword);
+ }
+ 
+ const PrepopulatedEngine* Resolver::GetEngineFromFullList(
+     SearchEngineType engine_type) const {
+   return TemplateURLPrepopulateData::GetPrepopulatedEngineFromBuiltInData(
+-      engine_type, regional_capabilities_->GetRegionalPrepopulatedEngines(),
++      engine_type, GetPrepopulatedEngines(),
+       regional_capabilities_->GetRegionalVariants());
+ }
+ 
+ PrepopulatedEngineVector Resolver::GetAllPrepopulatedEngines() const {
+   return TemplateURLPrepopulateData::GetAllPrepopulatedEngines(
+-      regional_capabilities_->GetRegionalPrepopulatedEngines());
++      GetPrepopulatedEngines());
+ }
+ 
+ std::unique_ptr<TemplateURLData> Resolver::GetFallbackSearch() const {
 diff --git a/tools/json_to_struct/json_to_struct.gni b/tools/json_to_struct/json_to_struct.gni
 --- a/tools/json_to_struct/json_to_struct.gni
 +++ b/tools/json_to_struct/json_to_struct.gni
@@ -362,7 +422,25 @@ diff --git a/tools/json_to_struct/json_to_struct.py b/tools/json_to_struct/json_
    description_filename = os.path.normpath(args[0])
    root, ext = os.path.splitext(description_filename)
    shortroot = opts.output if opts.output else os.path.split(root)[1]
-@@ -392,4 +405,6 @@ if __name__ == '__main__':
+@@ -384,6 +397,17 @@ if __name__ == '__main__':
+ 
+   schema = _Load(opts.schema)
+   description = _Load(description_filename)
++  if opts.namespace == 'TemplateURLPrepopulateData':
++    if os.path.basename(root) == 'regional_settings':
++      for country, settings in description['elements'].items():
++        engines = settings['search_engines']
++        engines[:] = [engine for engine in engines
++                      if engine.partition('_')[0] != '&yandex']
++        if not engines:
++          raise ValueError(f'No search engines left for {country}')
++    elif os.path.basename(root) == 'prepopulated_engines':
++      # Refresh built-in choices in existing profiles without changing IDs.
++      description['int_variables']['kCurrentDataVersion'] += 1
+   GenerateStruct(
+     basepath,
+     output_root,
+@@ -392,4 +416,6 @@ if __name__ == '__main__':
      description,
      description_filename,
      opts.schema,

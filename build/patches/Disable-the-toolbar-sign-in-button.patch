@@ -14,38 +14,39 @@ feature is already never shown.
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 
 ---
- .../org/chromium/components/signin/SigninFeatureMap.java   | 7 +++----
- components/signin/public/base/signin_switches.cc           | 1 +
- 2 files changed, 4 insertions(+), 4 deletions(-)
+ .../toolbar/top/TopToolbarCoordinator.java    | 22 -------------------
+ 1 file changed, 22 deletions(-)
 
-diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/SigninFeatureMap.java b/components/signin/public/android/java/src/org/chromium/components/signin/SigninFeatureMap.java
---- a/components/signin/public/android/java/src/org/chromium/components/signin/SigninFeatureMap.java
-+++ b/components/signin/public/android/java/src/org/chromium/components/signin/SigninFeatureMap.java
-@@ -40,12 +40,11 @@ public final class SigninFeatureMap extends FeatureMap {
-                     SigninFeatures.PROFILE_DISC_ON_ALL_PAGES,
-                     /* defaultValue= */ true,
-                     /* defaultValueInTests= */ true);
-+    // Off like the native feature, also in development builds, which otherwise take
-+    // defaultValueInTests: a first run reads this before the native value is cached.
-     public static final CachedFlag sSigninLevelUpButton =
-             new CachedFlag(
--                    sInstance,
--                    SigninFeatures.SIGNIN_LEVEL_UP_BUTTON,
--                    /* defaultValue= */ true,
--                    /* defaultValueInTests= */ true);
-+                    sInstance, SigninFeatures.SIGNIN_LEVEL_UP_BUTTON, /* defaultValue= */ false);
-     public static final List<CachedFlag> sCachedFlags =
-             List.of(
-                     sFullscreenSigninMediatorStateMachine,
-diff --git a/components/signin/public/base/signin_switches.cc b/components/signin/public/base/signin_switches.cc
---- a/components/signin/public/base/signin_switches.cc
-+++ b/components/signin/public/base/signin_switches.cc
-@@ -917,6 +917,7 @@ BASE_FEATURE(kSigninInterceptGraphicUpdate, base::FEATURE_DISABLED_BY_DEFAULT);
+diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/TopToolbarCoordinator.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/TopToolbarCoordinator.java
+--- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/TopToolbarCoordinator.java
++++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/TopToolbarCoordinator.java
+@@ -317,28 +317,6 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
+                         mToolbarLayout,
+                         () -> toolbarDataProvider.getTab());
  
- #if BUILDFLAG(IS_ANDROID)
- BASE_FEATURE(kSigninLevelUpButton, base::FEATURE_ENABLED_BY_DEFAULT);
-+SET_CROMITE_FEATURE_DISABLED(kSigninLevelUpButton);
- #endif  // BUILDFLAG(IS_ANDROID)
- 
- #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+-        ViewStub signinButtonStub = mToolbarLayout.findViewById(R.id.signin_button_stub);
+-        if (signinButtonStub != null) {
+-            mSigninButtonCoordinator =
+-                    new SigninButtonCoordinator(
+-                            toolbarLayout.getContext(),
+-                            windowAndroid,
+-                            signinButtonStub,
+-                            tabSupplier,
+-                            mToolbarLayout::isShowingNtp,
+-                            omniboxStubSupplier,
+-                            onSigninTapped,
+-                            mToolbarLayout::beginButtonTransition,
+-                            profileSupplier,
+-                            signinAndHistorySyncActivityLauncher,
+-                            activityResultTracker,
+-                            deviceLockActivityLauncher,
+-                            bottomSheetController,
+-                            modalDialogManager,
+-                            snackbarManager,
+-                            normalThemeColorProvider,
+-                            incognitoStateProvider);
+-        }
+         if (DownloadFeatures.isDownloadToolbarButtonEnabled()) {
+             ViewStub downloadButtonStub = mToolbarLayout.findViewById(R.id.download_button_stub);
+             if (downloadButtonStub != null) {
 --

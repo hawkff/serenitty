@@ -92,7 +92,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/offlinepages/in
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
-@@ -2140,7 +2140,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+@@ -2178,7 +2178,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
      private void initStatusIndicatorCoordinator(LayoutManagerImpl layoutManager) {
          // TODO(crbug.com/40112282): Disable on tablets for now as we need to do one or two extra
          // things for tablets.
@@ -102,7 +102,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
              return;
          }
  
-@@ -2183,6 +2184,11 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+@@ -2221,6 +2222,11 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                      hubManager.setStatusIndicatorHeight(mStatusIndicatorHeight);
                  });
  
@@ -117,20 +117,20 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -481,6 +481,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -479,6 +479,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+     &kNtpAurora,
      &kNtpAuroraV2,
-     &kNtpMvcRefactor,
      &kNtpVision,
 +    &kOfflineIndicatorV2,
      &kOmahaMinSdkVersionAndroid,
-     &kOnDemandBackgroundTabContextCapture,
      &kOnDemandBackgroundTabContextCaptureOptimization,
+     &kOnStartupSettingsUiDesktop,
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -765,6 +765,7 @@ public abstract class ChromeFeatureList {
+@@ -761,6 +761,7 @@ public abstract class ChromeFeatureList {
+     public static final String NTP_AURORA_V2 = "NtpAuroraV2";
      public static final String NTP_CUSTOMIZE_WEBUI_ANDROID = "NtpCustomizeWebUiAndroid";
-     public static final String NTP_MVC_REFACTOR = "NtpMvcRefactor";
      public static final String NTP_VISION = "NtpVision";
 +    public static final String OFFLINE_INDICATOR_V2 = "OfflineIndicatorV2";
      public static final String OMAHA_MIN_SDK_VERSION_ANDROID = "OmahaMinSdkVersionAndroid";

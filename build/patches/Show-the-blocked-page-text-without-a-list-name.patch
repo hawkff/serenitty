@@ -10,23 +10,25 @@ the document no longer stores the list of the last matched request.
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 
 ---
- .../content/browser/adblock_blocking_page.cc   | 18 ++++--------------
- .../content/browser/adblock_blocking_page.h    |  6 +-----
- .../browser/adblock_webcontents_observer.cc    | 13 +------------
- .../content/browser/eyeo_document_info.cc      | 15 ---------------
- .../content/browser/eyeo_document_info.h       |  9 ---------
- .../resource_classification_runner_impl.cc     |  4 ----
- components/error_page_strings.grdp             |  2 +-
- 7 files changed, 7 insertions(+), 60 deletions(-)
+ .../content/browser/adblock_blocking_page.cc  | 23 ++++++-------------
+ .../content/browser/adblock_blocking_page.h   |  6 +----
+ .../browser/adblock_webcontents_observer.cc   | 13 +----------
+ .../content/browser/eyeo_document_info.cc     | 15 ------------
+ .../content/browser/eyeo_document_info.h      |  9 --------
+ .../resource_classification_runner_impl.cc    |  4 ----
+ components/error_page_strings.grdp            |  2 +-
+ 7 files changed, 10 insertions(+), 62 deletions(-)
 
 diff --git a/components/adblock/content/browser/adblock_blocking_page.cc b/components/adblock/content/browser/adblock_blocking_page.cc
 --- a/components/adblock/content/browser/adblock_blocking_page.cc
 +++ b/components/adblock/content/browser/adblock_blocking_page.cc
-@@ -20,7 +20,6 @@
+@@ -19,8 +19,7 @@
+ 
  #include <utility>
  
- #include "base/i18n/rtl.h"
+-#include "base/i18n/rtl.h"
 -#include "base/strings/escape.h"
++#include "base/i18n/icubridge/default_icu_locale.h"
  #include "base/strings/strcat.h"
  #include "base/strings/string_number_conversions.h"
  #include "base/strings/utf_string_conversions.h"
@@ -38,7 +40,7 @@ diff --git a/components/adblock/content/browser/adblock_blocking_page.cc b/compo
  #include "net/base/net_errors.h"
  #include "ui/base/l10n/l10n_util.h"
  
-@@ -56,10 +54,9 @@ std::unique_ptr<AdBlockPage>
+@@ -56,14 +54,14 @@ std::unique_ptr<AdBlockPage>
  AdBlockPage::CreateBlockingPage(
      content::WebContents* web_contents,
      const GURL& url,
@@ -51,7 +53,13 @@ diff --git a/components/adblock/content/browser/adblock_blocking_page.cc b/compo
        std::make_unique<
            security_interstitials::SecurityInterstitialControllerClient>(
            web_contents, GetMetricsHelper(url), /*pref_service*/nullptr,
-@@ -71,7 +68,6 @@ AdBlockPage::AdBlockPage(
+-          base::i18n::GetConfiguredLocale(), GURL(url::kAboutBlankURL),
++          std::string(base::i18n::GetDefaultIcuLocale().tag_string()),
++          GURL(url::kAboutBlankURL),
+           /*settings_page_helper=*/nullptr));
+ }
+ 
+@@ -71,7 +69,6 @@ AdBlockPage::AdBlockPage(
      content::WebContents* web_contents,
      const GURL& request_url,
      adblock::SubscriptionService* subscription_service,
@@ -59,7 +67,7 @@ diff --git a/components/adblock/content/browser/adblock_blocking_page.cc b/compo
      std::unique_ptr<
          security_interstitials::SecurityInterstitialControllerClient>
          controller_client)
-@@ -79,9 +75,7 @@ AdBlockPage::AdBlockPage(
+@@ -79,9 +76,7 @@ AdBlockPage::AdBlockPage(
            web_contents,
            request_url,
            std::move(controller_client)),
@@ -70,7 +78,7 @@ diff --git a/components/adblock/content/browser/adblock_blocking_page.cc b/compo
  
  AdBlockPage::~AdBlockPage() = default;
  
-@@ -98,12 +92,8 @@ void AdBlockPage::PopulateInterstitialStrings(
+@@ -98,12 +93,8 @@ void AdBlockPage::PopulateInterstitialStrings(
    load_time_data.Set("heading",
      l10n_util::GetStringUTF16(IDS_ERRORPAGES_HEADING_BLOCKED_BY_ADMINISTRATOR_ADBLOCK));
  
@@ -228,7 +236,7 @@ diff --git a/components/adblock/content/browser/resource_classification_runner_i
 diff --git a/components/error_page_strings.grdp b/components/error_page_strings.grdp
 --- a/components/error_page_strings.grdp
 +++ b/components/error_page_strings.grdp
-@@ -270,7 +270,7 @@
+@@ -276,7 +276,7 @@
      Blocked by Adblock
    </message>
    <message name="IDS_ERRORPAGES_PRIMARY_PARAGRAPH_BLOCKED_BY_ADMINISTRATOR" desc="Primary paragraph in the error page when an administrator policy blocks a request.">

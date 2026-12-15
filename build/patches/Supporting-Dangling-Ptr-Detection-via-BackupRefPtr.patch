@@ -43,7 +43,7 @@ diff --git a/base/allocator/partition_alloc_features.cc b/base/allocator/partiti
  constexpr FeatureParam<PartitionAllocWithAdvancedChecksEnabledProcesses>::Option
      kPartitionAllocWithAdvancedChecksEnabledProcessesOptions[] = {
          {PartitionAllocWithAdvancedChecksEnabledProcesses::kBrowserOnly,
-@@ -182,6 +183,7 @@ BASE_FEATURE(kPartitionAllocBackupRefPtr,
+@@ -179,6 +180,7 @@ BASE_FEATURE(kPartitionAllocBackupRefPtr,
  #endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_FEATURE_FLAG) ||
          // PA_BUILDFLAG(USE_ASAN_BACKUP_REF_PTR)
  );
@@ -51,7 +51,7 @@ diff --git a/base/allocator/partition_alloc_features.cc b/base/allocator/partiti
  
  constexpr FeatureParam<BackupRefPtrEnabledProcesses>::Option
      kBackupRefPtrEnabledProcessesOptions[] = {
-@@ -226,6 +228,7 @@ BASE_FEATURE(kPartitionAllocMemoryTagging,
+@@ -223,6 +225,7 @@ BASE_FEATURE(kPartitionAllocMemoryTagging,
               FEATURE_DISABLED_BY_DEFAULT
  #endif
  );
@@ -105,7 +105,7 @@ diff --git a/base/allocator/partition_alloc_support.cc b/base/allocator/partitio
      }
  #if BUILDFLAG(IS_ANDROID)
      BootloaderOverride bootloader_override = GetBootloaderOverride();
-@@ -986,10 +1005,7 @@ bool PartitionAllocSupport::ShouldEnablePartitionAllocWithAdvancedChecks(
+@@ -1030,10 +1049,7 @@ bool PartitionAllocSupport::ShouldEnablePartitionAllocWithAdvancedChecks(
            base::features::kPartitionAllocWithAdvancedChecks)) {
      return false;
    }
@@ -139,7 +139,7 @@ diff --git a/base/allocator/partition_allocator/partition_alloc.gni b/base/alloc
 +  use_full_mte = true
  }
  
- # We want to provide assertions that guard against inconsistent build
+ declare_args() {
 diff --git a/base/observer_list_types.cc b/base/observer_list_types.cc
 --- a/base/observer_list_types.cc
 +++ b/base/observer_list_types.cc
@@ -201,7 +201,7 @@ diff --git a/build_overrides/partition_alloc.gni b/build_overrides/partition_all
 diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/android/java/res/xml/privacy_preferences.xml
 --- a/chrome/android/java/res/xml/privacy_preferences.xml
 +++ b/chrome/android/java/res/xml/privacy_preferences.xml
-@@ -92,6 +92,11 @@ found in the LICENSE file.
+@@ -98,6 +98,11 @@ found in the LICENSE file.
          android:summary="@string/throttle_main_thread_to_60hz_summary"
          app:featureName="throttle-main-thread-to-60hz"
          app:needRestart="true" />
@@ -216,7 +216,7 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/androi
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
-@@ -844,8 +844,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -924,8 +924,8 @@ public class CompositorViewHolder extends FrameLayout
              mApplicationBottomInsetSupplier.getSupplier().removeObserver(mOnViewportInsetsChanged);
          }
  
@@ -229,7 +229,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/layouts/LayoutManagerChromeTablet.java b/chrome/android/java/src/org/chromium/chrome/browser/compositor/layouts/LayoutManagerChromeTablet.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/compositor/layouts/LayoutManagerChromeTablet.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/layouts/LayoutManagerChromeTablet.java
-@@ -220,18 +220,18 @@ public class LayoutManagerChromeTablet extends LayoutManagerChrome {
+@@ -224,18 +224,18 @@ public class LayoutManagerChromeTablet extends LayoutManagerChrome {
      @Override
      @SuppressWarnings("NullAway")
      public void destroy() {
@@ -271,7 +271,7 @@ new file mode 100644
 diff --git a/components/viz/service/frame_sinks/frame_sink_manager_impl.cc b/components/viz/service/frame_sinks/frame_sink_manager_impl.cc
 --- a/components/viz/service/frame_sinks/frame_sink_manager_impl.cc
 +++ b/components/viz/service/frame_sinks/frame_sink_manager_impl.cc
-@@ -456,6 +456,7 @@ void FrameSinkManagerImpl::CreateCompositorFrameSink(
+@@ -474,6 +474,7 @@ void FrameSinkManagerImpl::CreateCompositorFrameSink(
  void FrameSinkManagerImpl::DestroyCompositorFrameSink(
      const FrameSinkId& frame_sink_id,
      DestroyCompositorFrameSinkCallback callback) {

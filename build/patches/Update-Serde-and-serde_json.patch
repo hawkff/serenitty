@@ -1,0 +1,2539 @@
+From: hawkff <109485367+hawkff@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 13:15:00 +0000
+Subject: Update Serde and serde_json
+
+Use serde_json 1.0.157 with its generated private modules and move
+serde, serde_core and serde_derive off the yanked 1.0.229 release.
+
+License: MIT or Apache-2.0
+
+---
+ .../rust/chromium_crates_io/Cargo.lock        |   8 +-
+ .../rust/chromium_crates_io/gnrt_config.toml  |   5 +-
+ .../vendor/serde-v1/.cargo_vcs_info.json      |   2 +-
+ .../vendor/serde-v1/Cargo.lock                |  26 ++--
+ .../vendor/serde-v1/Cargo.toml                |   6 +-
+ .../vendor/serde-v1/Cargo.toml.orig           |   6 +-
+ .../vendor/serde-v1/README.md                 |   6 +-
+ .../vendor/serde-v1/build.rs                  |  15 +-
+ .../vendor/serde-v1/src/core/crate_root.rs    |  28 ++--
+ .../vendor/serde-v1/src/core/de/impls.rs      |  25 ++--
+ .../vendor/serde-v1/src/core/de/mod.rs        |  16 +--
+ .../vendor/serde-v1/src/core/lib.rs           |   7 +-
+ .../vendor/serde-v1/src/core/private/mod.rs   |   4 +-
+ .../vendor/serde-v1/src/core/ser/impls.rs     |  17 +--
+ .../vendor/serde-v1/src/integer128.rs         |   9 +-
+ .../vendor/serde-v1/src/lib.rs                |   8 +-
+ .../vendor/serde-v1/src/private/de.rs         |   7 +-
+ .../vendor/serde-v1/src/private/mod.rs        |   2 -
+ .../vendor/serde-v1/src/private/ser.rs        |   5 +-
+ .../vendor/serde_core-v1/.cargo_vcs_info.json |   2 +-
+ .../vendor/serde_core-v1/Cargo.lock           |  22 +--
+ .../vendor/serde_core-v1/Cargo.toml           |   6 +-
+ .../vendor/serde_core-v1/Cargo.toml.orig      |   6 +-
+ .../vendor/serde_core-v1/build.rs             |  49 +------
+ .../vendor/serde_core-v1/src/crate_root.rs    |  28 ++--
+ .../vendor/serde_core-v1/src/de/impls.rs      |  25 ++--
+ .../vendor/serde_core-v1/src/de/mod.rs        |  16 +--
+ .../vendor/serde_core-v1/src/lib.rs           |   7 +-
+ .../vendor/serde_core-v1/src/private/mod.rs   |   4 +-
+ .../vendor/serde_core-v1/src/ser/impls.rs     |  17 +--
+ .../serde_derive-v1/.cargo_vcs_info.json      |   2 +-
+ .../vendor/serde_derive-v1/Cargo.lock         |  47 +++----
+ .../vendor/serde_derive-v1/Cargo.toml         |   2 +-
+ .../vendor/serde_derive-v1/Cargo.toml.orig    |   2 +-
+ .../vendor/serde_derive-v1/README.md          |   6 +-
+ .../vendor/serde_derive-v1/src/de.rs          |  21 ++-
+ .../vendor/serde_derive-v1/src/lib.rs         |   2 +-
+ .../vendor/serde_derive-v1/src/ser.rs         |   1 -
+ .../vendor/serde_json-v1/.cargo_vcs_info.json |   2 +-
+ .../vendor/serde_json-v1/Cargo.lock           |  76 +++++-----
+ .../vendor/serde_json-v1/Cargo.toml           |   4 +-
+ .../vendor/serde_json-v1/Cargo.toml.orig      |   4 +-
+ .../vendor/serde_json-v1/build.rs             |  23 +++
+ .../vendor/serde_json-v1/src/de.rs            | 132 +++++++++++++++++-
+ .../vendor/serde_json-v1/src/error.rs         |  16 +++
+ .../vendor/serde_json-v1/src/lib.rs           |   9 +-
+ .../vendor/serde_json-v1/src/number.rs        |  18 ++-
+ .../vendor/serde_json-v1/src/raw.rs           |  42 ++++--
+ .../vendor/serde_json-v1/src/read.rs          |  30 ++++
+ .../vendor/serde_json-v1/src/value/mod.rs     |  43 ++++--
+ .../tests/regression/issue1364.rs             |  36 +++++
+ .../vendor/serde_json-v1/tests/test.rs        |  87 +++++++++++-
+ third_party/rust/serde/v1/BUILD.gn            |   2 +-
+ third_party/rust/serde/v1/README.chromium     |   4 +-
+ third_party/rust/serde_core/v1/BUILD.gn       |   2 +-
+ .../rust/serde_core/v1/README.chromium        |   4 +-
+ third_party/rust/serde_derive/v1/BUILD.gn     |   2 +-
+ .../rust/serde_derive/v1/README.chromium      |   4 +-
+ third_party/rust/serde_json/v1/BUILD.gn       |   6 +-
+ .../rust/serde_json/v1/README.chromium        |   4 +-
+ 60 files changed, 629 insertions(+), 388 deletions(-)
+ create mode 100644 third_party/rust/chromium_crates_io/vendor/serde_json-v1/tests/regression/issue1364.rs
+
+diff --git a/third_party/rust/chromium_crates_io/Cargo.lock b/third_party/rust/chromium_crates_io/Cargo.lock
+--- a/third_party/rust/chromium_crates_io/Cargo.lock
++++ b/third_party/rust/chromium_crates_io/Cargo.lock
+@@ -2044,7 +2044,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ 
+ [[package]]
+ name = "serde"
+-version = "1.0.229"
++version = "1.0.230"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ dependencies = [
+  "serde_core",
+@@ -2068,7 +2068,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_core"
+-version = "1.0.229"
++version = "1.0.230"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ dependencies = [
+  "serde_derive",
+@@ -2076,7 +2076,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_derive"
+-version = "1.0.229"
++version = "1.0.230"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ dependencies = [
+  "proc-macro2",
+@@ -2086,7 +2086,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_json"
+-version = "1.0.154"
++version = "1.0.157"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ dependencies = [
+  "foldhash",
+diff --git a/third_party/rust/chromium_crates_io/gnrt_config.toml b/third_party/rust/chromium_crates_io/gnrt_config.toml
+--- a/third_party/rust/chromium_crates_io/gnrt_config.toml
++++ b/third_party/rust/chromium_crates_io/gnrt_config.toml
+@@ -903,8 +903,9 @@ extra_kv = { allow_unsafe = true }
+ [crate.serde_derive.extra_kv]
+ allow_unsafe = false
+ 
+-[crate.serde_json.extra_kv]
+-allow_unsafe = true
++[crate.serde_json]
++build_script_outputs = ["private.rs", "private_test.rs"]
++extra_kv = { allow_unsafe = true }
+ 
+ [crate.serde_json_lenient.extra_kv]
+ allow_unsafe = true
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/.cargo_vcs_info.json b/third_party/rust/chromium_crates_io/vendor/serde-v1/.cargo_vcs_info.json
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/.cargo_vcs_info.json
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/.cargo_vcs_info.json
+@@ -1,6 +1,6 @@
+ {
+   "git": {
+-    "sha1": "7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8"
++    "sha1": "0233d417233589e5429d6235cacdb93d738d543a"
+   },
+   "path_in_vcs": "serde"
+ }
+\ No newline at end of file
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.lock b/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.lock
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.lock
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.lock
+@@ -4,25 +4,25 @@ version = 3
+ 
+ [[package]]
+ name = "proc-macro2"
+-version = "1.0.106"
++version = "1.0.107"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934"
++checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+ dependencies = [
+  "unicode-ident",
+ ]
+ 
+ [[package]]
+ name = "quote"
+-version = "1.0.46"
++version = "1.0.47"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "dfbc457d0c7a0759a614551b11a6409e5951f6c7537be1f1b7682b9ae9230368"
++checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
+ dependencies = [
+  "proc-macro2",
+ ]
+ 
+ [[package]]
+ name = "serde"
+-version = "1.0.229"
++version = "1.0.230"
+ dependencies = [
+  "serde_core",
+  "serde_derive",
+@@ -30,18 +30,18 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_core"
+-version = "1.0.229"
++version = "1.0.230"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
++checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
+ dependencies = [
+  "serde_derive",
+ ]
+ 
+ [[package]]
+ name = "serde_derive"
+-version = "1.0.229"
++version = "1.0.230"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
++checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -50,9 +50,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "syn"
+-version = "3.0.0"
++version = "3.0.10"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f2fac314a64dc9a36e61a9eb4261a5e9bbfbc922b27e518af97bc32b926cf967"
++checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -61,6 +61,6 @@ dependencies = [
+ 
+ [[package]]
+ name = "unicode-ident"
+-version = "1.0.24"
++version = "1.0.27"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
++checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.toml b/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.toml
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.toml
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.toml
+@@ -11,9 +11,9 @@
+ 
+ [package]
+ edition = "2021"
+-rust-version = "1.56"
++rust-version = "1.71"
+ name = "serde"
+-version = "1.0.229"
++version = "1.0.230"
+ authors = [
+     "Erick Tryzelaar <erick.tryzelaar@gmail.com>",
+     "David Tolnay <dtolnay@gmail.com>",
+@@ -75,7 +75,7 @@ name = "serde"
+ path = "src/lib.rs"
+ 
+ [dependencies.serde_core]
+-version = "=1.0.229"
++version = "=1.0.230"
+ features = ["result"]
+ default-features = false
+ 
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.toml.orig b/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.toml.orig
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.toml.orig
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/Cargo.toml.orig
+@@ -1,6 +1,6 @@
+ [package]
+ name = "serde"
+-version = "1.0.229"
++version = "1.0.230"
+ authors = ["Erick Tryzelaar <erick.tryzelaar@gmail.com>", "David Tolnay <dtolnay@gmail.com>"]
+ build = "build.rs"
+ categories = ["encoding", "no-std", "no-std::no-alloc"]
+@@ -12,10 +12,10 @@ keywords = ["serde", "serialization", "no_std"]
+ license = "MIT OR Apache-2.0"
+ readme = "crates-io.md"
+ repository = "https://github.com/serde-rs/serde"
+-rust-version = "1.56"
++rust-version = "1.71"
+ 
+ [dependencies]
+-serde_core = { version = "=1.0.229", path = "../serde_core", default-features = false, features = ["result"] }
++serde_core = { version = "=1.0.230", path = "../serde_core", default-features = false, features = ["result"] }
+ serde_derive = { version = "1", optional = true, path = "../serde_derive" }
+ 
+ [package.metadata.playground]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/README.md b/third_party/rust/chromium_crates_io/vendor/serde-v1/README.md
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/README.md
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/README.md
+@@ -1,12 +1,10 @@
+-# Serde &emsp; [![Build Status]][actions] [![Latest Version]][crates.io] [![serde msrv]][Rust 1.56] [![serde_derive msrv]][Rust 1.71]
++# Serde &emsp; [![Build Status]][actions] [![Latest Version]][crates.io] [![msrv]][Rust 1.71]
+ 
+ [Build Status]: https://img.shields.io/github/actions/workflow/status/serde-rs/serde/ci.yml?branch=master
+ [actions]: https://github.com/serde-rs/serde/actions?query=branch%3Amaster
+ [Latest Version]: https://img.shields.io/crates/v/serde.svg
+ [crates.io]: https://crates.io/crates/serde
+-[serde msrv]: https://img.shields.io/crates/msrv/serde.svg?label=serde%20msrv&color=lightgray
+-[serde_derive msrv]: https://img.shields.io/crates/msrv/serde_derive.svg?label=serde_derive%20msrv&color=lightgray
+-[Rust 1.56]: https://blog.rust-lang.org/2021/10/21/Rust-1.56.0/
++[msrv]: https://img.shields.io/crates/msrv/serde.svg?color=lightgray
+ [Rust 1.71]: https://blog.rust-lang.org/2023/07/13/Rust-1.71.0/
+ 
+ **Serde is a framework for *ser*ializing and *de*serializing Rust data structures efficiently and generically.**
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/build.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/build.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/build.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/build.rs
+@@ -26,28 +26,17 @@ fn main() {
+     let module = PRIVATE.replace("$$", &patch_version);
+     fs::write(out_dir.join("private.rs"), module).unwrap();
+ 
+-    let minor = match rustc_minor_version() {
+-        Some(minor) => minor,
+-        None => return,
++    let Some(minor) = rustc_minor_version() else {
++        return;
+     };
+ 
+     if minor >= 77 {
+         println!("cargo:rustc-check-cfg=cfg(feature, values(\"result\"))");
+         println!("cargo:rustc-check-cfg=cfg(if_docsrs_then_no_serde_core)");
+-        println!("cargo:rustc-check-cfg=cfg(no_core_cstr)");
+         println!("cargo:rustc-check-cfg=cfg(no_core_error)");
+         println!("cargo:rustc-check-cfg=cfg(no_core_net)");
+         println!("cargo:rustc-check-cfg=cfg(no_core_num_saturating)");
+         println!("cargo:rustc-check-cfg=cfg(no_diagnostic_namespace)");
+-        println!("cargo:rustc-check-cfg=cfg(no_serde_derive)");
+-        println!("cargo:rustc-check-cfg=cfg(no_std_atomic)");
+-        println!("cargo:rustc-check-cfg=cfg(no_std_atomic64)");
+-        println!("cargo:rustc-check-cfg=cfg(no_target_has_atomic)");
+-    }
+-
+-    // Current minimum supported version of serde_derive crate is Rust 1.71.
+-    if minor < 71 {
+-        println!("cargo:rustc-cfg=no_serde_derive");
+     }
+ 
+     // Support for the `#[diagnostic]` tool attribute namespace
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/crate_root.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/crate_root.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/crate_root.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/crate_root.rs
+@@ -19,6 +19,7 @@ macro_rules! crate_root {
+ 
+             pub use self::core::cell::{Cell, RefCell};
+             pub use self::core::cmp::Reverse;
++            pub use self::core::ffi::CStr;
+             pub use self::core::fmt::{self, Debug, Display, Write as FmtWrite};
+             pub use self::core::marker::PhantomData;
+             pub use self::core::num::Wrapping;
+@@ -61,12 +62,7 @@ macro_rules! crate_root {
+             #[cfg(feature = "std")]
+             pub use std::collections::{BTreeMap, BTreeSet, BinaryHeap, LinkedList, VecDeque};
+ 
+-            #[cfg(all(not(no_core_cstr), not(feature = "std")))]
+-            pub use self::core::ffi::CStr;
+-            #[cfg(feature = "std")]
+-            pub use std::ffi::CStr;
+-
+-            #[cfg(all(not(no_core_cstr), feature = "alloc", not(feature = "std")))]
++            #[cfg(all(feature = "alloc", not(feature = "std")))]
+             pub use alloc::ffi::CString;
+             #[cfg(feature = "std")]
+             pub use std::ffi::CString;
+@@ -94,25 +90,17 @@ macro_rules! crate_root {
+             #[cfg(feature = "std")]
+             pub use std::time::{SystemTime, UNIX_EPOCH};
+ 
+-            #[cfg(all(feature = "std", no_target_has_atomic, not(no_std_atomic)))]
+-            pub use std::sync::atomic::{
+-                AtomicBool, AtomicI16, AtomicI32, AtomicI8, AtomicIsize, AtomicU16, AtomicU32,
+-                AtomicU8, AtomicUsize, Ordering,
+-            };
+-            #[cfg(all(feature = "std", no_target_has_atomic, not(no_std_atomic64)))]
+-            pub use std::sync::atomic::{AtomicI64, AtomicU64};
+-
+-            #[cfg(all(feature = "std", not(no_target_has_atomic)))]
++            #[cfg(feature = "std")]
+             pub use std::sync::atomic::Ordering;
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "8"))]
++            #[cfg(all(feature = "std", target_has_atomic = "8"))]
+             pub use std::sync::atomic::{AtomicBool, AtomicI8, AtomicU8};
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "16"))]
++            #[cfg(all(feature = "std", target_has_atomic = "16"))]
+             pub use std::sync::atomic::{AtomicI16, AtomicU16};
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "32"))]
++            #[cfg(all(feature = "std", target_has_atomic = "32"))]
+             pub use std::sync::atomic::{AtomicI32, AtomicU32};
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "64"))]
++            #[cfg(all(feature = "std", target_has_atomic = "64"))]
+             pub use std::sync::atomic::{AtomicI64, AtomicU64};
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "ptr"))]
++            #[cfg(all(feature = "std", target_has_atomic = "ptr"))]
+             pub use std::sync::atomic::{AtomicIsize, AtomicUsize};
+ 
+             #[cfg(not(no_core_num_saturating))]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/de/impls.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/de/impls.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/de/impls.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/de/impls.rs
+@@ -761,10 +761,10 @@ impl<'de: 'a, 'a> Deserialize<'de> for &'a [u8] {
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ struct CStringVisitor;
+ 
+-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ impl<'de> Visitor<'de> for CStringVisitor {
+     type Value = CString;
+ 
+@@ -815,7 +815,7 @@ impl<'de> Visitor<'de> for CStringVisitor {
+     }
+ }
+ 
+-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ #[cfg_attr(docsrs, doc(cfg(any(feature = "std", feature = "alloc"))))]
+ impl<'de> Deserialize<'de> for CString {
+     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+@@ -844,7 +844,7 @@ macro_rules! forwarded_impl {
+ }
+ 
+ forwarded_impl! {
+-    #[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++    #[cfg(any(feature = "std", feature = "alloc"))]
+     #[cfg_attr(docsrs, doc(cfg(any(feature = "std", feature = "alloc"))))]
+     (), Box<CStr>, CString::into_boxed_c_str
+ }
+@@ -913,7 +913,8 @@ where
+     }
+ 
+     // The Some variant's repr is opaque, so we can't play cute tricks with its
+-    // tag to have deserialize_in_place build the content in place unconditionally.
++    // tag to have deserialize_in_place build the content in place
++    // unconditionally.
+     //
+     // FIXME: investigate whether branching on the old value being Some to
+     // deserialize_in_place the value is profitable (probably data-dependent?)
+@@ -3058,11 +3059,11 @@ where
+     }
+ }
+ 
+-#[cfg(all(feature = "std", not(no_std_atomic)))]
++#[cfg(feature = "std")]
+ macro_rules! atomic_impl {
+     ($($ty:ident $size:expr)*) => {
+         $(
+-            #[cfg(any(no_target_has_atomic, target_has_atomic = $size))]
++            #[cfg(target_has_atomic = $size)]
+             #[cfg_attr(docsrs, doc(cfg(all(feature = "std", target_has_atomic = $size))))]
+             impl<'de> Deserialize<'de> for $ty {
+                 fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+@@ -3076,23 +3077,19 @@ macro_rules! atomic_impl {
+     };
+ }
+ 
+-#[cfg(all(feature = "std", not(no_std_atomic)))]
++#[cfg(feature = "std")]
+ atomic_impl! {
+     AtomicBool "8"
+     AtomicI8 "8"
+     AtomicI16 "16"
+     AtomicI32 "32"
++    AtomicI64 "64"
+     AtomicIsize "ptr"
+     AtomicU8 "8"
+     AtomicU16 "16"
+     AtomicU32 "32"
+-    AtomicUsize "ptr"
+-}
+-
+-#[cfg(all(feature = "std", not(no_std_atomic64)))]
+-atomic_impl! {
+-    AtomicI64 "64"
+     AtomicU64 "64"
++    AtomicUsize "ptr"
+ }
+ 
+ #[cfg(any(feature = "std", not(no_core_net)))]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/de/mod.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/de/mod.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/de/mod.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/de/mod.rs
+@@ -402,12 +402,12 @@ impl<'a> fmt::Display for Unexpected<'a> {
+     fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+         use self::Unexpected::*;
+         match *self {
+-            Bool(b) => write!(formatter, "boolean `{}`", b),
+-            Unsigned(i) => write!(formatter, "integer `{}`", i),
+-            Signed(i) => write!(formatter, "integer `{}`", i),
++            Bool(b) => write!(formatter, "boolean `{b}`"),
++            Unsigned(i) => write!(formatter, "integer `{i}`"),
++            Signed(i) => write!(formatter, "integer `{i}`"),
+             Float(f) => write!(formatter, "floating point `{}`", WithDecimalPoint(f)),
+-            Char(c) => write!(formatter, "character `{}`", c),
+-            Str(s) => write!(formatter, "string {:?}", s),
++            Char(c) => write!(formatter, "character `{c}`"),
++            Str(s) => write!(formatter, "string {s:?}"),
+             Bytes(_) => formatter.write_str("byte array"),
+             Unit => formatter.write_str("unit value"),
+             Option => formatter.write_str("Option value"),
+@@ -1255,7 +1255,7 @@ pub trait Deserializer<'de>: Sized {
+     }
+ 
+     // Not public API.
+-    #[cfg(all(not(no_serde_derive), any(feature = "std", feature = "alloc")))]
++    #[cfg(any(feature = "std", feature = "alloc"))]
+     #[doc(hidden)]
+     fn __deserialize_content_v1<V>(self, visitor: V) -> Result<V::Value, Self::Error>
+     where
+@@ -1407,7 +1407,7 @@ pub trait Visitor<'de>: Sized {
+     {
+         let mut buf = [0u8; 58];
+         let mut writer = crate::format::Buf::new(&mut buf);
+-        fmt::Write::write_fmt(&mut writer, format_args!("integer `{}` as i128", v)).unwrap();
++        fmt::Write::write_fmt(&mut writer, format_args!("integer `{v}` as i128")).unwrap();
+         Err(Error::invalid_type(
+             Unexpected::Other(writer.as_str()),
+             &self,
+@@ -1469,7 +1469,7 @@ pub trait Visitor<'de>: Sized {
+     {
+         let mut buf = [0u8; 57];
+         let mut writer = crate::format::Buf::new(&mut buf);
+-        fmt::Write::write_fmt(&mut writer, format_args!("integer `{}` as u128", v)).unwrap();
++        fmt::Write::write_fmt(&mut writer, format_args!("integer `{v}` as u128")).unwrap();
+         Err(Error::invalid_type(
+             Unexpected::Other(writer.as_str()),
+             &self,
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/lib.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/lib.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/lib.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/lib.rs
+@@ -35,17 +35,12 @@
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+ // Serde types in rustdoc of other crates get linked to here.
+-#![doc(html_root_url = "https://docs.rs/serde_core/1.0.229")]
++#![doc(html_root_url = "https://docs.rs/serde_core/1.0.230")]
+ // Support using Serde without the standard library!
+ #![cfg_attr(not(feature = "std"), no_std)]
+ // Show which crate feature enables conditionally compiled APIs in documentation.
+ #![cfg_attr(docsrs, feature(doc_cfg, rustdoc_internals))]
+ #![cfg_attr(docsrs, allow(internal_features))]
+-// Unstable functionality only if the user asks for it. For tracking and
+-// discussion of these features please refer to this issue:
+-//
+-//    https://github.com/serde-rs/serde/issues/812
+-#![cfg_attr(feature = "unstable", feature(never_type))]
+ #![allow(unknown_lints, bare_trait_objects, deprecated)]
+ // Ignored clippy and clippy_pedantic lints
+ #![allow(
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/private/mod.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/private/mod.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/private/mod.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/private/mod.rs
+@@ -1,4 +1,4 @@
+-#[cfg(all(not(no_serde_derive), any(feature = "std", feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ mod content;
+ mod seed;
+ 
+@@ -12,7 +12,7 @@ pub mod size_hint;
+ #[doc(hidden)]
+ pub mod string;
+ 
+-#[cfg(all(not(no_serde_derive), any(feature = "std", feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ #[doc(hidden)]
+ pub use self::content::Content;
+ #[doc(hidden)]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/ser/impls.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/ser/impls.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/ser/impls.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/core/ser/impls.rs
+@@ -70,7 +70,6 @@ impl<'a> Serialize for fmt::Arguments<'a> {
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+-#[cfg(any(feature = "std", not(no_core_cstr)))]
+ #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
+ impl Serialize for CStr {
+     #[inline]
+@@ -82,7 +81,7 @@ impl Serialize for CStr {
+     }
+ }
+ 
+-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ #[cfg_attr(docsrs, doc(cfg(any(feature = "std", feature = "alloc"))))]
+ impl Serialize for CString {
+     #[inline]
+@@ -1006,11 +1005,11 @@ where
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+-#[cfg(all(feature = "std", not(no_std_atomic)))]
++#[cfg(feature = "std")]
+ macro_rules! atomic_impl {
+     ($($ty:ident $size:expr)*) => {
+         $(
+-            #[cfg(any(no_target_has_atomic, target_has_atomic = $size))]
++            #[cfg(target_has_atomic = $size)]
+             #[cfg_attr(docsrs, doc(cfg(all(feature = "std", target_has_atomic = $size))))]
+             impl Serialize for $ty {
+                 fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+@@ -1025,21 +1024,17 @@ macro_rules! atomic_impl {
+     }
+ }
+ 
+-#[cfg(all(feature = "std", not(no_std_atomic)))]
++#[cfg(feature = "std")]
+ atomic_impl! {
+     AtomicBool "8"
+     AtomicI8 "8"
+     AtomicI16 "16"
+     AtomicI32 "32"
++    AtomicI64 "64"
+     AtomicIsize "ptr"
+     AtomicU8 "8"
+     AtomicU16 "16"
+     AtomicU32 "32"
+-    AtomicUsize "ptr"
+-}
+-
+-#[cfg(all(feature = "std", not(no_std_atomic64)))]
+-atomic_impl! {
+-    AtomicI64 "64"
+     AtomicU64 "64"
++    AtomicUsize "ptr"
+ }
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/integer128.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/integer128.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/integer128.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/integer128.rs
+@@ -1,11 +1,14 @@
+ #[macro_export]
+-#[deprecated = "
+-This macro has no effect on any version of Serde released in the past 2 years.
++#[deprecated(
++    note = "
++This macro has no effect on any version of Serde released in the past 3 years.
+ It was used long ago in crates that needed to support Rustc older than 1.26.0,
+ or Emscripten targets older than 1.40.0, which did not yet have 128-bit integer
+ support. These days Serde requires a Rust compiler newer than that so 128-bit
+ integers are always supported.
+-"]
++",
++    since = "1.0.187"
++)]
+ #[doc(hidden)]
+ macro_rules! serde_if_integer128 {
+     ($($tt:tt)*) => {
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/lib.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/lib.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/lib.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/lib.rs
+@@ -95,17 +95,12 @@
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+ // Serde types in rustdoc of other crates get linked to here.
+-#![doc(html_root_url = "https://docs.rs/serde/1.0.229")]
++#![doc(html_root_url = "https://docs.rs/serde/1.0.230")]
+ // Support using Serde without the standard library!
+ #![cfg_attr(not(feature = "std"), no_std)]
+ // Show which crate feature enables conditionally compiled APIs in documentation.
+ #![cfg_attr(docsrs, feature(doc_cfg, rustdoc_internals))]
+ #![cfg_attr(docsrs, allow(internal_features))]
+-// Unstable functionality only if the user asks for it. For tracking and
+-// discussion of these features please refer to this issue:
+-//
+-//    https://github.com/serde-rs/serde/issues/812
+-#![cfg_attr(all(feature = "unstable", docsrs), feature(never_type))]
+ #![allow(unknown_lints, bare_trait_objects, deprecated, mismatched_lifetime_syntaxes)]
+ // Ignored clippy and clippy_pedantic lints
+ #![allow(
+@@ -232,7 +227,6 @@ macro_rules! crate_root {
+         // performed implicitly by the `?` operator or the standard library's `try!`
+         // macro. This simplified macro gives a 5.5% improvement in compile time
+         // compared to standard `try!`, and 9% improvement compared to `?`.
+-        #[cfg(not(no_serde_derive))]
+         macro_rules! tri {
+             ($expr:expr) => {
+                 match $expr {
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/de.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/de.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/de.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/de.rs
+@@ -3240,10 +3240,7 @@ where
+             }
+         }
+ 
+-        Err(Error::custom(format_args!(
+-            "no variant of enum {} found in flattened data",
+-            name
+-        )))
++        Err(Error::custom(format_args!("no variant of enum {name} found in flattened data")))
+     }
+ 
+     fn deserialize_map<V>(self, visitor: V) -> Result<V::Value, Self::Error>
+@@ -3436,7 +3433,7 @@ fn flat_map_take_entry<'de>(
+     // and if the field is one recognized by the current data structure.
+     let is_recognized = match entry {
+         None => false,
+-        Some((k, _v)) => content_as_str(k).map_or(false, |name| recognized.contains(&name)),
++        Some((k, _v)) => content_as_str(k).is_some_and(|name| recognized.contains(&name)),
+     };
+ 
+     if is_recognized {
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/mod.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/mod.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/mod.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/mod.rs
+@@ -1,6 +1,4 @@
+-#[cfg(not(no_serde_derive))]
+ pub mod de;
+-#[cfg(not(no_serde_derive))]
+ pub mod ser;
+ 
+ pub use crate::lib::clone::Clone;
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/ser.rs b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/ser.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/ser.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde-v1/src/private/ser.rs
+@@ -1008,10 +1008,7 @@ where
+     M: SerializeMap + 'a,
+ {
+     fn bad_type(what: Unsupported) -> M::Error {
+-        ser::Error::custom(format_args!(
+-            "can only flatten structs and maps (got {})",
+-            what
+-        ))
++        ser::Error::custom(format_args!("can only flatten structs and maps (got {what})"))
+     }
+ }
+ 
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/.cargo_vcs_info.json b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/.cargo_vcs_info.json
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/.cargo_vcs_info.json
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/.cargo_vcs_info.json
+@@ -1,6 +1,6 @@
+ {
+   "git": {
+-    "sha1": "7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8"
++    "sha1": "0233d417233589e5429d6235cacdb93d738d543a"
+   },
+   "path_in_vcs": "serde_core"
+ }
+\ No newline at end of file
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.lock b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.lock
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.lock
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.lock
+@@ -4,18 +4,18 @@ version = 3
+ 
+ [[package]]
+ name = "proc-macro2"
+-version = "1.0.106"
++version = "1.0.107"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934"
++checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+ dependencies = [
+  "unicode-ident",
+ ]
+ 
+ [[package]]
+ name = "quote"
+-version = "1.0.46"
++version = "1.0.47"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "dfbc457d0c7a0759a614551b11a6409e5951f6c7537be1f1b7682b9ae9230368"
++checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
+ dependencies = [
+  "proc-macro2",
+ ]
+@@ -28,7 +28,7 @@ checksum = "be9b6f69f1dfd54c3b568ffa45c310d6973a5e5148fd40cf515acaf38cf5bc31"
+ 
+ [[package]]
+ name = "serde_core"
+-version = "1.0.229"
++version = "1.0.230"
+ dependencies = [
+  "serde",
+  "serde_derive",
+@@ -36,9 +36,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_derive"
+-version = "1.0.229"
++version = "1.0.230"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
++checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -47,9 +47,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "syn"
+-version = "3.0.0"
++version = "3.0.10"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f2fac314a64dc9a36e61a9eb4261a5e9bbfbc922b27e518af97bc32b926cf967"
++checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -58,6 +58,6 @@ dependencies = [
+ 
+ [[package]]
+ name = "unicode-ident"
+-version = "1.0.24"
++version = "1.0.27"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
++checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.toml b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.toml
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.toml
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.toml
+@@ -11,9 +11,9 @@
+ 
+ [package]
+ edition = "2021"
+-rust-version = "1.56"
++rust-version = "1.71"
+ name = "serde_core"
+-version = "1.0.229"
++version = "1.0.230"
+ authors = [
+     "Erick Tryzelaar <erick.tryzelaar@gmail.com>",
+     "David Tolnay <dtolnay@gmail.com>",
+@@ -84,4 +84,4 @@ version = "1"
+ version = "1"
+ 
+ [target."cfg(any())".dependencies.serde_derive]
+-version = "=1.0.229"
++version = "=1.0.230"
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.toml.orig b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.toml.orig
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.toml.orig
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/Cargo.toml.orig
+@@ -1,6 +1,6 @@
+ [package]
+ name = "serde_core"
+-version = "1.0.229"
++version = "1.0.230"
+ authors = ["Erick Tryzelaar <erick.tryzelaar@gmail.com>", "David Tolnay <dtolnay@gmail.com>"]
+ build = "build.rs"
+ categories = ["encoding", "no-std", "no-std::no-alloc"]
+@@ -11,7 +11,7 @@ homepage = "https://serde.rs"
+ keywords = ["serde", "serialization", "no_std"]
+ license = "MIT OR Apache-2.0"
+ repository = "https://github.com/serde-rs/serde"
+-rust-version = "1.56"
++rust-version = "1.71"
+ 
+ [dev-dependencies]
+ serde = { version = "1", path = "../serde" }
+@@ -37,7 +37,7 @@ rustdoc-args = [
+ # is compatible with exactly one serde release because the generated code
+ # involves nonpublic APIs which are not bound by semver.
+ [target.'cfg(any())'.dependencies]
+-serde_derive = { version = "=1.0.229", path = "../serde_derive" }
++serde_derive = { version = "=1.0.230", path = "../serde_derive" }
+ 
+ 
+ ### FEATURES #################################################################
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/build.rs b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/build.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/build.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/build.rs
+@@ -23,61 +23,20 @@ fn main() {
+     let module = PRIVATE.replace("$$", &patch_version);
+     fs::write(out_dir.join("private.rs"), module).unwrap();
+ 
+-    let minor = match rustc_minor_version() {
+-        Some(minor) => minor,
+-        None => return,
++    let Some(minor) = rustc_minor_version() else {
++        return;
+     };
+ 
+     if minor >= 77 {
+         println!("cargo:rustc-check-cfg=cfg(if_docsrs_then_no_serde_core)");
+-        println!("cargo:rustc-check-cfg=cfg(no_core_cstr)");
+         println!("cargo:rustc-check-cfg=cfg(no_core_error)");
+         println!("cargo:rustc-check-cfg=cfg(no_core_net)");
+         println!("cargo:rustc-check-cfg=cfg(no_core_num_saturating)");
+         println!("cargo:rustc-check-cfg=cfg(no_diagnostic_namespace)");
+-        println!("cargo:rustc-check-cfg=cfg(no_serde_derive)");
+-        println!("cargo:rustc-check-cfg=cfg(no_std_atomic)");
+-        println!("cargo:rustc-check-cfg=cfg(no_std_atomic64)");
+-        println!("cargo:rustc-check-cfg=cfg(no_target_has_atomic)");
+     }
+ 
+-    let target = env::var("TARGET").unwrap();
+-    let emscripten = target == "asmjs-unknown-emscripten" || target == "wasm32-unknown-emscripten";
+-
+-    // Support for #[cfg(target_has_atomic = "...")] stabilized in Rust 1.60.
+-    if minor < 60 {
+-        println!("cargo:rustc-cfg=no_target_has_atomic");
+-        // Allowlist of archs that support std::sync::atomic module. This is
+-        // based on rustc's compiler/rustc_target/src/spec/*.rs.
+-        let has_atomic64 = target.starts_with("x86_64")
+-            || target.starts_with("i686")
+-            || target.starts_with("aarch64")
+-            || target.starts_with("powerpc64")
+-            || target.starts_with("sparc64")
+-            || target.starts_with("mips64el")
+-            || target.starts_with("riscv64");
+-        let has_atomic32 = has_atomic64 || emscripten;
+-        if minor < 34 || !has_atomic64 {
+-            println!("cargo:rustc-cfg=no_std_atomic64");
+-        }
+-        if minor < 34 || !has_atomic32 {
+-            println!("cargo:rustc-cfg=no_std_atomic");
+-        }
+-    }
+-
+-    // Support for core::ffi::CStr and alloc::ffi::CString stabilized in Rust 1.64.
+-    // https://blog.rust-lang.org/2022/09/22/Rust-1.64.0.html#c-compatible-ffi-types-in-core-and-alloc
+-    if minor < 64 {
+-        println!("cargo:rustc-cfg=no_core_cstr");
+-    }
+-
+-    // Current minimum supported version of serde_derive crate is Rust 1.71.
+-    if minor < 71 {
+-        println!("cargo:rustc-cfg=no_serde_derive");
+-    }
+-
+-    // Support for core::num::Saturating and std::num::Saturating stabilized in Rust
+-    // 1.74 https://blog.rust-lang.org/2023/11/16/Rust-1.74.0.html#stabilized-apis
++    // Support for core::num::Saturating and std::num::Saturating stabilized in
++    // Rust 1.74 https://blog.rust-lang.org/2023/11/16/Rust-1.74.0.html#stabilized-apis
+     if minor < 74 {
+         println!("cargo:rustc-cfg=no_core_num_saturating");
+     }
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/crate_root.rs b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/crate_root.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/crate_root.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/crate_root.rs
+@@ -19,6 +19,7 @@ macro_rules! crate_root {
+ 
+             pub use self::core::cell::{Cell, RefCell};
+             pub use self::core::cmp::Reverse;
++            pub use self::core::ffi::CStr;
+             pub use self::core::fmt::{self, Debug, Display, Write as FmtWrite};
+             pub use self::core::marker::PhantomData;
+             pub use self::core::num::Wrapping;
+@@ -61,12 +62,7 @@ macro_rules! crate_root {
+             #[cfg(feature = "std")]
+             pub use std::collections::{BTreeMap, BTreeSet, BinaryHeap, LinkedList, VecDeque};
+ 
+-            #[cfg(all(not(no_core_cstr), not(feature = "std")))]
+-            pub use self::core::ffi::CStr;
+-            #[cfg(feature = "std")]
+-            pub use std::ffi::CStr;
+-
+-            #[cfg(all(not(no_core_cstr), feature = "alloc", not(feature = "std")))]
++            #[cfg(all(feature = "alloc", not(feature = "std")))]
+             pub use alloc::ffi::CString;
+             #[cfg(feature = "std")]
+             pub use std::ffi::CString;
+@@ -94,25 +90,17 @@ macro_rules! crate_root {
+             #[cfg(feature = "std")]
+             pub use std::time::{SystemTime, UNIX_EPOCH};
+ 
+-            #[cfg(all(feature = "std", no_target_has_atomic, not(no_std_atomic)))]
+-            pub use std::sync::atomic::{
+-                AtomicBool, AtomicI16, AtomicI32, AtomicI8, AtomicIsize, AtomicU16, AtomicU32,
+-                AtomicU8, AtomicUsize, Ordering,
+-            };
+-            #[cfg(all(feature = "std", no_target_has_atomic, not(no_std_atomic64)))]
+-            pub use std::sync::atomic::{AtomicI64, AtomicU64};
+-
+-            #[cfg(all(feature = "std", not(no_target_has_atomic)))]
++            #[cfg(feature = "std")]
+             pub use std::sync::atomic::Ordering;
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "8"))]
++            #[cfg(all(feature = "std", target_has_atomic = "8"))]
+             pub use std::sync::atomic::{AtomicBool, AtomicI8, AtomicU8};
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "16"))]
++            #[cfg(all(feature = "std", target_has_atomic = "16"))]
+             pub use std::sync::atomic::{AtomicI16, AtomicU16};
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "32"))]
++            #[cfg(all(feature = "std", target_has_atomic = "32"))]
+             pub use std::sync::atomic::{AtomicI32, AtomicU32};
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "64"))]
++            #[cfg(all(feature = "std", target_has_atomic = "64"))]
+             pub use std::sync::atomic::{AtomicI64, AtomicU64};
+-            #[cfg(all(feature = "std", not(no_target_has_atomic), target_has_atomic = "ptr"))]
++            #[cfg(all(feature = "std", target_has_atomic = "ptr"))]
+             pub use std::sync::atomic::{AtomicIsize, AtomicUsize};
+ 
+             #[cfg(not(no_core_num_saturating))]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/de/impls.rs b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/de/impls.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/de/impls.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/de/impls.rs
+@@ -761,10 +761,10 @@ impl<'de: 'a, 'a> Deserialize<'de> for &'a [u8] {
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ struct CStringVisitor;
+ 
+-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ impl<'de> Visitor<'de> for CStringVisitor {
+     type Value = CString;
+ 
+@@ -815,7 +815,7 @@ impl<'de> Visitor<'de> for CStringVisitor {
+     }
+ }
+ 
+-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ #[cfg_attr(docsrs, doc(cfg(any(feature = "std", feature = "alloc"))))]
+ impl<'de> Deserialize<'de> for CString {
+     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+@@ -844,7 +844,7 @@ macro_rules! forwarded_impl {
+ }
+ 
+ forwarded_impl! {
+-    #[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++    #[cfg(any(feature = "std", feature = "alloc"))]
+     #[cfg_attr(docsrs, doc(cfg(any(feature = "std", feature = "alloc"))))]
+     (), Box<CStr>, CString::into_boxed_c_str
+ }
+@@ -913,7 +913,8 @@ where
+     }
+ 
+     // The Some variant's repr is opaque, so we can't play cute tricks with its
+-    // tag to have deserialize_in_place build the content in place unconditionally.
++    // tag to have deserialize_in_place build the content in place
++    // unconditionally.
+     //
+     // FIXME: investigate whether branching on the old value being Some to
+     // deserialize_in_place the value is profitable (probably data-dependent?)
+@@ -3058,11 +3059,11 @@ where
+     }
+ }
+ 
+-#[cfg(all(feature = "std", not(no_std_atomic)))]
++#[cfg(feature = "std")]
+ macro_rules! atomic_impl {
+     ($($ty:ident $size:expr)*) => {
+         $(
+-            #[cfg(any(no_target_has_atomic, target_has_atomic = $size))]
++            #[cfg(target_has_atomic = $size)]
+             #[cfg_attr(docsrs, doc(cfg(all(feature = "std", target_has_atomic = $size))))]
+             impl<'de> Deserialize<'de> for $ty {
+                 fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+@@ -3076,23 +3077,19 @@ macro_rules! atomic_impl {
+     };
+ }
+ 
+-#[cfg(all(feature = "std", not(no_std_atomic)))]
++#[cfg(feature = "std")]
+ atomic_impl! {
+     AtomicBool "8"
+     AtomicI8 "8"
+     AtomicI16 "16"
+     AtomicI32 "32"
++    AtomicI64 "64"
+     AtomicIsize "ptr"
+     AtomicU8 "8"
+     AtomicU16 "16"
+     AtomicU32 "32"
+-    AtomicUsize "ptr"
+-}
+-
+-#[cfg(all(feature = "std", not(no_std_atomic64)))]
+-atomic_impl! {
+-    AtomicI64 "64"
+     AtomicU64 "64"
++    AtomicUsize "ptr"
+ }
+ 
+ #[cfg(any(feature = "std", not(no_core_net)))]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/de/mod.rs b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/de/mod.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/de/mod.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/de/mod.rs
+@@ -402,12 +402,12 @@ impl<'a> fmt::Display for Unexpected<'a> {
+     fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+         use self::Unexpected::*;
+         match *self {
+-            Bool(b) => write!(formatter, "boolean `{}`", b),
+-            Unsigned(i) => write!(formatter, "integer `{}`", i),
+-            Signed(i) => write!(formatter, "integer `{}`", i),
++            Bool(b) => write!(formatter, "boolean `{b}`"),
++            Unsigned(i) => write!(formatter, "integer `{i}`"),
++            Signed(i) => write!(formatter, "integer `{i}`"),
+             Float(f) => write!(formatter, "floating point `{}`", WithDecimalPoint(f)),
+-            Char(c) => write!(formatter, "character `{}`", c),
+-            Str(s) => write!(formatter, "string {:?}", s),
++            Char(c) => write!(formatter, "character `{c}`"),
++            Str(s) => write!(formatter, "string {s:?}"),
+             Bytes(_) => formatter.write_str("byte array"),
+             Unit => formatter.write_str("unit value"),
+             Option => formatter.write_str("Option value"),
+@@ -1255,7 +1255,7 @@ pub trait Deserializer<'de>: Sized {
+     }
+ 
+     // Not public API.
+-    #[cfg(all(not(no_serde_derive), any(feature = "std", feature = "alloc")))]
++    #[cfg(any(feature = "std", feature = "alloc"))]
+     #[doc(hidden)]
+     fn __deserialize_content_v1<V>(self, visitor: V) -> Result<V::Value, Self::Error>
+     where
+@@ -1407,7 +1407,7 @@ pub trait Visitor<'de>: Sized {
+     {
+         let mut buf = [0u8; 58];
+         let mut writer = crate::format::Buf::new(&mut buf);
+-        fmt::Write::write_fmt(&mut writer, format_args!("integer `{}` as i128", v)).unwrap();
++        fmt::Write::write_fmt(&mut writer, format_args!("integer `{v}` as i128")).unwrap();
+         Err(Error::invalid_type(
+             Unexpected::Other(writer.as_str()),
+             &self,
+@@ -1469,7 +1469,7 @@ pub trait Visitor<'de>: Sized {
+     {
+         let mut buf = [0u8; 57];
+         let mut writer = crate::format::Buf::new(&mut buf);
+-        fmt::Write::write_fmt(&mut writer, format_args!("integer `{}` as u128", v)).unwrap();
++        fmt::Write::write_fmt(&mut writer, format_args!("integer `{v}` as u128")).unwrap();
+         Err(Error::invalid_type(
+             Unexpected::Other(writer.as_str()),
+             &self,
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/lib.rs b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/lib.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/lib.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/lib.rs
+@@ -35,17 +35,12 @@
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+ // Serde types in rustdoc of other crates get linked to here.
+-#![doc(html_root_url = "https://docs.rs/serde_core/1.0.229")]
++#![doc(html_root_url = "https://docs.rs/serde_core/1.0.230")]
+ // Support using Serde without the standard library!
+ #![cfg_attr(not(feature = "std"), no_std)]
+ // Show which crate feature enables conditionally compiled APIs in documentation.
+ #![cfg_attr(docsrs, feature(doc_cfg, rustdoc_internals))]
+ #![cfg_attr(docsrs, allow(internal_features))]
+-// Unstable functionality only if the user asks for it. For tracking and
+-// discussion of these features please refer to this issue:
+-//
+-//    https://github.com/serde-rs/serde/issues/812
+-#![cfg_attr(feature = "unstable", feature(never_type))]
+ #![allow(unknown_lints, bare_trait_objects, deprecated)]
+ // Ignored clippy and clippy_pedantic lints
+ #![allow(
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/private/mod.rs b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/private/mod.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/private/mod.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/private/mod.rs
+@@ -1,4 +1,4 @@
+-#[cfg(all(not(no_serde_derive), any(feature = "std", feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ mod content;
+ mod seed;
+ 
+@@ -12,7 +12,7 @@ pub mod size_hint;
+ #[doc(hidden)]
+ pub mod string;
+ 
+-#[cfg(all(not(no_serde_derive), any(feature = "std", feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ #[doc(hidden)]
+ pub use self::content::Content;
+ #[doc(hidden)]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/ser/impls.rs b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/ser/impls.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/ser/impls.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_core-v1/src/ser/impls.rs
+@@ -70,7 +70,6 @@ impl<'a> Serialize for fmt::Arguments<'a> {
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+-#[cfg(any(feature = "std", not(no_core_cstr)))]
+ #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
+ impl Serialize for CStr {
+     #[inline]
+@@ -82,7 +81,7 @@ impl Serialize for CStr {
+     }
+ }
+ 
+-#[cfg(any(feature = "std", all(not(no_core_cstr), feature = "alloc")))]
++#[cfg(any(feature = "std", feature = "alloc"))]
+ #[cfg_attr(docsrs, doc(cfg(any(feature = "std", feature = "alloc"))))]
+ impl Serialize for CString {
+     #[inline]
+@@ -1006,11 +1005,11 @@ where
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+-#[cfg(all(feature = "std", not(no_std_atomic)))]
++#[cfg(feature = "std")]
+ macro_rules! atomic_impl {
+     ($($ty:ident $size:expr)*) => {
+         $(
+-            #[cfg(any(no_target_has_atomic, target_has_atomic = $size))]
++            #[cfg(target_has_atomic = $size)]
+             #[cfg_attr(docsrs, doc(cfg(all(feature = "std", target_has_atomic = $size))))]
+             impl Serialize for $ty {
+                 fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+@@ -1025,21 +1024,17 @@ macro_rules! atomic_impl {
+     }
+ }
+ 
+-#[cfg(all(feature = "std", not(no_std_atomic)))]
++#[cfg(feature = "std")]
+ atomic_impl! {
+     AtomicBool "8"
+     AtomicI8 "8"
+     AtomicI16 "16"
+     AtomicI32 "32"
++    AtomicI64 "64"
+     AtomicIsize "ptr"
+     AtomicU8 "8"
+     AtomicU16 "16"
+     AtomicU32 "32"
+-    AtomicUsize "ptr"
+-}
+-
+-#[cfg(all(feature = "std", not(no_std_atomic64)))]
+-atomic_impl! {
+-    AtomicI64 "64"
+     AtomicU64 "64"
++    AtomicUsize "ptr"
+ }
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/.cargo_vcs_info.json b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/.cargo_vcs_info.json
+--- a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/.cargo_vcs_info.json
++++ b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/.cargo_vcs_info.json
+@@ -1,6 +1,6 @@
+ {
+   "git": {
+-    "sha1": "7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8"
++    "sha1": "0233d417233589e5429d6235cacdb93d738d543a"
+   },
+   "path_in_vcs": "serde_derive"
+ }
+\ No newline at end of file
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.lock b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.lock
+--- a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.lock
++++ b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.lock
+@@ -4,77 +4,66 @@ version = 3
+ 
+ [[package]]
+ name = "proc-macro2"
+-version = "1.0.106"
++version = "1.0.107"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934"
++checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+ dependencies = [
+  "unicode-ident",
+ ]
+ 
+ [[package]]
+ name = "quote"
+-version = "1.0.46"
++version = "1.0.47"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "dfbc457d0c7a0759a614551b11a6409e5951f6c7537be1f1b7682b9ae9230368"
++checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
+ dependencies = [
+  "proc-macro2",
+ ]
+ 
+ [[package]]
+ name = "serde"
+-version = "1.0.228"
++version = "1.0.229"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9a8e94ea7f378bd32cbbd37198a4a91436180c5bb472411e48b5ec2e2124ae9e"
++checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+ dependencies = [
+  "serde_core",
+ ]
+ 
+ [[package]]
+ name = "serde_core"
+-version = "1.0.228"
++version = "1.0.229"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "41d385c7d4ca58e59fc732af25c3983b67ac852c1a25000afe1175de458b67ad"
++checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+ dependencies = [
+- "serde_derive 1.0.228",
++ "serde_derive 1.0.229",
+ ]
+ 
+ [[package]]
+ name = "serde_derive"
+-version = "1.0.228"
++version = "1.0.229"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d540f220d3187173da220f885ab66608367b6574e925011a9353e4badda91d79"
++checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 2.0.119",
++ "syn",
+ ]
+ 
+ [[package]]
+ name = "serde_derive"
+-version = "1.0.229"
++version = "1.0.230"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+  "serde",
+- "syn 3.0.0",
+-]
+-
+-[[package]]
+-name = "syn"
+-version = "2.0.119"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297"
+-dependencies = [
+- "proc-macro2",
+- "quote",
+- "unicode-ident",
++ "syn",
+ ]
+ 
+ [[package]]
+ name = "syn"
+-version = "3.0.0"
++version = "3.0.10"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f2fac314a64dc9a36e61a9eb4261a5e9bbfbc922b27e518af97bc32b926cf967"
++checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -83,6 +72,6 @@ dependencies = [
+ 
+ [[package]]
+ name = "unicode-ident"
+-version = "1.0.24"
++version = "1.0.27"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
++checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.toml b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.toml
+--- a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.toml
++++ b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.toml
+@@ -13,7 +13,7 @@
+ edition = "2021"
+ rust-version = "1.71"
+ name = "serde_derive"
+-version = "1.0.229"
++version = "1.0.230"
+ authors = [
+     "Erick Tryzelaar <erick.tryzelaar@gmail.com>",
+     "David Tolnay <dtolnay@gmail.com>",
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.toml.orig b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.toml.orig
+--- a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.toml.orig
++++ b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/Cargo.toml.orig
+@@ -1,6 +1,6 @@
+ [package]
+ name = "serde_derive"
+-version = "1.0.229"
++version = "1.0.230"
+ authors = ["Erick Tryzelaar <erick.tryzelaar@gmail.com>", "David Tolnay <dtolnay@gmail.com>"]
+ categories = ["no-std", "no-std::no-alloc"]
+ description = "Macros 1.1 implementation of #[derive(Serialize, Deserialize)]"
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/README.md b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/README.md
+--- a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/README.md
++++ b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/README.md
+@@ -1,12 +1,10 @@
+-# Serde &emsp; [![Build Status]][actions] [![Latest Version]][crates.io] [![serde msrv]][Rust 1.56] [![serde_derive msrv]][Rust 1.71]
++# Serde &emsp; [![Build Status]][actions] [![Latest Version]][crates.io] [![msrv]][Rust 1.71]
+ 
+ [Build Status]: https://img.shields.io/github/actions/workflow/status/serde-rs/serde/ci.yml?branch=master
+ [actions]: https://github.com/serde-rs/serde/actions?query=branch%3Amaster
+ [Latest Version]: https://img.shields.io/crates/v/serde.svg
+ [crates.io]: https://crates.io/crates/serde
+-[serde msrv]: https://img.shields.io/crates/msrv/serde.svg?label=serde%20msrv&color=lightgray
+-[serde_derive msrv]: https://img.shields.io/crates/msrv/serde_derive.svg?label=serde_derive%20msrv&color=lightgray
+-[Rust 1.56]: https://blog.rust-lang.org/2021/10/21/Rust-1.56.0/
++[msrv]: https://img.shields.io/crates/msrv/serde.svg?color=lightgray
+ [Rust 1.71]: https://blog.rust-lang.org/2023/07/13/Rust-1.71.0/
+ 
+ **Serde is a framework for *ser*ializing and *de*serializing Rust data structures efficiently and generically.**
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/de.rs b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/de.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/de.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/de.rs
+@@ -44,7 +44,6 @@ pub fn expand_derive_deserialize(input: &mut syn::DeriveInput) -> syn::Result<To
+         let vis = &input.vis;
+         let used = pretend::pretend_used(&cont, params.is_packed);
+         quote! {
+-            #[automatically_derived]
+             #allow_deprecated
+             impl #de_impl_generics #ident #ty_generics #where_clause {
+                 #vis fn deserialize<__D>(__deserializer: __D) -> _serde::#private::Result<#remote #ty_generics, __D::Error>
+@@ -383,9 +382,9 @@ fn deserialize_transparent(cont: &Container, params: &Parameters) -> Fragment {
+         } else {
+             let value = match field.attrs.default() {
+                 attr::Default::Default => quote!(_serde::#private::Default::default()),
+-                // If #path returns wrong type, error will be reported here (^^^^^).
+-                // We attach span of the path to the function so it will be reported
+-                // on the #[serde(default = "...")]
++                // If #path returns wrong type, error will be reported here
++                // (^^^^^). We attach span of the path to the function so it
++                // will be reported on the #[serde(default = "...")]
+                 //                          ^^^^^
+                 attr::Default::Path(path) => quote_spanned!(path.span()=> #path()),
+                 attr::Default::None => quote!(_serde::#private::PhantomData),
+@@ -517,8 +516,8 @@ fn deserialize_seq(
+             let __default: Self::Value = #path();
+         )),
+         attr::Default::None => {
+-            // We don't need the default value, to prevent an unused variable warning
+-            // we'll leave the line empty.
++            // We don't need the default value, to prevent an unused variable
++            // warning we'll leave the line empty.
+             None
+         }
+     };
+@@ -604,8 +603,8 @@ fn deserialize_seq_in_place(
+             let __default: #this_type #ty_generics = #path();
+         )),
+         attr::Default::None => {
+-            // We don't need the default value, to prevent an unused variable warning
+-            // we'll leave the line empty.
++            // We don't need the default value, to prevent an unused variable
++            // warning we'll leave the line empty.
+             None
+         }
+     };
+@@ -649,9 +648,9 @@ fn wrap_deserialize_with(
+     let delife = params.borrowed.de_lifetime();
+     let deserializer_var = quote!(__deserializer);
+ 
+-    // If #deserialize_with returns wrong type, error will be reported here (^^^^^).
+-    // We attach span of the path to the function so it will be reported
+-    // on the #[serde(with = "...")]
++    // If #deserialize_with returns wrong type, error will be reported here
++    // (^^^^^). We attach span of the path to the function so it will be
++    // reported on the #[serde(with = "...")]
+     //                       ^^^^^
+     let value = quote_spanned! {deserialize_with.span()=>
+         #deserialize_with(#deserializer_var)?
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/lib.rs b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/lib.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/lib.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/lib.rs
+@@ -13,7 +13,7 @@
+ //!
+ //! [https://serde.rs/derive.html]: https://serde.rs/derive.html
+ 
+-#![doc(html_root_url = "https://docs.rs/serde_derive/1.0.229")]
++#![doc(html_root_url = "https://docs.rs/serde_derive/1.0.230")]
+ #![cfg_attr(not(check_cfg), allow(unexpected_cfgs))]
+ // Ignored clippy lints
+ #![allow(
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/ser.rs b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/ser.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/ser.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_derive-v1/src/ser.rs
+@@ -30,7 +30,6 @@ pub fn expand_derive_serialize(input: &mut syn::DeriveInput) -> syn::Result<Toke
+         let vis = &input.vis;
+         let used = pretend::pretend_used(&cont, params.is_packed);
+         quote! {
+-            #[automatically_derived]
+             #allow_deprecated
+             impl #impl_generics #ident #ty_generics #where_clause {
+                 #vis fn serialize<__S>(__self: &#remote #ty_generics, __serializer: __S) -> _serde::#private::Result<__S::Ok, __S::Error>
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/.cargo_vcs_info.json b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/.cargo_vcs_info.json
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/.cargo_vcs_info.json
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/.cargo_vcs_info.json
+@@ -1,6 +1,6 @@
+ {
+   "git": {
+-    "sha1": "20572a6d066958542d79cdd6cf1a7cd9f0c8e1f8"
++    "sha1": "fb0e0849a5f39efdf2847519d762fd130ec9f290"
+   },
+   "path_in_vcs": ""
+ }
+\ No newline at end of file
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.lock b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.lock
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.lock
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.lock
+@@ -4,9 +4,9 @@ version = 3
+ 
+ [[package]]
+ name = "ar_archive_writer"
+-version = "0.5.3"
++version = "0.5.5"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "73cd58deff2140a0a8eae87e417bd01db68a33e148aa93d1e8cd837e55e312b6"
++checksum = "523e5e187fff36fcb8d1d19ccf0ca4ca43ec3d158316057f66dc6f72716bc5ec"
+ dependencies = [
+  "object",
+ ]
+@@ -24,9 +24,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "cc"
+-version = "1.8.0"
++version = "1.13.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "6651c9ed80effdc7db0ff72512157f901af5e3549e341e24b1dd4887d836d838"
++checksum = "53b4e5299ae8fd0d9e848f3efafd5b4feed729b8c731df9d62375cb1efdc3f4e"
+ dependencies = [
+  "find-msvc-tools",
+  "shlex",
+@@ -46,15 +46,15 @@ checksum = "aeda16ab4059c5fd2a83f2b9c9e9c981327b18aa8e3b313f7e6563799d4f093e"
+ 
+ [[package]]
+ name = "equivalent"
+-version = "1.0.2"
++version = "1.0.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
++checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+ 
+ [[package]]
+ name = "find-msvc-tools"
+-version = "0.1.14"
++version = "0.1.17"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "aedcfb3409746eddb02b9e19ebda1c3394f759a152e48ee875a0844d1b955484"
++checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
+ 
+ [[package]]
+ name = "foldhash"
+@@ -70,9 +70,9 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
+ 
+ [[package]]
+ name = "hashbrown"
+-version = "0.17.1"
++version = "0.17.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
++checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
+ 
+ [[package]]
+ name = "indexmap"
+@@ -95,15 +95,15 @@ dependencies = [
+ 
+ [[package]]
+ name = "itoa"
+-version = "1.0.18"
++version = "1.0.19"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
++checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+ 
+ [[package]]
+ name = "libc"
+-version = "0.2.190"
++version = "0.2.191"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ce5d3ddc6d3fa000eb1536d85e147bfe31aacaba692ed6a876f95cb7c855be78"
++checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+ 
+ [[package]]
+ name = "memchr"
+@@ -165,7 +165,7 @@ checksum = "92ecd8964f8453721699a1ed72037b0db49ce2f5a5138486ee89bed6f67cdf3a"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 3.0.7",
++ "syn 3.0.10",
+ ]
+ 
+ [[package]]
+@@ -211,14 +211,14 @@ checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 3.0.7",
++ "syn 3.0.10",
+ ]
+ 
+ [[package]]
+ name = "serde_json"
+-version = "1.0.153"
++version = "1.0.154"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "aa62079d232416ecf7b2f938d389e28bbcd3677bcdb67b42e2f29c2433552176"
++checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+ dependencies = [
+  "itoa",
+  "memchr",
+@@ -229,7 +229,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_json"
+-version = "1.0.154"
++version = "1.0.157"
+ dependencies = [
+  "automod",
+  "foldhash",
+@@ -250,9 +250,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_spanned"
+-version = "1.1.2"
++version = "1.1.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4e7523beb55eece201a2356bee0bbca0d1ab466c14c07703b2e0ee6d42cb0c2c"
++checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
+ dependencies = [
+  "serde_core",
+ ]
+@@ -300,9 +300,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "syn"
+-version = "3.0.7"
++version = "3.0.10"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d62a2e0561533f2ca2561d0cf27fd9fedb640a1bf2616ff5d5c80d99017faadc"
++checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -326,9 +326,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "toml"
+-version = "1.1.8+spec-1.1.0"
++version = "1.2.3+spec-1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "20489e00e4d8741d6be680764cc12e270655e375a20d1011e844a9c3379e678d"
++checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
+ dependencies = [
+  "indexmap",
+  "serde_core",
+@@ -341,39 +341,39 @@ dependencies = [
+ 
+ [[package]]
+ name = "toml_datetime"
+-version = "1.1.2+spec-1.1.0"
++version = "1.1.3+spec-1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2b86d767906c6c42421dcba507eb9d203e779497710a47782a224bb871653053"
++checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
+ dependencies = [
+  "serde_core",
+ ]
+ 
+ [[package]]
+ name = "toml_parser"
+-version = "1.1.5+spec-1.1.0"
++version = "1.1.7+spec-1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c"
++checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
+ dependencies = [
+  "winnow",
+ ]
+ 
+ [[package]]
+ name = "toml_writer"
+-version = "1.1.3+spec-1.1.0"
++version = "1.2.0+spec-1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
++checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+ 
+ [[package]]
+ name = "trybuild"
+-version = "1.0.122"
++version = "1.0.126"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "62db9c92d704393fbf2132041720cc80b689f2d3f28521015c2ac866223c11b8"
++checksum = "d932f611d53bd71afb08d2776f4cc9cac7903aabe5263a3dded47198f6a84194"
+ dependencies = [
+  "dissimilar",
+  "glob",
+  "serde",
+  "serde_derive",
+- "serde_json 1.0.153",
++ "serde_json 1.0.154",
+  "target-tuple",
+  "termcolor",
+  "toml",
+@@ -381,9 +381,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "unicode-ident"
+-version = "1.0.26"
++version = "1.0.27"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954"
++checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+ 
+ [[package]]
+ name = "winapi-util"
+@@ -411,9 +411,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "winnow"
+-version = "1.0.4"
++version = "1.0.5"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
++checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+ 
+ [[package]]
+ name = "zmij"
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.toml b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.toml
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.toml
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.toml
+@@ -13,7 +13,7 @@
+ edition = "2021"
+ rust-version = "1.71"
+ name = "serde_json"
+-version = "1.0.154"
++version = "1.0.157"
+ build = "build.rs"
+ autolib = false
+ autobins = false
+@@ -157,7 +157,7 @@ version = "1.0.166"
+ version = "0.1.8"
+ 
+ [dev-dependencies.trybuild]
+-version = "1.0.108"
++version = "1.0.125"
+ features = ["diff"]
+ 
+ [target."cfg(any())".dependencies.serde]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.toml.orig b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.toml.orig
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.toml.orig
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/Cargo.toml.orig
+@@ -1,6 +1,6 @@
+ [package]
+ name = "serde_json"
+-version = "1.0.154"
++version = "1.0.157"
+ categories = ["encoding", "parser-implementations", "no-std"]
+ description = "A JSON serialization file format"
+ documentation = "https://docs.rs/serde_json"
+@@ -30,7 +30,7 @@ serde = { version = "1.0.194", features = ["derive"] }
+ serde_bytes = "0.11.10"
+ serde_derive = "1.0.166"
+ serde_stacker = "0.1.8"
+-trybuild = { version = "1.0.108", features = ["diff"] }
++trybuild = { version = "1.0.125", features = ["diff"] }
+ 
+ [package.metadata.docs.rs]
+ features = ["preserve_order", "raw_value", "unbounded_depth"]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/build.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/build.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/build.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/build.rs
+@@ -1,10 +1,33 @@
+ use std::env;
++use std::fs;
++use std::path::PathBuf;
++
++const PRIVATE: &str = "\
++#[doc(hidden)]
++pub mod __private$$ {
++    #[allow(unused_imports)]
++    #[doc(hidden)]
++    pub use crate::private::*;
++}
++";
++
++const PRIVATE_TEST: &str = "\
++#[allow(unused_imports)]
++use serde_json::__private$$ as private_test;
++";
+ 
+ fn main() {
+     println!("cargo:rerun-if-changed=build.rs");
+ 
+     println!("cargo:rustc-check-cfg=cfg(fast_arithmetic, values(\"32\", \"64\"))");
+ 
++    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
++    let patch_version = env::var("CARGO_PKG_VERSION_PATCH").unwrap();
++    let module = PRIVATE.replace("$$", &patch_version);
++    fs::write(out_dir.join("private.rs"), module).unwrap();
++    let module_test = PRIVATE_TEST.replace("$$", &patch_version);
++    fs::write(out_dir.join("private_test.rs"), module_test).unwrap();
++
+     // Decide ideal limb width for arithmetic in the float parser and string
+     // parser.
+     let target_arch = env::var_os("CARGO_CFG_TARGET_ARCH").unwrap();
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/de.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/de.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/de.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/de.rs
+@@ -252,7 +252,7 @@ impl<'de, R: Read<'de>> Deserializer<R> {
+ 
+     /// Returns the first non-whitespace byte without consuming it, or `None` if
+     /// EOF is encountered.
+-    fn parse_whitespace(&mut self) -> Result<Option<u8>> {
++    pub(crate) fn parse_whitespace(&mut self) -> Result<Option<u8>> {
+         loop {
+             match tri!(self.peek()) {
+                 Some(b' ' | b'\n' | b'\t' | b'\r') => {
+@@ -1153,10 +1153,7 @@ impl<'de, R: Read<'de>> Deserializer<R> {
+                 Some(frame) => (false, frame),
+                 None => match enclosing.take() {
+                     Some(frame) => (true, frame),
+-                    None => match self.scratch.pop() {
+-                        Some(frame) => (true, frame),
+-                        None => return Ok(()),
+-                    },
++                    None => return Ok(()),
+                 },
+             };
+ 
+@@ -1293,6 +1290,127 @@ impl<'de, R: Read<'de>> Deserializer<R> {
+     }
+ }
+ 
++#[cfg(feature = "raw_value")]
++impl<'de> Deserializer<StrRead<'de>> {
++    pub(crate) fn ignore_raw_value(&mut self) -> Result<()> {
++        self.scratch.clear();
++        let mut enclosing = None;
++
++        loop {
++            let peek = match tri!(self.parse_whitespace()) {
++                Some(b) => b,
++                None => {
++                    return Err(self.peek_error(ErrorCode::EofWhileParsingValue));
++                }
++            };
++
++            let frame = match peek {
++                b'n' => {
++                    self.eat_char();
++                    tri!(self.parse_ident(b"ull"));
++                    None
++                }
++                b't' => {
++                    self.eat_char();
++                    tri!(self.parse_ident(b"rue"));
++                    None
++                }
++                b'f' => {
++                    self.eat_char();
++                    tri!(self.parse_ident(b"alse"));
++                    None
++                }
++                b'-' => {
++                    self.eat_char();
++                    tri!(self.ignore_integer());
++                    None
++                }
++                b'0'..=b'9' => {
++                    tri!(self.ignore_integer());
++                    None
++                }
++                b'"' => {
++                    self.eat_char();
++                    tri!(self.read.ignore_str());
++                    None
++                }
++                frame @ (b'[' | b'{') => {
++                    self.scratch.extend(enclosing.take());
++                    self.eat_char();
++                    Some(frame)
++                }
++                _ => return Err(self.peek_error(ErrorCode::ExpectedSomeValue)),
++            };
++
++            let (mut accept_comma, mut frame) = match frame {
++                Some(frame) => (false, frame),
++                None => match enclosing.take() {
++                    Some(frame) => (true, frame),
++                    None => return Ok(()),
++                },
++            };
++
++            loop {
++                match tri!(self.parse_whitespace()) {
++                    Some(b',') if accept_comma => {
++                        self.eat_char();
++                        break;
++                    }
++                    Some(b']') if frame == b'[' => {}
++                    Some(b'}') if frame == b'{' || frame == b':' => {}
++                    Some(_) => {
++                        if accept_comma {
++                            return Err(self.peek_error(match frame {
++                                b'[' => ErrorCode::ExpectedListCommaOrEnd,
++                                b'{' | b':' => ErrorCode::ExpectedObjectCommaOrEnd,
++                                _ => unreachable!(),
++                            }));
++                        } else {
++                            break;
++                        }
++                    }
++                    None => {
++                        return Err(self.peek_error(match frame {
++                            b'[' => ErrorCode::EofWhileParsingList,
++                            b'{' | b':' => ErrorCode::EofWhileParsingObject,
++                            _ => unreachable!(),
++                        }));
++                    }
++                }
++
++                self.eat_char();
++                frame = match self.scratch.pop() {
++                    Some(frame) => frame,
++                    None => return Ok(()),
++                };
++                accept_comma = true;
++            }
++
++            if frame == b'{' || frame == b':' {
++                match tri!(self.parse_whitespace()) {
++                    Some(b'"') => self.eat_char(),
++                    Some(_) => return Err(self.peek_error(ErrorCode::KeyMustBeAString)),
++                    None => return Err(self.peek_error(ErrorCode::EofWhileParsingObject)),
++                }
++                if frame == b'{' {
++                    if self.read.starts_with_ascii_token(crate::raw::TOKEN) {
++                        return Err(self.error(ErrorCode::NestedRawValue));
++                    }
++                    frame = b':';
++                }
++                tri!(self.read.ignore_str());
++                match tri!(self.parse_whitespace()) {
++                    Some(b':') => self.eat_char(),
++                    Some(_) => return Err(self.peek_error(ErrorCode::ExpectedColon)),
++                    None => return Err(self.peek_error(ErrorCode::EofWhileParsingObject)),
++                }
++            }
++
++            enclosing = Some(frame);
++        }
++    }
++}
++
+ impl FromStr for Number {
+     type Err = Error;
+ 
+@@ -2246,7 +2364,7 @@ where
+     {
+         self.de.eat_char();
+ 
+-        let peek = match tri!(self.de.next_char()) {
++        let peek = match tri!(self.de.peek()) {
+             Some(b) => b,
+             None => {
+                 return Err(self.de.peek_error(ErrorCode::EofWhileParsingValue));
+@@ -2255,10 +2373,12 @@ where
+ 
+         let value = match peek {
+             b't' => {
++                self.de.eat_char();
+                 tri!(self.de.parse_ident(b"rue\""));
+                 visitor.visit_bool(true)
+             }
+             b'f' => {
++                self.de.eat_char();
+                 tri!(self.de.parse_ident(b"alse\""));
+                 visitor.visit_bool(false)
+             }
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/error.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/error.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/error.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/error.rs
+@@ -54,6 +54,8 @@ impl Error {
+     pub fn classify(&self) -> Category {
+         match self.err.code {
+             ErrorCode::Message(_) => Category::Data,
++            #[cfg(feature = "raw_value")]
++            ErrorCode::NestedRawValue | ErrorCode::RawValueWhitespace => Category::Data,
+             ErrorCode::Io(_) => Category::Io,
+             ErrorCode::EofWhileParsingList
+             | ErrorCode::EofWhileParsingObject
+@@ -308,6 +310,14 @@ pub(crate) enum ErrorCode {
+ 
+     /// Encountered nesting of JSON maps and arrays more than 128 layers deep.
+     RecursionLimitExceeded,
++
++    /// Unsupported nesting of RawValue.
++    #[cfg(feature = "raw_value")]
++    NestedRawValue,
++
++    /// RawValue has leading or trailing whitespace.
++    #[cfg(feature = "raw_value")]
++    RawValueWhitespace,
+ }
+ 
+ impl Error {
+@@ -382,6 +392,12 @@ impl Display for ErrorCode {
+             ErrorCode::TrailingCharacters => f.write_str("trailing characters"),
+             ErrorCode::UnexpectedEndOfHexEscape => f.write_str("unexpected end of hex escape"),
+             ErrorCode::RecursionLimitExceeded => f.write_str("recursion limit exceeded"),
++            #[cfg(feature = "raw_value")]
++            ErrorCode::NestedRawValue => f.write_str("unsupported nesting of RawValue"),
++            #[cfg(feature = "raw_value")]
++            ErrorCode::RawValueWhitespace => {
++                f.write_str("RawValue has leading or trailing whitespace")
++            }
+         }
+     }
+ }
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/lib.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/lib.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/lib.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/lib.rs
+@@ -299,7 +299,7 @@
+ //! [macro]: crate::json
+ //! [`serde-json-core`]: https://github.com/rust-embedded-community/serde-json-core
+ 
+-#![doc(html_root_url = "https://docs.rs/serde_json/1.0.154")]
++#![doc(html_root_url = "https://docs.rs/serde_json/1.0.157")]
+ // Ignored clippy lints
+ #![allow(
+     clippy::collapsible_else_if,
+@@ -388,6 +388,13 @@ pub mod __private {
+     pub use alloc::vec;
+ }
+ 
++mod private {
++    #[cfg(feature = "arbitrary_precision")]
++    pub use crate::number::NumberTestingExt;
++}
++
++include!(concat!(env!("OUT_DIR"), "/private.rs"));
++
+ #[cfg(feature = "std")]
+ #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
+ #[doc(inline)]
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/number.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/number.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/number.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/number.rs
+@@ -337,12 +337,18 @@ impl Number {
+             None
+         }
+     }
++}
+ 
+-    #[cfg(feature = "arbitrary_precision")]
+-    /// Not public API. Only tests use this.
+-    #[doc(hidden)]
+-    #[inline]
+-    pub fn from_string_unchecked(n: String) -> Self {
++/// Not public API. Only tests use this.
++#[cfg(feature = "arbitrary_precision")]
++#[doc(hidden)]
++pub trait NumberTestingExt {
++    fn from_string_unchecked(n: String) -> Self;
++}
++
++#[cfg(feature = "arbitrary_precision")]
++impl NumberTestingExt for Number {
++    fn from_string_unchecked(n: String) -> Self {
+         Number { n }
+     }
+ }
+@@ -559,7 +565,7 @@ macro_rules! deserialize_any {
+             } else if let Some(i) = self.as_i128() {
+                 return visitor.visit_i128(i);
+             } else if let Some(f) = self.as_f64() {
+-                if zmij::Buffer::new().format_finite(f) == self.n || f.to_string() == self.n {
++                if zmij::Buffer::new().format_finite(f) == self.n {
+                     return visitor.visit_f64(f);
+                 }
+             }
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/raw.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/raw.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/raw.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/raw.rs
+@@ -1,4 +1,4 @@
+-use crate::error::Error;
++use crate::error::{Error, ErrorCode};
+ use alloc::borrow::ToOwned;
+ use alloc::boxed::Box;
+ use alloc::string::String;
+@@ -119,11 +119,27 @@ pub struct RawValue {
+ }
+ 
+ impl RawValue {
+-    const fn from_borrowed(json: &str) -> &Self {
++    fn from_borrowed(json: &str) -> Result<&Self, Error> {
++        const WHITESPACE: [char; 4] = [' ', '\n', '\t', '\r'];
++        if json.starts_with(WHITESPACE) || json.ends_with(WHITESPACE) {
++            return Err(Error::syntax(ErrorCode::RawValueWhitespace, 0, 0));
++        }
++        let mut de = crate::Deserializer::from_str(json);
++        tri!(de.ignore_raw_value());
++        tri!(de.end());
++        Ok(Self::from_already_validated_borrowed(json))
++    }
++
++    const fn from_already_validated_borrowed(json: &str) -> &Self {
+         unsafe { mem::transmute::<&str, &RawValue>(json) }
+     }
+ 
+-    fn from_owned(json: Box<str>) -> Box<Self> {
++    fn from_owned(json: Box<str>) -> Result<Box<Self>, Error> {
++        let _ = tri!(Self::from_borrowed(&json));
++        Ok(Self::from_already_validated_owned(json))
++    }
++
++    fn from_already_validated_owned(json: Box<str>) -> Box<Self> {
+         unsafe { mem::transmute::<Box<str>, Box<RawValue>>(json) }
+     }
+ 
+@@ -142,7 +158,7 @@ impl ToOwned for RawValue {
+     type Owned = Box<RawValue>;
+ 
+     fn to_owned(&self) -> Self::Owned {
+-        RawValue::from_owned(self.json.to_owned().into_boxed_str())
++        RawValue::from_already_validated_owned(self.json.to_owned().into_boxed_str())
+     }
+ }
+ 
+@@ -169,11 +185,11 @@ impl Display for RawValue {
+ 
+ impl RawValue {
+     /// A constant RawValue with the JSON value `null`.
+-    pub const NULL: &'static RawValue = RawValue::from_borrowed("null");
++    pub const NULL: &'static RawValue = RawValue::from_already_validated_borrowed("null");
+     /// A constant RawValue with the JSON value `true`.
+-    pub const TRUE: &'static RawValue = RawValue::from_borrowed("true");
++    pub const TRUE: &'static RawValue = RawValue::from_already_validated_borrowed("true");
+     /// A constant RawValue with the JSON value `false`.
+-    pub const FALSE: &'static RawValue = RawValue::from_borrowed("false");
++    pub const FALSE: &'static RawValue = RawValue::from_already_validated_borrowed("false");
+ 
+     /// Convert an owned `String` of JSON data to an owned `RawValue`.
+     ///
+@@ -188,7 +204,7 @@ impl RawValue {
+         if borrowed.json.len() < json.len() {
+             return Ok(borrowed.to_owned());
+         }
+-        Ok(Self::from_owned(json.into_boxed_str()))
++        Ok(Self::from_already_validated_owned(json.into_boxed_str()))
+     }
+ 
+     /// Convert an owned `String` of JSON data to an owned `RawValue` without
+@@ -231,7 +247,7 @@ impl RawValue {
+             "from_string_unchecked: input is not a single well-formed JSON value \
+              with no leading or trailing whitespace",
+         );
+-        Self::from_owned(json.into_boxed_str())
++        Self::from_already_validated_owned(json.into_boxed_str())
+     }
+ 
+     /// Access the JSON text underlying a raw value.
+@@ -336,7 +352,7 @@ where
+     T: ?Sized + Serialize,
+ {
+     let json_string = tri!(crate::to_string(value));
+-    Ok(RawValue::from_owned(json_string.into_boxed_str()))
++    RawValue::from_owned(json_string.into_boxed_str())
+ }
+ 
+ pub const TOKEN: &str = "$serde_json::private::RawValue";
+@@ -469,7 +485,7 @@ impl<'de> Visitor<'de> for ReferenceFromString {
+     where
+         E: de::Error,
+     {
+-        Ok(RawValue::from_borrowed(s))
++        RawValue::from_borrowed(s).map_err(de::Error::custom)
+     }
+ }
+ 
+@@ -497,7 +513,7 @@ impl<'de> Visitor<'de> for BoxedFromString {
+     where
+         E: de::Error,
+     {
+-        Ok(RawValue::from_owned(s.to_owned().into_boxed_str()))
++        RawValue::from_owned(s.to_owned().into_boxed_str()).map_err(de::Error::custom)
+     }
+ 
+     #[cfg(any(feature = "std", feature = "alloc"))]
+@@ -505,7 +521,7 @@ impl<'de> Visitor<'de> for BoxedFromString {
+     where
+         E: de::Error,
+     {
+-        Ok(RawValue::from_owned(s.into_boxed_str()))
++        RawValue::from_owned(s.into_boxed_str()).map_err(de::Error::custom)
+     }
+ }
+ 
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/read.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/read.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/read.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/read.rs
+@@ -709,6 +709,36 @@ impl<'a> StrRead<'a> {
+             data: s,
+         }
+     }
++
++    #[cfg(feature = "raw_value")]
++    pub(crate) fn starts_with_ascii_token(&mut self, token: &str) -> bool {
++        let original_index = self.delegate.index;
++        let mut i = original_index;
++
++        for token_byte in token.bytes() {
++            let Some(&read_byte) = self.delegate.slice.get(i) else {
++                return false;
++            };
++            if read_byte == b'\\' {
++                if self.delegate.slice.get(i + 1) != Some(&b'u') {
++                    return false;
++                }
++                self.delegate.index = i + 2;
++                let escaped = self.decode_hex_escape();
++                self.delegate.index = original_index;
++                if escaped.ok() != Some(token_byte as u16) {
++                    return false;
++                }
++                i += 6;
++            } else if read_byte != token_byte {
++                return false;
++            } else {
++                i += 1;
++            }
++        }
++
++        self.delegate.slice.get(i) == Some(&b'"')
++    }
+ }
+ 
+ impl<'a> private::Sealed for StrRead<'a> {}
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/value/mod.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/value/mod.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/value/mod.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/src/value/mod.rs
+@@ -220,22 +220,44 @@ impl Display for Value {
+     ///     "{\n  \"city\": \"London\",\n  \"street\": \"10 Downing Street\"\n}");
+     /// ```
+     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
++        // The serializer makes many small writes, and every one of them going
++        // through the Formatter on its own is slow, so collect them first.
+         struct WriterFormatter<'a, 'b: 'a> {
+             inner: &'a mut fmt::Formatter<'b>,
++            buf: [u8; 128],
++            len: usize,
+         }
+ 
+         impl<'a, 'b> io::Write for WriterFormatter<'a, 'b> {
+             fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+-                // Safety: the serializer below only emits valid utf8 when using
+-                // the default formatter.
+-                let s = unsafe { str::from_utf8_unchecked(buf) };
+-                tri!(self.inner.write_str(s).map_err(io_error));
++                tri!(self.write_all(buf));
+                 Ok(buf.len())
+             }
+ 
+-            fn flush(&mut self) -> io::Result<()> {
++            #[inline]
++            fn write_all(&mut self, buf: &[u8]) -> io::Result<()> {
++                if buf.len() > self.buf.len() - self.len {
++                    tri!(self.flush());
++                    if buf.len() > self.buf.len() {
++                        return write_str(self.inner, buf);
++                    }
++                }
++                self.buf[self.len..self.len + buf.len()].copy_from_slice(buf);
++                self.len += buf.len();
+                 Ok(())
+             }
++
++            fn flush(&mut self) -> io::Result<()> {
++                let len = mem::replace(&mut self.len, 0);
++                write_str(self.inner, &self.buf[..len])
++            }
++        }
++
++        fn write_str(f: &mut fmt::Formatter, buf: &[u8]) -> io::Result<()> {
++            // Safety: the serializer below only emits valid utf8 when using
++            // the default formatter, and only whole writes are buffered.
++            let s = unsafe { str::from_utf8_unchecked(buf) };
++            f.write_str(s).map_err(io_error)
+         }
+ 
+         fn io_error(_: fmt::Error) -> io::Error {
+@@ -245,14 +267,19 @@ impl Display for Value {
+         }
+ 
+         let alternate = f.alternate();
+-        let mut wr = WriterFormatter { inner: f };
++        let mut wr = WriterFormatter {
++            inner: f,
++            buf: [0; 128],
++            len: 0,
++        };
+         if alternate {
+             // {:#}
+-            super::ser::to_writer_pretty(&mut wr, self).map_err(|_| fmt::Error)
++            tri!(super::ser::to_writer_pretty(&mut wr, self).map_err(|_| fmt::Error));
+         } else {
+             // {}
+-            super::ser::to_writer(&mut wr, self).map_err(|_| fmt::Error)
++            tri!(super::ser::to_writer(&mut wr, self).map_err(|_| fmt::Error));
+         }
++        io::Write::flush(&mut wr).map_err(|_| fmt::Error)
+     }
+ }
+ 
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/tests/regression/issue1364.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/tests/regression/issue1364.rs
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/tests/regression/issue1364.rs
+@@ -0,0 +1,36 @@
++use std::collections::HashMap;
++
++#[test]
++fn map_key_deserialize_bool_keeps_full_key() {
++    let err = serde_json::from_str::<HashMap<bool, i32>>(r#"{"yes": 1}"#).unwrap_err();
++    let msg = err.to_string();
++    assert!(
++        msg.contains("\"yes\""),
++        "expected the full key in the error, got {msg:?}"
++    );
++    assert!(
++        !msg.contains("\"es\""),
++        "first byte of the key was consumed before parse_str: {msg:?}"
++    );
++}
++
++#[test]
++fn map_key_deserialize_bool_multibyte_key_is_valid_utf8() {
++    let err = serde_json::from_str::<HashMap<bool, i32>>(r#"{"éx": 1}"#).unwrap_err();
++    let msg = err.to_string();
++    assert!(
++        msg.is_ascii() || std::str::from_utf8(msg.as_bytes()).is_ok(),
++        "error message was not valid UTF-8: {msg:?}"
++    );
++    assert!(
++        msg.contains("éx") || msg.contains("\"éx\""),
++        "expected the full multibyte key in the error, got {msg:?}"
++    );
++    let _ = format!("{err:?}");
++}
++
++#[test]
++fn map_key_deserialize_bool_true_still_works() {
++    let map: HashMap<bool, i32> = serde_json::from_str(r#"{"true": 1}"#).unwrap();
++    assert_eq!(map.get(&true), Some(&1));
++}
+diff --git a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/tests/test.rs b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/tests/test.rs
+--- a/third_party/rust/chromium_crates_io/vendor/serde_json-v1/tests/test.rs
++++ b/third_party/rust/chromium_crates_io/vendor/serde_json-v1/tests/test.rs
+@@ -19,9 +19,13 @@
+     clippy::zero_sized_map_values
+ )]
+ 
++include!(concat!(env!("OUT_DIR"), "/private_test.rs"));
++
+ #[macro_use]
+ mod macros;
+ 
++#[cfg(feature = "arbitrary_precision")]
++use crate::private_test::NumberTestingExt as _;
+ #[cfg(feature = "raw_value")]
+ use ref_cast::RefCast;
+ use serde::de::{self, IgnoredAny, IntoDeserializer};
+@@ -29,7 +33,7 @@ use serde::ser::{self, SerializeMap, SerializeSeq, Serializer};
+ use serde::{Deserialize, Serialize};
+ use serde_bytes::{ByteBuf, Bytes};
+ #[cfg(feature = "raw_value")]
+-use serde_json::value::RawValue;
++use serde_json::value::{Map, RawValue};
+ use serde_json::{
+     from_reader, from_slice, from_str, from_value, json, to_string, to_string_pretty, to_value,
+     to_vec, Deserializer, Number, Value,
+@@ -1084,6 +1088,13 @@ fn test_parse_number() {
+     ]);
+ }
+ 
++#[cfg(feature = "arbitrary_precision")]
++#[test]
++fn test_number_from_value_precision() {
++    let s = "562949953421312.3";
++    test_parse_ok(vec![(s, Number::from_string_unchecked(s.to_owned()))]);
++}
++
+ #[test]
+ fn test_parse_string() {
+     test_parse_err::<String>(&[
+@@ -2565,6 +2576,57 @@ fn test_serialize_unsized_value_to_raw_value() {
+     );
+ }
+ 
++// Regression test for https://github.com/serde-rs/json/issues/1382
++#[cfg(feature = "raw_value")]
++#[test]
++fn test_invalid_fake_raw_value() {
++    let input = r#"{"$serde_json::private::RawValue":"1,\"role\":\"admin\""}"#;
++    let map: Map<String, Value> = serde_json::from_str(input).unwrap();
++
++    // Check that deserialization validates the contents of the RawValue.
++    match <&RawValue>::deserialize(&map) {
++        Err(err) => {
++            assert_eq!(err.to_string(), "trailing characters at line 1 column 2");
++        }
++        Ok(borrowed) => {
++            #[derive(Serialize)]
++            struct Envelope<'a> {
++                role: &'a str,
++                data: &'a RawValue,
++            }
++
++            let malicious = serde_json::to_string(&Envelope {
++                role: "user",
++                data: borrowed,
++            })
++            .unwrap();
++
++            assert_eq!(
++                serde_json::from_str::<Value>(&malicious).unwrap()["role"],
++                "admin",
++            );
++
++            panic!("this is bad!");
++        }
++    }
++}
++
++// Regression test for https://github.com/serde-rs/json/issues/1383
++#[cfg(feature = "raw_value")]
++#[test]
++fn test_nested_fake_raw_value() {
++    let mut nested = "1".to_string();
++    for _ in 0..3 {
++        let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
++            .replace('\\', "\\u005c")
++            .replace('"', "\\u0022");
++        nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
++    }
++
++    let err = serde_json::from_str::<Value>(&nested).unwrap_err();
++    assert_eq!(err.to_string(), "unsupported nesting of RawValue at line 1 column 122");
++}
++
+ #[test]
+ fn test_borrow_in_map_key() {
+     #[derive(Deserialize, Debug)]
+@@ -2591,6 +2653,29 @@ fn test_borrow_in_map_key() {
+     Outer::deserialize(&value).unwrap();
+ }
+ 
++#[test]
++fn test_value_display() {
++    // Strings around the size of the buffer used by Display
++    for n in [0, 1, 63, 64, 127, 128, 129, 255, 256, 1000] {
++        let value = json!({ "a": "x".repeat(n), "b": [1, "y".repeat(n), null] });
++        assert_eq!(value.to_string(), to_string(&value).unwrap());
++        assert_eq!(format!("{:#}", value), to_string_pretty(&value).unwrap());
++    }
++
++    struct Fail;
++
++    impl fmt::Write for Fail {
++        fn write_str(&mut self, _: &str) -> fmt::Result {
++            Err(fmt::Error)
++        }
++    }
++
++    for value in [json!(1), json!("x".repeat(1000))] {
++        assert!(fmt::Write::write_fmt(&mut Fail, format_args!("{}", value)).is_err());
++        assert!(fmt::Write::write_fmt(&mut Fail, format_args!("{:#}", value)).is_err());
++    }
++}
++
+ #[test]
+ fn test_value_into_deserializer() {
+     #[derive(Deserialize)]
+diff --git a/third_party/rust/serde/v1/BUILD.gn b/third_party/rust/serde/v1/BUILD.gn
+--- a/third_party/rust/serde/v1/BUILD.gn
++++ b/third_party/rust/serde/v1/BUILD.gn
+@@ -48,7 +48,7 @@ cargo_crate("lib") {
+   cargo_pkg_name = "serde"
+   cargo_pkg_description = "A generic serialization/deserialization framework"
+   cargo_pkg_repository = "https://github.com/serde-rs/serde"
+-  cargo_pkg_version = "1.0.229"
++  cargo_pkg_version = "1.0.230"
+ 
+   allow_unsafe = false
+ 
+diff --git a/third_party/rust/serde/v1/README.chromium b/third_party/rust/serde/v1/README.chromium
+--- a/third_party/rust/serde/v1/README.chromium
++++ b/third_party/rust/serde/v1/README.chromium
+@@ -1,7 +1,7 @@
+ Name: serde
+ URL: https://crates.io/crates/serde
+-Version: 1.0.229
+-Revision: 7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8
++Version: 1.0.230
++Revision: 0233d417233589e5429d6235cacdb93d738d543a
+ Update Mechanism: Manual (https://crbug.com/449898466)
+ License: Apache-2.0
+ License File: //third_party/rust/chromium_crates_io/vendor/serde-v1/LICENSE-APACHE
+diff --git a/third_party/rust/serde_core/v1/BUILD.gn b/third_party/rust/serde_core/v1/BUILD.gn
+--- a/third_party/rust/serde_core/v1/BUILD.gn
++++ b/third_party/rust/serde_core/v1/BUILD.gn
+@@ -43,7 +43,7 @@ cargo_crate("lib") {
+   cargo_pkg_name = "serde_core"
+   cargo_pkg_description = "Serde traits only, with no support for derive -- use the `serde` crate instead"
+   cargo_pkg_repository = "https://github.com/serde-rs/serde"
+-  cargo_pkg_version = "1.0.229"
++  cargo_pkg_version = "1.0.230"
+ 
+   allow_unsafe = true
+ 
+diff --git a/third_party/rust/serde_core/v1/README.chromium b/third_party/rust/serde_core/v1/README.chromium
+--- a/third_party/rust/serde_core/v1/README.chromium
++++ b/third_party/rust/serde_core/v1/README.chromium
+@@ -1,7 +1,7 @@
+ Name: serde_core
+ URL: https://crates.io/crates/serde_core
+-Version: 1.0.229
+-Revision: 7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8
++Version: 1.0.230
++Revision: 0233d417233589e5429d6235cacdb93d738d543a
+ Update Mechanism: Manual (https://crbug.com/449898466)
+ License: Apache-2.0
+ License File: //third_party/rust/chromium_crates_io/vendor/serde_core-v1/LICENSE-APACHE
+diff --git a/third_party/rust/serde_derive/v1/BUILD.gn b/third_party/rust/serde_derive/v1/BUILD.gn
+--- a/third_party/rust/serde_derive/v1/BUILD.gn
++++ b/third_party/rust/serde_derive/v1/BUILD.gn
+@@ -53,7 +53,7 @@ cargo_crate("lib") {
+   cargo_pkg_description =
+       "Macros 1.1 implementation of #[derive(Serialize, Deserialize)]"
+   cargo_pkg_repository = "https://github.com/serde-rs/serde"
+-  cargo_pkg_version = "1.0.229"
++  cargo_pkg_version = "1.0.230"
+ 
+   allow_unsafe = false
+ 
+diff --git a/third_party/rust/serde_derive/v1/README.chromium b/third_party/rust/serde_derive/v1/README.chromium
+--- a/third_party/rust/serde_derive/v1/README.chromium
++++ b/third_party/rust/serde_derive/v1/README.chromium
+@@ -1,7 +1,7 @@
+ Name: serde_derive
+ URL: https://crates.io/crates/serde_derive
+-Version: 1.0.229
+-Revision: 7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8
++Version: 1.0.230
++Revision: 0233d417233589e5429d6235cacdb93d738d543a
+ Update Mechanism: Manual (https://crbug.com/449898466)
+ License: Apache-2.0
+ License File: //third_party/rust/chromium_crates_io/vendor/serde_derive-v1/LICENSE-APACHE
+diff --git a/third_party/rust/serde_json/v1/BUILD.gn b/third_party/rust/serde_json/v1/BUILD.gn
+--- a/third_party/rust/serde_json/v1/BUILD.gn
++++ b/third_party/rust/serde_json/v1/BUILD.gn
+@@ -60,7 +60,7 @@ cargo_crate("lib") {
+   cargo_pkg_name = "serde_json"
+   cargo_pkg_description = "A JSON serialization file format"
+   cargo_pkg_repository = "https://github.com/serde-rs/json"
+-  cargo_pkg_version = "1.0.154"
++  cargo_pkg_version = "1.0.157"
+ 
+   allow_unsafe = true
+ 
+@@ -83,6 +83,10 @@ cargo_crate("lib") {
+       "//third_party/rust/chromium_crates_io/vendor/serde_json-v1/build.rs"
+   build_sources =
+       [ "//third_party/rust/chromium_crates_io/vendor/serde_json-v1/build.rs" ]
++  build_script_outputs = [
++    "private.rs",
++    "private_test.rs",
++  ]
+ 
+   #####################################################################
+   # Tweaking which GN `config`s apply to this target.
+diff --git a/third_party/rust/serde_json/v1/README.chromium b/third_party/rust/serde_json/v1/README.chromium
+--- a/third_party/rust/serde_json/v1/README.chromium
++++ b/third_party/rust/serde_json/v1/README.chromium
+@@ -1,7 +1,7 @@
+ Name: serde_json
+ URL: https://crates.io/crates/serde_json
+-Version: 1.0.154
+-Revision: 20572a6d066958542d79cdd6cf1a7cd9f0c8e1f8
++Version: 1.0.157
++Revision: fb0e0849a5f39efdf2847519d762fd130ec9f290
+ Update Mechanism: Manual (https://crbug.com/449898466)
+ License: Apache-2.0
+ License File: //third_party/rust/chromium_crates_io/vendor/serde_json-v1/LICENSE-APACHE
+--

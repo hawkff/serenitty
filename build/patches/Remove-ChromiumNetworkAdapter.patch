@@ -7,14 +7,14 @@ without asking the native code
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
- .../webview_shell/WebViewBrowserFragment.java | 57 ------------------
+ .../webview_shell/WebViewBrowserFragment.java | 57 -------------------
  .../browser/feedback/ConnectivityChecker.java | 36 +-----------
- .../ConnectivityDetector.java                 | 58 -------------------
+ .../ConnectivityDetector.java                 | 56 ------------------
  .../chrome/browser/omaha/OmahaBase.java       |  3 +-
  .../util/HttpURLConnectionFactoryImpl.java    |  7 +--
  .../firstrun/VariationsSeedFetcher.java       | 29 +---------
  .../chromium/net/ChromiumNetworkAdapter.java  | 13 -----
- 7 files changed, 4 insertions(+), 199 deletions(-)
+ 7 files changed, 4 insertions(+), 197 deletions(-)
 
 diff --git a/android_webview/tools/system_webview_shell/apk/src/org/chromium/webview_shell/WebViewBrowserFragment.java b/android_webview/tools/system_webview_shell/apk/src/org/chromium/webview_shell/WebViewBrowserFragment.java
 --- a/android_webview/tools/system_webview_shell/apk/src/org/chromium/webview_shell/WebViewBrowserFragment.java
@@ -86,7 +86,7 @@ diff --git a/android_webview/tools/system_webview_shell/apk/src/org/chromium/web
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/feedback/ConnectivityChecker.java b/chrome/android/java/src/org/chromium/chrome/browser/feedback/ConnectivityChecker.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/feedback/ConnectivityChecker.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/feedback/ConnectivityChecker.java
-@@ -130,41 +130,7 @@ public final class ConnectivityChecker {
+@@ -131,41 +131,7 @@ public final class ConnectivityChecker {
              postResult(callback, ConnectivityCheckResult.ERROR);
              return;
          }
@@ -132,7 +132,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/feedback/Connec
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java b/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java
-@@ -385,64 +385,6 @@ public class ConnectivityDetector implements NetworkChangeNotifier.ConnectionTyp
+@@ -413,62 +413,6 @@ public class ConnectivityDetector implements NetworkChangeNotifier.ConnectionTyp
          new AsyncTask<Integer>() {
              @Override
              protected Integer doInBackground() {
@@ -142,9 +142,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivit
 -                    URL url = new URL(urlString);
 -                    urlConnection =
 -                            (HttpURLConnection)
--                                    ChromiumNetworkAdapter.openConnection(
--                                            url,
--                                            NetworkTrafficAnnotationTag.MISSING_TRAFFIC_ANNOTATION);
+-                                    ChromiumNetworkAdapter.openConnection(url, TRAFFIC_ANNOTATION);
 -                    urlConnection.setInstanceFollowRedirects(false);
 -                    urlConnection.setRequestMethod(sProbeMethod);
 -                    urlConnection.setConnectTimeout(timeoutMs);
@@ -200,7 +198,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivit
 diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/OmahaBase.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/OmahaBase.java
 --- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/OmahaBase.java
 +++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/OmahaBase.java
-@@ -486,8 +486,7 @@ public class OmahaBase {
+@@ -487,8 +487,7 @@ public class OmahaBase {
                          """);
          try {
              URL url = new URL(assumeNonNull(getRequestGenerator()).getServerUrl());
@@ -213,7 +211,7 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
 diff --git a/components/minidump_uploader/android/java/src/org/chromium/components/minidump_uploader/util/HttpURLConnectionFactoryImpl.java b/components/minidump_uploader/android/java/src/org/chromium/components/minidump_uploader/util/HttpURLConnectionFactoryImpl.java
 --- a/components/minidump_uploader/android/java/src/org/chromium/components/minidump_uploader/util/HttpURLConnectionFactoryImpl.java
 +++ b/components/minidump_uploader/android/java/src/org/chromium/components/minidump_uploader/util/HttpURLConnectionFactoryImpl.java
-@@ -40,11 +40,6 @@ public class HttpURLConnectionFactoryImpl implements HttpURLConnectionFactory {
+@@ -41,11 +41,6 @@ public class HttpURLConnectionFactoryImpl implements HttpURLConnectionFactory {
  
      @Override
      public @Nullable HttpURLConnection createHttpURLConnection(String url) {

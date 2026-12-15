@@ -71,7 +71,7 @@ diff --git a/chrome/android/java/res/values/ids.xml b/chrome/android/java/res/va
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/accessibility/settings/ChromeAccessibilitySettingsDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/accessibility/settings/ChromeAccessibilitySettingsDelegate.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/accessibility/settings/ChromeAccessibilitySettingsDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/accessibility/settings/ChromeAccessibilitySettingsDelegate.java
-@@ -145,6 +145,24 @@ public class ChromeAccessibilitySettingsDelegate implements AccessibilitySetting
+@@ -148,6 +148,24 @@ public class ChromeAccessibilitySettingsDelegate implements AccessibilitySetting
              mSnackbarManagerSupplier.get().showSnackbar(mSnackbar);
      }
  
@@ -139,7 +139,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
-@@ -663,6 +663,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -671,6 +671,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
          }
          if (mParams.isAnchor()) {
              ModelList linkGroup = new ModelList();
@@ -149,7 +149,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
              if (areMandatoryFlowsCompleted(getProfile())
                      && !isEmptyUrl(mParams.getUrl())
                      && UrlUtilities.isAcceptedScheme(mParams.getUrl())) {
-@@ -1472,6 +1475,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -1510,6 +1513,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                  title = mParams.getLinkText();
              }
              mItemDelegate.onReadLater(mParams.getUrl(), title);
@@ -161,7 +161,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
-@@ -447,6 +447,14 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
+@@ -469,6 +469,14 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
          mTab.loadUrl(loadUrlParams);
      }
  
@@ -179,27 +179,27 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextM
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -521,6 +521,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -520,6 +520,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
      &kSettingsSearchCollapsibleSearchBox,
      &kShareCustomActionsInCCT,
      &kSharedIntentUI,
 +    &blink::features::kShowAlwaysContextMenuOnLinks,
      &kShowTabListAnimations,
      &kSidePanelTopHairlineRefactorAndroid,
-     &kSideUiAllowPause,
+     &kSkipDetachedTabResizeOnSizeChanged,
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -751,6 +751,8 @@ public abstract class ChromeFeatureList {
+@@ -747,6 +747,8 @@ public abstract class ChromeFeatureList {
      public static final String MOST_VISITED_TILES_RESELECT = "MostVisitedTilesReselect";
      public static final String MOVE_TO_FRONT_IN_LAUNCH_INTENT_DISPATCHER =
              "MoveToFrontInLaunchIntentDispatcher";
 +    public static final String SHOW_ALWAYS_CONTEXT_MENU_ON_LINKS =
 +            "ShowAlwaysContextMenuOnLinks";
      public static final String NAVIGATION_LIST_MENU = "NavigationListMenu";
-     // Enabled by syncer::kNewTabPageCustomizationThemeSync on C++ side.
-     public static final String NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC =
-@@ -1413,6 +1415,8 @@ public abstract class ChromeFeatureList {
+     public static final String NEW_TAB_PAGE_CUSTOMIZATION_THEME_DEBUG =
+             "NewTabPageCustomizationThemeDebug";
+@@ -1422,6 +1424,8 @@ public abstract class ChromeFeatureList {
                      MOVE_TO_FRONT_IN_LAUNCH_INTENT_DISPATCHER,
                      /* defaultValue= */ true,
                      /* defaultValueInTests= */ true);
@@ -207,8 +207,8 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
 +            newCachedFlag(SHOW_ALWAYS_CONTEXT_MENU_ON_LINKS, false);
      public static final CachedFlag sNewTabPageCustomizationThemeSync =
              newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC, /* defaultValue= */ false);
-     // Off like the native feature, also in development builds, which otherwise take
-@@ -1745,6 +1749,7 @@ public abstract class ChromeFeatureList {
+     public static final CachedFlag sNotificationTrampoline =
+@@ -1758,6 +1762,7 @@ public abstract class ChromeFeatureList {
                      sSettingsInTabDesktop,
                      sSettingsInTabUrlNav,
                      sSettingsSearchCollapsibleSearchBox,
@@ -219,7 +219,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -1681,6 +1681,12 @@ Your Google account may have other forms of browsing history like searches and a
+@@ -1718,6 +1718,12 @@ Your Google account may have other forms of browsing history like searches and a
        <message name="IDS_FORCE_TABLET_UI_TITLE" desc="Title of the preference that allows the user to update force tablet UI settings.">
          Force Tablet Mode
        </message>
@@ -232,7 +232,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
  
        <!-- Safety check -->
        <message name="IDS_PREFS_SAFETY_CHECK" desc="Title of the Safety check element in settings, allowing the user to check multiple areas of browser safety. [CHAR_LIMIT=32]">
-@@ -3315,6 +3321,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -3393,6 +3399,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_CONTEXTMENU_OPEN_IN_NEW_CHROME_TAB" desc="Context sensitive menu item to open the selected link in a new Chrome tab from Chrome Custom Tab. [CHAR_LIMIT=30]">
          Open in new Chrome tab
        </message>
@@ -260,7 +260,7 @@ diff --git a/components/browser_ui/accessibility/android/java/res/xml/accessibil
 diff --git a/components/browser_ui/accessibility/android/java/src/org/chromium/components/browser_ui/accessibility/AccessibilitySettings.java b/components/browser_ui/accessibility/android/java/src/org/chromium/components/browser_ui/accessibility/AccessibilitySettings.java
 --- a/components/browser_ui/accessibility/android/java/src/org/chromium/components/browser_ui/accessibility/AccessibilitySettings.java
 +++ b/components/browser_ui/accessibility/android/java/src/org/chromium/components/browser_ui/accessibility/AccessibilitySettings.java
-@@ -90,6 +90,9 @@ public class AccessibilitySettings extends ChromeBaseSettingsFragment
+@@ -89,6 +89,9 @@ public class AccessibilitySettings extends ChromeBaseSettingsFragment
      private BooleanPreferenceDelegate mForceTabletUIDelegate;
      static final String PREF_FORCE_TABLET_UI = "force_tablet_ui";
  
@@ -270,7 +270,7 @@ diff --git a/components/browser_ui/accessibility/android/java/src/org/chromium/c
      private PageZoomPreference mPageZoomDefaultZoomPref;
      private ChromeSwitchPreference mPageZoomIncludeOSAdjustment;
      private ChromeSwitchPreference mPageZoomAlwaysShowPref;
-@@ -169,6 +172,12 @@ public class AccessibilitySettings extends ChromeBaseSettingsFragment
+@@ -168,6 +171,12 @@ public class AccessibilitySettings extends ChromeBaseSettingsFragment
          forceTabletUiPref.setChecked(mForceTabletUIDelegate.getValue());
          forceTabletUiPref.setOnPreferenceChangeListener(this);
  
@@ -283,32 +283,32 @@ diff --git a/components/browser_ui/accessibility/android/java/src/org/chromium/c
          Preference captions = findPreference(PREF_CAPTIONS);
          captions.setOnPreferenceClickListener(
                  preference -> {
-@@ -308,6 +317,9 @@ public class AccessibilitySettings extends ChromeBaseSettingsFragment
-                     mDelegate.getBrowserContextHandle(), (Integer) newValue);
+@@ -312,6 +321,9 @@ public class AccessibilitySettings extends ChromeBaseSettingsFragment
          } else if (PREF_PAGE_ZOOM_ALWAYS_SHOW.equals(preference.getKey())) {
              PageZoomUtils.setShouldAlwaysShowZoomMenuItem((Boolean) newValue);
+             mDelegate.notifyPageZoomUsed();
 +        } else if (PREF_ALWAYS_SHOW_CONTEXTMENU_ON_LINKS.equals(preference.getKey())) {
 +            mShowAlwaysContextMenuOnLinksDelegate.setValue((Boolean) newValue);
 +            mDelegate.requestRestart(getActivity());
          } else if (PREF_PAGE_ZOOM_INCLUDE_OS_ADJUSTMENT.equals(preference.getKey())) {
              // TODO(mschillaci): Implement the override behavior for OS level.
-         } else if (PREF_CARET_BROWSING.equals(preference.getKey())) {
+             PageZoomUtils.setShouldIncludeOSAdjustment((Boolean) newValue);
 diff --git a/components/browser_ui/accessibility/android/java/src/org/chromium/components/browser_ui/accessibility/AccessibilitySettingsDelegate.java b/components/browser_ui/accessibility/android/java/src/org/chromium/components/browser_ui/accessibility/AccessibilitySettingsDelegate.java
 --- a/components/browser_ui/accessibility/android/java/src/org/chromium/components/browser_ui/accessibility/AccessibilitySettingsDelegate.java
 +++ b/components/browser_ui/accessibility/android/java/src/org/chromium/components/browser_ui/accessibility/AccessibilitySettingsDelegate.java
-@@ -42,6 +42,8 @@ public interface AccessibilitySettingsDelegate {
+@@ -38,6 +38,8 @@ public interface AccessibilitySettingsDelegate {
  
      void requestRestart(Activity activity);
  
 +    BooleanPreferenceDelegate getShowAlwaysContextMenuOnLinksDelegate();
 +
-     /**
-      * @return The BrowserContextHandle that should be used to read and update settings.
-      */
+     /** Returns the BrowserContextHandle that should be used to read and update settings. */
+     BrowserContextHandle getBrowserContextHandle();
+ 
 diff --git a/components/embedder_support/android/java/src/org/chromium/components/embedder_support/contextmenu/ContextMenuItemDelegate.java b/components/embedder_support/android/java/src/org/chromium/components/embedder_support/contextmenu/ContextMenuItemDelegate.java
 --- a/components/embedder_support/android/java/src/org/chromium/components/embedder_support/contextmenu/ContextMenuItemDelegate.java
 +++ b/components/embedder_support/android/java/src/org/chromium/components/embedder_support/contextmenu/ContextMenuItemDelegate.java
-@@ -358,6 +358,8 @@ public interface ContextMenuItemDelegate {
+@@ -382,6 +382,8 @@ public interface ContextMenuItemDelegate {
      /** Returns the page url. */
      GURL getPageUrl();
  
@@ -320,7 +320,7 @@ diff --git a/components/embedder_support/android/java/src/org/chromium/component
 diff --git a/components/thin_webview/internal/java/src/org/chromium/components/thinwebview/internal/ThinWebViewContextMenuItemDelegate.java b/components/thin_webview/internal/java/src/org/chromium/components/thinwebview/internal/ThinWebViewContextMenuItemDelegate.java
 --- a/components/thin_webview/internal/java/src/org/chromium/components/thinwebview/internal/ThinWebViewContextMenuItemDelegate.java
 +++ b/components/thin_webview/internal/java/src/org/chromium/components/thinwebview/internal/ThinWebViewContextMenuItemDelegate.java
-@@ -204,6 +204,11 @@ public class ThinWebViewContextMenuItemDelegate implements ContextMenuItemDelega
+@@ -219,6 +219,11 @@ public class ThinWebViewContextMenuItemDelegate implements ContextMenuItemDelega
          // Intentionally empty.
      }
  
@@ -484,7 +484,7 @@ diff --git a/third_party/blink/renderer/core/html/html_image_element.cc b/third_
  #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
  #include "third_party/blink/renderer/core/probe/core_probes.h"
  #include "third_party/blink/renderer/core/resize_observer/resize_observer_entry.h"
-@@ -918,6 +920,21 @@ void HTMLImageElement::DidFinishLayout() {
+@@ -936,6 +938,21 @@ void HTMLImageElement::DidFinishLayout() {
    }
  }
  
@@ -542,7 +542,7 @@ diff --git a/third_party/blink/renderer/core/page/context_menu_controller.cc b/t
      mouse_event->SetDefaultHandled();
  }
  
-@@ -484,7 +486,8 @@ bool ContextMenuController::ShowContextMenu(
+@@ -459,7 +461,8 @@ bool ContextMenuController::ShowContextMenu(
      LocalFrame* frame,
      const PhysicalOffset& point,
      ui::mojom::blink::MenuSourceType source_type,
@@ -552,7 +552,7 @@ diff --git a/third_party/blink/renderer/core/page/context_menu_controller.cc b/t
    // Displaying the context menu in this function is a big hack as we don't
    // have context, i.e. whether this is being invoked via a script or in
    // response to user input (Mouse event WM_RBUTTONDOWN,
-@@ -507,6 +510,16 @@ bool ContextMenuController::ShowContextMenu(
+@@ -482,6 +485,16 @@ bool ContextMenuController::ShowContextMenu(
    if (!result.InnerNodeOrImageMapImage())
      return false;
  
@@ -569,7 +569,7 @@ diff --git a/third_party/blink/renderer/core/page/context_menu_controller.cc b/t
    // Clear any previously set cached results if we are resetting the hit test
    // result.
    image_selection_cached_result_ = nullptr;
-@@ -907,7 +920,7 @@ bool ContextMenuController::ShowContextMenu(
+@@ -892,7 +905,7 @@ bool ContextMenuController::ShowContextMenu(
  
    SetAutofillData(result.InnerNode(), data);
  
@@ -590,7 +590,7 @@ diff --git a/third_party/blink/renderer/core/page/context_menu_controller.h b/th
    void ShowContextMenuAtPoint(LocalFrame*,
                                float x,
                                float y,
-@@ -127,7 +127,8 @@ class CORE_EXPORT ContextMenuController
+@@ -103,7 +103,8 @@ class CORE_EXPORT ContextMenuController
    virtual bool ShowContextMenu(LocalFrame*,
                                 const PhysicalOffset&,
                                 ui::mojom::blink::MenuSourceType,

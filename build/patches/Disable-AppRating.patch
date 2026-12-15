@@ -25,15 +25,17 @@ accidental reintroduction of the feature.
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
- chrome/android/BUILD.gn                                  | 4 ++--
- .../browser/tabbed_mode/TabbedRootUiCoordinator.java     | 9 ---------
- chrome/browser/ui/android/app_rating/BUILD.gn            | 2 ++
- 3 files changed, 4 insertions(+), 11 deletions(-)
+ chrome/android/BUILD.gn                       |  4 +-
+ .../tabbed_mode/TabbedRootUiCoordinator.java  | 35 +------
+ chrome/android/javatests/BUILD.gn             |  1 -
+ .../TabbedRootUiCoordinatorTest.java          | 96 ++-----------------
+ chrome/browser/ui/android/app_rating/BUILD.gn |  2 +
+ 5 files changed, 12 insertions(+), 126 deletions(-)
 
 diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 --- a/chrome/android/BUILD.gn
 +++ b/chrome/android/BUILD.gn
-@@ -533,7 +533,7 @@ if (_is_default_toolchain) {
+@@ -541,7 +541,7 @@ if (_is_default_toolchain) {
        "//chrome/browser/ui/android/actions:java",
        "//chrome/browser/ui/android/actions:tabswitcher_java",
        "//chrome/browser/ui/android/ai_overlay_dialog:java",
@@ -42,7 +44,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
        "//chrome/browser/ui/android/appmenu:factory_java",
        "//chrome/browser/ui/android/appmenu:java",
        "//chrome/browser/ui/android/bars_common:java",
-@@ -1273,7 +1273,7 @@ if (_is_default_toolchain) {
+@@ -1283,7 +1283,7 @@ if (_is_default_toolchain) {
        "//chrome/browser/translate/android:junit",
        "//chrome/browser/ttc/android:junit",
        "//chrome/browser/ui/android/actions:junit",
@@ -50,11 +52,19 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 +      #"//chrome/browser/ui/android/app_rating:junit",
        "//chrome/browser/ui/android/appmenu/internal:junit",
        "//chrome/browser/ui/android/autofill/internal:junit",
-       "//chrome/browser/ui/android/bottombar:junit",
+       "//chrome/browser/ui/android/bars_common:junit",
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
-@@ -251,7 +251,6 @@ import org.chromium.chrome.browser.ttc.TtcSessionCoordinator;
+@@ -60,7 +60,6 @@ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+ import org.chromium.chrome.browser.ActivityTabProvider;
+ import org.chromium.chrome.browser.ActivityTabProvider.ActivityTabTabObserver;
+-import org.chromium.chrome.browser.ChromeActivitySessionTracker;
+ import org.chromium.chrome.browser.ChromeInactivityTracker;
+ import org.chromium.chrome.browser.DeferredStartupHandler;
+ import org.chromium.chrome.browser.IntentHandler;
+@@ -251,7 +250,6 @@ import org.chromium.chrome.browser.ttc.TtcSessionCoordinator;
  import org.chromium.chrome.browser.ui.RootUiCoordinator;
  import org.chromium.chrome.browser.ui.actions.ActionRegistry;
  import org.chromium.chrome.browser.ui.actions.ActionUtils;
@@ -62,21 +72,234 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
  import org.chromium.chrome.browser.ui.appmenu.AppMenuBlocker;
  import org.chromium.chrome.browser.ui.appmenu.AppMenuDelegate;
  import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
-@@ -3219,14 +3218,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+@@ -427,8 +425,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+     private @Nullable ForegroundPromoController mForegroundPromoController;
+     private @Nullable StartupEnterpriseSignalsDisclaimerController
+             mEnterpriseSignalsDisclaimerController;
+-    // Whether the App Rating promo is waiting on its segmentation result at startup.
+-    private boolean mAppRatingPromoPending;
+     private final OneshotSupplier<ChromeInactivityTracker> mInactivityTrackerSupplier;
+     private @Nullable CrossDeviceSettingImporter mCrossDeviceSettingImporter;
+     private @Nullable SideUiCoordinator mSideUiCoordinator;
+@@ -1889,10 +1885,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+                         mProfileSupplier);
+ 
+         boolean didTriggerPromo = maybeShowRequiredPromptsAndPromos(profile, intentWithEffect);
+-        // While App Rating waits on its segmentation result, onAppRatingPromoResult finishes this.
+-        if (!mAppRatingPromoPending) {
+-            finishStartupPromoFlow(profile, didTriggerPromo);
+-        }
++        finishStartupPromoFlow(profile, didTriggerPromo);
+     }
+ 
+     /**
+@@ -3293,36 +3286,10 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
              return true;
          }
  
--        if (AppRatingPromoController.maybeShowPromo(
--                profile,
--                mActivity,
--                ChromeActivitySessionTracker.getInstance().getVariationsLatestCountry())) {
+-        @AppRatingPromoController.PromoResult
+-        int appRatingResult =
+-                AppRatingPromoController.maybeShowPromo(
+-                        profile,
+-                        mActivity,
+-                        ChromeActivitySessionTracker.getInstance().getVariationsLatestCountry(),
+-                        mCallbackController.makeCancelable(
+-                                shown -> onAppRatingPromoResult(profile, shown)));
+-        if (appRatingResult == AppRatingPromoController.PromoResult.SHOWN) {
 -            UserEducationUtils.recordOptionalPromoType(OptionalPromoType.APP_RATING_PROMPT);
 -            return true;
+-        }
+-        if (appRatingResult == AppRatingPromoController.PromoResult.PENDING) {
+-            mAppRatingPromoPending = true;
+-            return false;
 -        }
 -
          UserEducationUtils.recordOptionalPromoType(OptionalPromoType.NONE_SHOWN);
          return false;
      }
+ 
+-    /** Records the App Rating outcome and finishes the startup promo flow it held back. */
+-    private void onAppRatingPromoResult(Profile profile, boolean shown) {
+-        mAppRatingPromoPending = false;
+-        UserEducationUtils.recordOptionalPromoType(
+-                shown ? OptionalPromoType.APP_RATING_PROMPT : OptionalPromoType.NONE_SHOWN);
+-        if (mActivity == null || mActivity.isFinishing() || mActivity.isDestroyed()) return;
+-        finishStartupPromoFlow(profile, shown);
+-    }
+-
+     private void createBookmarkBarIfNecessary() {
+         if (mBookmarkOpener == null) {
+             mBookmarkOpener =
+diff --git a/chrome/android/javatests/BUILD.gn b/chrome/android/javatests/BUILD.gn
+--- a/chrome/android/javatests/BUILD.gn
++++ b/chrome/android/javatests/BUILD.gn
+@@ -1939,7 +1939,6 @@ android_library("chrome_test_java_various") {
+     "//chrome/browser/omaha/android:ui_java",
+     "//chrome/browser/segmentation_platform:factory_java",
+     "//chrome/browser/settings:settings_in_tab_java",
+-    "//chrome/browser/ui/android/app_rating:java",
+     "//chrome/browser/ui/android/bottombar:java",
+     "//chrome/browser/ui/android/logo:utils_java",
+     "//chrome/browser/ui/android/toolbar:adaptive_features_java",
+diff --git a/chrome/android/javatests/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinatorTest.java b/chrome/android/javatests/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinatorTest.java
+--- a/chrome/android/javatests/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinatorTest.java
++++ b/chrome/android/javatests/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinatorTest.java
+@@ -81,7 +81,6 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ import org.chromium.chrome.browser.preferences.Pref;
+ import org.chromium.chrome.browser.profiles.Profile;
+ import org.chromium.chrome.browser.profiles.ProfileManager;
+-import org.chromium.chrome.browser.segmentation_platform.SegmentationPlatformServiceFactory;
+ import org.chromium.chrome.browser.share.send_tab_to_self.EntryPointDisplayReason;
+ import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
+ import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridgeJni;
+@@ -90,8 +89,6 @@ import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
+ import org.chromium.chrome.browser.toolbar.top.TopToolbarCoordinator;
+ import org.chromium.chrome.browser.toolbar.top.tab_strip.TabStripTransitionCoordinator;
+ import org.chromium.chrome.browser.toolbar.top.tab_strip.TabStripTransitionCoordinator.TabStripTransitionObserver;
+-import org.chromium.chrome.browser.ui.app_rating.AppRatingManager;
+-import org.chromium.chrome.browser.ui.app_rating.AppRatingManagerFactory;
+ import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
+ import org.chromium.chrome.browser.user_education.UserEducationUtils.OptionalPromoType;
+ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+@@ -111,10 +108,6 @@ import org.chromium.components.policy.test.annotations.Policies;
+ import org.chromium.components.policy.test.annotations.Policies.Add;
+ import org.chromium.components.prefs.PrefService;
+ import org.chromium.components.search_engines.SearchEngineChoiceService;
+-import org.chromium.components.segmentation_platform.ClassificationResult;
+-import org.chromium.components.segmentation_platform.SegmentationPlatformConstants;
+-import org.chromium.components.segmentation_platform.SegmentationPlatformService;
+-import org.chromium.components.segmentation_platform.prediction_status.PredictionStatus;
+ import org.chromium.components.signin.test.util.TestAccounts;
+ import org.chromium.components.user_prefs.UserPrefs;
+ import org.chromium.components.variations.SyntheticTrialAnnotationMode;
+@@ -147,14 +140,11 @@ public class TabbedRootUiCoordinatorTest {
+ 
+     private WebPageStation mPage;
+     private TabbedRootUiCoordinator mTabbedRootUiCoordinator;
+-    private @Nullable Callback<ClassificationResult> mSegmentationCallback;
+ 
+     @Mock private BookmarkBarSceneLayer.Natives mBookmarkBarSceneLayerJni;
+     @Mock private SearchEngineChoiceService mSearchEngineChoiceService;
+     @Mock private Tracker mTracker;
+     @Mock private UmaSessionStats.Natives mUmaSessionStatsJniMock;
+-    @Mock private SegmentationPlatformService mSegmentationService;
+-    @Mock private AppRatingManager mAppRatingManager;
+ 
+     @Before
+     public void setUp() {
+@@ -304,62 +294,7 @@ public class TabbedRootUiCoordinatorTest {
+     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
+     @CommandLineFlags.Remove({ChromeSwitches.DISABLE_STARTUP_PROMOS})
+     @CommandLineFlags.Add({"variations-override-country=ca"})
+-    public void testAppRatingPromoPending_FinishesStartupFlowWhenShown() {
+-        startWithAppRatingPromoPending();
+-
+-        HistogramWatcher histogramWatcher =
+-                HistogramWatcher.newSingleRecordWatcher(
+-                        OPTIONAL_PROMO_HISTOGRAM, OptionalPromoType.APP_RATING_PROMPT);
+-        ThreadUtils.runOnUiThreadBlocking(
+-                () -> {
+-                    assertNotNull(mSegmentationCallback);
+-                    mSegmentationCallback.onResult(
+-                            new ClassificationResult(
+-                                    PredictionStatus.SUCCEEDED,
+-                                    new String[] {
+-                                        SegmentationPlatformConstants.SEARCH_USER_MODEL_LABEL_HIGH
+-                                    },
+-                                    /* requestId= */ 0L));
+-                    verify(mTracker).notifyEvent(EventConstants.ANDROID_STARTUP_PROMO_SHOWN);
+-                    verify(mAppRatingManager).requestAndShowReviewFlow(any(), any());
+-                    verify(mTracker, never())
+-                            .shouldTriggerHelpUi(
+-                                    FeatureConstants.READ_LATER_APP_MENU_BOOKMARKS_FEATURE);
+-                });
+-        histogramWatcher.assertExpected();
+-    }
+-
+-    @Test
+-    @MediumTest
+-    @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
+-    @CommandLineFlags.Remove({ChromeSwitches.DISABLE_STARTUP_PROMOS})
+-    @CommandLineFlags.Add({"variations-override-country=ca"})
+-    public void testAppRatingPromoPending_FinishesStartupFlowWhenNotShown() {
+-        startWithAppRatingPromoPending();
+-
+-        HistogramWatcher histogramWatcher =
+-                HistogramWatcher.newSingleRecordWatcher(
+-                        OPTIONAL_PROMO_HISTOGRAM, OptionalPromoType.NONE_SHOWN);
+-        ThreadUtils.runOnUiThreadBlocking(
+-                () -> {
+-                    assertNotNull(mSegmentationCallback);
+-                    mSegmentationCallback.onResult(
+-                            new ClassificationResult(
+-                                    PredictionStatus.FAILED,
+-                                    /* orderedLabels= */ new String[] {},
+-                                    /* requestId= */ 0L));
+-                    verify(mTracker, never())
+-                            .notifyEvent(EventConstants.ANDROID_STARTUP_PROMO_SHOWN);
+-                    // The cold-start IPHs held back while App Rating was pending now run.
+-                    verify(mTracker)
+-                            .shouldTriggerHelpUi(
+-                                    FeatureConstants.READ_LATER_APP_MENU_BOOKMARKS_FEATURE);
+-                });
+-        histogramWatcher.assertExpected();
+-    }
+-
+-    /** Starts Chrome so the App Rating promo is waiting on its segmentation result. */
+-    private void startWithAppRatingPromoPending() {
++    public void testStartupDoesNotWaitForAppRating() {
+         ChromeSharedPreferences.getInstance()
+                 .writeBoolean(
+                         ChromePreferenceKeys.PROMOS_SKIPPED_ON_FIRST_START, /* value= */ true);
+@@ -367,7 +302,6 @@ public class TabbedRootUiCoordinatorTest {
+                 () -> {
+                     ChromeSharedPreferences.getInstance()
+                             .removeKey(ChromePreferenceKeys.PROMOS_SKIPPED_ON_FIRST_START);
+-                    AppRatingManagerFactory.setInstanceForTesting(null);
+                     ThreadUtils.runOnUiThreadBlocking(
+                             () -> {
+                                 if (ProfileManager.isInitialized()) {
+@@ -395,34 +329,18 @@ public class TabbedRootUiCoordinatorTest {
+                 .shouldTriggerHelpUi(eq(FeatureConstants.APP_RATING_PROMPT_FEATURE), any());
+         TrackerFactory.setTrackerForTests(mTracker);
+ 
+-        doAnswer(
+-                        invocation -> {
+-                            mSegmentationCallback = invocation.getArgument(3);
+-                            return null;
+-                        })
+-                .when(mSegmentationService)
+-                .getClassificationResult(
+-                        eq(SegmentationPlatformConstants.POWER_USER_KEY), any(), any(), any());
+-        SegmentationPlatformServiceFactory.setForTests(mSegmentationService);
+-        AppRatingManagerFactory.setInstanceForTesting(mAppRatingManager);
+-
+-        HistogramWatcher noRecordWatcher =
+-                HistogramWatcher.newBuilder().expectNoRecords(OPTIONAL_PROMO_HISTOGRAM).build();
++        HistogramWatcher watcher =
++                HistogramWatcher.newSingleRecordWatcher(
++                        OPTIONAL_PROMO_HISTOGRAM, OptionalPromoType.NONE_SHOWN);
+         mActivityTestRule.startFromLauncherAtNtp();
+-        CriteriaHelper.pollUiThread(
+-                () -> mSegmentationCallback != null, "App Rating never asked for segmentation.");
+-
+-        // While App Rating is pending, startup must not record a shown promo, show cold-start IPHs,
+-        // or log the histogram.
++        watcher.assertExpected();
+         ThreadUtils.runOnUiThreadBlocking(
+                 () -> {
+                     verify(mTracker, never())
+                             .notifyEvent(EventConstants.ANDROID_STARTUP_PROMO_SHOWN);
+-                    verify(mTracker, never())
+-                            .shouldTriggerHelpUi(
+-                                    FeatureConstants.READ_LATER_APP_MENU_BOOKMARKS_FEATURE);
++                    verify(mTracker).shouldTriggerHelpUi(
++                            FeatureConstants.READ_LATER_APP_MENU_BOOKMARKS_FEATURE);
+                 });
+-        noRecordWatcher.assertExpected();
+     }
+ 
+     private void testTopControlsHeightWithBookmarkBar(boolean expectBookmarkBar) {
 diff --git a/chrome/browser/ui/android/app_rating/BUILD.gn b/chrome/browser/ui/android/app_rating/BUILD.gn
 --- a/chrome/browser/ui/android/app_rating/BUILD.gn
 +++ b/chrome/browser/ui/android/app_rating/BUILD.gn

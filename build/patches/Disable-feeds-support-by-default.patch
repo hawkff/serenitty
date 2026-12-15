@@ -12,15 +12,15 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/browser/feed/android/java/src/org/chromium/chrome/browser/feed/FeedFeatures.java b/chrome/browser/feed/android/java/src/org/chromium/chrome/browser/feed/FeedFeatures.java
 --- a/chrome/browser/feed/android/java/src/org/chromium/chrome/browser/feed/FeedFeatures.java
 +++ b/chrome/browser/feed/android/java/src/org/chromium/chrome/browser/feed/FeedFeatures.java
-@@ -26,7 +26,7 @@ public final class FeedFeatures {
-      *     enterprise policy, or by flag. The value returned should not be cached as it may change.
+@@ -27,7 +27,7 @@ public final class FeedFeatures {
+      *     cached as it may change.
       */
      public static boolean isFeedEnabled(Profile profile) {
--        return !DeviceInfo.isDesktop()
-+        return ((false))
-                 && FeedServiceBridge.isEnabled()
-                 && isFeedEnabledByDse(profile);
+-        return FeedServiceBridge.isEnabled() && isFeedEnabledByDse(profile);
++        return false;
      }
+ 
+     private static boolean isFeedEnabledByDse(Profile profile) {
 diff --git a/components/feed/core/shared_prefs/pref_names.cc b/components/feed/core/shared_prefs/pref_names.cc
 --- a/components/feed/core/shared_prefs/pref_names.cc
 +++ b/components/feed/core/shared_prefs/pref_names.cc
@@ -36,10 +36,10 @@ diff --git a/components/feed/core/shared_prefs/pref_names.cc b/components/feed/c
 diff --git a/components/feed/feed_feature_list.cc b/components/feed/feed_feature_list.cc
 --- a/components/feed/feed_feature_list.cc
 +++ b/components/feed/feed_feature_list.cc
-@@ -68,4 +68,7 @@ BASE_FEATURE(kFeedNullItemAnimatorOnScrollRestore,
+@@ -71,4 +71,7 @@ BASE_FEATURE(kFeedNullItemAnimatorOnScrollRestore,
  
  BASE_FEATURE_PARAM(base::TimeDelta, kFeedCloseRefreshDelay, &kInterestFeedV2,
-                     "feed_close_refresh_delay", base::Minutes(30));
+                     "feed_close_refresh_delay", base::Minutes(15));
 +
 +SET_CROMITE_FEATURE_DISABLED(kInterestFeedV2);
 +

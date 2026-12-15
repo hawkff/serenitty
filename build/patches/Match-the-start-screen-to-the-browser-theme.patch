@@ -33,12 +33,12 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  chrome/android/aapt2.config                   |  1 +
  .../chrome/browser/app/ChromeActivity.java    |  9 +++++
  chrome/browser/ui/android/night_mode/BUILD.gn |  1 +
- .../GlobalNightModeStateController.java       |  7 ++++
  .../browser/night_mode/NightModeUtils.java    | 33 +++++++++++++++++++
+ .../settings/ThemeSettingsFragment.java       |  2 ++
  .../android/java/res/values-night/colors.xml  |  1 +
  .../theme/android/java/res/values/colors.xml  |  2 ++
  .../android/templates/res/values/themes.xml   |  8 +++++
- 8 files changed, 62 insertions(+)
+ 8 files changed, 57 insertions(+)
 
 diff --git a/chrome/android/aapt2.config b/chrome/android/aapt2.config
 --- a/chrome/android/aapt2.config
@@ -51,7 +51,7 @@ diff --git a/chrome/android/aapt2.config b/chrome/android/aapt2.config
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-@@ -170,6 +170,7 @@ import org.chromium.chrome.browser.modaldialog.TabModalLifetimeHandler;
+@@ -169,6 +169,7 @@ import org.chromium.chrome.browser.modaldialog.TabModalLifetimeHandler;
  import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
  import org.chromium.chrome.browser.multiwindow.MultiInstanceManagerFactory;
  import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -59,7 +59,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActiv
  import org.chromium.chrome.browser.night_mode.SystemNightModeMonitor;
  import org.chromium.chrome.browser.night_mode.WebContentsDarkModeController;
  import org.chromium.chrome.browser.night_mode.WebContentsDarkModeMessageController;
-@@ -1807,6 +1808,14 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
+@@ -1875,6 +1876,14 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
  
          DeferredStartupHandler.getInstance()
                  .addDeferredTask(() -> MemoryPurgeManager.getInstance().start());
@@ -85,37 +85,6 @@ diff --git a/chrome/browser/ui/android/night_mode/BUILD.gn b/chrome/browser/ui/a
      "//components/browser_ui/widget/android:java_resources",
    ]
  }
-diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/GlobalNightModeStateController.java b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/GlobalNightModeStateController.java
---- a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/GlobalNightModeStateController.java
-+++ b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/GlobalNightModeStateController.java
-@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.night_mode;
- 
- import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_THEME_SETTING;
- 
-+import android.app.Activity;
- import android.content.SharedPreferences;
- import android.text.TextUtils;
- 
-@@ -21,6 +22,7 @@ import org.chromium.base.ObserverList;
- import org.chromium.base.ThreadUtils;
- import org.chromium.build.annotations.NullMarked;
- import org.chromium.build.annotations.Nullable;
-+import org.chromium.components.browser_ui.styles.ChromeColors;
- 
- /** Maintains and provides the night mode state for the entire application. */
- @JNINamespace("night_mode")
-@@ -53,6 +55,11 @@ class GlobalNightModeStateController
-         mPreferenceListener =
-                 (prefs, key) -> {
-                     if (TextUtils.equals(key, UI_THEME_SETTING)) updateNightMode();
-+                    // The start screen theme depends on the AMOLED black switch only.
-+                    if (TextUtils.equals(key, ChromeColors.PREF_AMOLED_BLACK)) {
-+                        Activity activity = ApplicationStatus.getLastTrackedFocusedActivity();
-+                        if (activity != null) NightModeUtils.updateStartScreenTheme(activity);
-+                    }
-                 };
- 
-         updateNightMode();
 diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
 --- a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
 +++ b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
@@ -146,8 +115,8 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +
      private static @Nullable Boolean sNightModeSupportedForTest;
  
-     /**
-@@ -130,6 +139,30 @@ public class NightModeUtils {
+     /** Returns whether night mode is supported. */
+@@ -129,6 +138,30 @@ public class NightModeUtils {
          ChromeSharedPreferences.getInstance().writeInt(UI_THEME_SETTING, theme);
      }
  
@@ -178,6 +147,18 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
      /**
       * Returns the title to display for the given theme.
       *
+diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/settings/ThemeSettingsFragment.java b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/settings/ThemeSettingsFragment.java
+--- a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/settings/ThemeSettingsFragment.java
++++ b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/settings/ThemeSettingsFragment.java
+@@ -97,6 +97,8 @@ public class ThemeSettingsFragment extends ChromeBaseSettingsFragment
+     }
+ 
+     private static void recreateActivities() {
++        Activity focused = ApplicationStatus.getLastTrackedFocusedActivity();
++        if (focused != null) NightModeUtils.updateStartScreenTheme(focused);
+         for (Activity activity : ApplicationStatus.getRunningActivities()) {
+             // The path a theme change takes, which keeps every tab of the tabbed activity.
+             if (activity instanceof NightModeStateProvider.Observer observer) {
 diff --git a/components/browser_ui/theme/android/java/res/values-night/colors.xml b/components/browser_ui/theme/android/java/res/values-night/colors.xml
 --- a/components/browser_ui/theme/android/java/res/values-night/colors.xml
 +++ b/components/browser_ui/theme/android/java/res/values-night/colors.xml
@@ -200,7 +181,7 @@ diff --git a/components/browser_ui/theme/android/java/res/values/colors.xml b/co
 diff --git a/components/browser_ui/theme/android/templates/res/values/themes.xml b/components/browser_ui/theme/android/templates/res/values/themes.xml
 --- a/components/browser_ui/theme/android/templates/res/values/themes.xml
 +++ b/components/browser_ui/theme/android/templates/res/values/themes.xml
-@@ -351,6 +351,14 @@ Note: This is a jinja2 template, processed at build time into the final resource
+@@ -347,6 +347,14 @@ Note: This is a jinja2 template, processed at build time into the final resource
          <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">false</item>
      </style>
  

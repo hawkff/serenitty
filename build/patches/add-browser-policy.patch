@@ -6,10 +6,11 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  chrome/android/java/AndroidManifest.xml       |   4 -
  .../privacy_preferences_manager_impl.cc       |   5 +
- .../metrics/chrome_feature_list_creator.cc    |  15 ++
  .../search_engine_preconnector.cc             |   3 +
  .../policy/chrome_browser_policy_connector.cc |   3 -
  ...nfiguration_policy_handler_list_factory.cc |   6 +-
+ chrome/browser/prefs/BUILD.gn                 |   1 +
+ .../prefs/chrome_pref_service_factory.cc      |  10 ++
  .../account_consistency_mode_manager.cc       |   7 +-
  ...ccount_consistency_mode_manager_factory.cc |   2 +-
  chrome/browser/signin/chrome_signin_client.cc |   7 +-
@@ -34,7 +35,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../gaia_cookie_manager_service.cc            |  11 +-
  google_apis/gaia/gaia_auth_fetcher.cc         |   1 +
  net/socket/ssl_client_socket_impl.cc          |   1 +
- 30 files changed, 315 insertions(+), 91 deletions(-)
+ 31 files changed, 311 insertions(+), 91 deletions(-)
 
 diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/AndroidManifest.xml
 --- a/chrome/android/java/AndroidManifest.xml
@@ -68,7 +69,7 @@ diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/Andro
 diff --git a/chrome/browser/android/preferences/privacy_preferences_manager_impl.cc b/chrome/browser/android/preferences/privacy_preferences_manager_impl.cc
 --- a/chrome/browser/android/preferences/privacy_preferences_manager_impl.cc
 +++ b/chrome/browser/android/preferences/privacy_preferences_manager_impl.cc
-@@ -51,6 +51,11 @@ static void JNI_PrivacyPreferencesManagerImpl_SetMetricsReportingEnabled(
+@@ -44,6 +44,11 @@ static bool JNI_PrivacyPreferencesManagerImpl_IsMetricsReportingEnabled() {
  static bool
  JNI_PrivacyPreferencesManagerImpl_IsMetricsReportingDisabledByPolicy() {
    const PrefService* local_state = g_browser_process->local_state();
@@ -80,42 +81,10 @@ diff --git a/chrome/browser/android/preferences/privacy_preferences_manager_impl
    return metrics::MetricsReportingChoiceService::
        IsMetricsReportingDisabledByPolicy(local_state);
  }
-diff --git a/chrome/browser/metrics/chrome_feature_list_creator.cc b/chrome/browser/metrics/chrome_feature_list_creator.cc
---- a/chrome/browser/metrics/chrome_feature_list_creator.cc
-+++ b/chrome/browser/metrics/chrome_feature_list_creator.cc
-@@ -42,6 +42,8 @@
- #include "services/network/public/cpp/network_switches.h"
- #include "services/network/public/cpp/shared_url_loader_factory.h"
- #include "ui/base/resource/resource_bundle.h"
-+#include "components/policy/core/common/policy_pref_names.h"
-+#include "components/policy/core/common/policy_switches.h"
- 
- #if BUILDFLAG(IS_ANDROID)
- #include "components/variations/android/variations_seed_bridge.h"
-@@ -164,6 +166,19 @@ void ChromeFeatureListCreator::CreatePrefService() {
-       read_error != JsonPrefStore::PREF_READ_ERROR_NO_FILE);
- 
-   if (read_error == JsonPrefStore::PREF_READ_ERROR_NONE) {
-+    // add list of user disabled policies to command line
-+    base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-+    const base::Value* stored_value = nullptr;
-+    if (local_state_pref_store->GetValue(
-+            policy::policy_prefs::kDisabledDefaultPoliciesList,
-+            &stored_value) &&
-+        stored_value->is_string()) {
-+      std::string disabled_policies = stored_value->GetString();
-+      if (!disabled_policies.empty()) {
-+        command_line->AppendSwitchASCII(policy::switches::kForceDisabledPolicies,
-+                                        disabled_policies);
-+      }
-+    }
-     auto* platform_management_service =
-         policy::ManagementServiceFactory::GetForPlatform();
-     platform_management_service->UsePrefStoreAsCache(local_state_pref_store);
 diff --git a/chrome/browser/navigation_predictor/search_engine_preconnector.cc b/chrome/browser/navigation_predictor/search_engine_preconnector.cc
 --- a/chrome/browser/navigation_predictor/search_engine_preconnector.cc
 +++ b/chrome/browser/navigation_predictor/search_engine_preconnector.cc
-@@ -149,6 +149,9 @@ namespace features {
+@@ -146,6 +146,9 @@ namespace features {
  BASE_FEATURE(kPreconnectFromKeyedService, base::FEATURE_ENABLED_BY_DEFAULT);
  BASE_FEATURE(kPreconnectToSearch, base::FEATURE_ENABLED_BY_DEFAULT);
  
@@ -128,7 +97,7 @@ diff --git a/chrome/browser/navigation_predictor/search_engine_preconnector.cc b
 diff --git a/chrome/browser/policy/chrome_browser_policy_connector.cc b/chrome/browser/policy/chrome_browser_policy_connector.cc
 --- a/chrome/browser/policy/chrome_browser_policy_connector.cc
 +++ b/chrome/browser/policy/chrome_browser_policy_connector.cc
-@@ -147,9 +147,6 @@ bool ChromeBrowserPolicyConnector::HasMachineLevelPolicies() {
+@@ -171,9 +171,6 @@ bool ChromeBrowserPolicyConnector::HasMachineLevelPolicies() {
      return true;
    }
  #endif  // !BUILDFLAG(IS_CHROMEOS)
@@ -141,7 +110,7 @@ diff --git a/chrome/browser/policy/chrome_browser_policy_connector.cc b/chrome/b
 diff --git a/chrome/browser/policy/configuration_policy_handler_list_factory.cc b/chrome/browser/policy/configuration_policy_handler_list_factory.cc
 --- a/chrome/browser/policy/configuration_policy_handler_list_factory.cc
 +++ b/chrome/browser/policy/configuration_policy_handler_list_factory.cc
-@@ -2614,9 +2614,9 @@ bool AreFuturePoliciesEnabledByDefault() {
+@@ -2621,9 +2621,9 @@ bool AreFuturePoliciesEnabledByDefault() {
    if (base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kTestType)) {
      return true;
    }
@@ -154,10 +123,48 @@ diff --git a/chrome/browser/policy/configuration_policy_handler_list_factory.cc 
  }
  
  bool AreCloudOnlyPoliciesAllowed() {
+diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -180,6 +180,7 @@ source_set("impl") {
+     "//components/performance_manager",
+     "//components/permissions",
+     "//components/personal_context/core:prefs",
++    "//components/policy/core/common:common_constants",
+     "//components/policy/resources/webui/mojom:mojo_bindings",
+     "//components/pref_registry",
+     "//components/privacy_sandbox:privacy_sandbox_prefs",
+diff --git a/chrome/browser/prefs/chrome_pref_service_factory.cc b/chrome/browser/prefs/chrome_pref_service_factory.cc
+--- a/chrome/browser/prefs/chrome_pref_service_factory.cc
++++ b/chrome/browser/prefs/chrome_pref_service_factory.cc
+@@ -46,6 +46,8 @@
+ #include "chrome/grit/browser_resources.h"
+ #include "components/component_updater/pref_names.h"
+ #include "components/policy/core/browser/configuration_policy_pref_store.h"
++#include "components/policy/core/common/policy_pref_names.h"
++#include "components/policy/core/common/policy_switches.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
+ #include "components/prefs/default_pref_store.h"
+ #include "components/prefs/json_pref_store.h"
+@@ -449,6 +451,14 @@ std::unique_ptr<PrefService> CreateLocalState(
+       read_error != JsonPrefStore::PREF_READ_ERROR_NO_FILE);
+ 
+   if (read_error == JsonPrefStore::PREF_READ_ERROR_NONE) {
++    // The policy provider reads its command line on first GetPolicyService().
++    const base::Value* stored_value = nullptr;
++    if (pref_store->GetValue(policy::policy_prefs::kDisabledDefaultPoliciesList,
++                             &stored_value) &&
++        stored_value->is_string() && !stored_value->GetString().empty()) {
++      base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
++          policy::switches::kForceDisabledPolicies, stored_value->GetString());
++    }
+     policy::ManagementServiceFactory::GetForPlatform()->UsePrefStoreAsCache(
+         pref_store);
+   }
 diff --git a/chrome/browser/signin/account_consistency_mode_manager.cc b/chrome/browser/signin/account_consistency_mode_manager.cc
 --- a/chrome/browser/signin/account_consistency_mode_manager.cc
 +++ b/chrome/browser/signin/account_consistency_mode_manager.cc
-@@ -94,7 +94,8 @@ signin::AccountConsistencyMethod ComputeAccountConsistencyMethod(
+@@ -173,7 +173,8 @@ signin::AccountConsistencyMethod ComputeAccountConsistencyMethod(
  #endif
  
  #if BUILDFLAG(ENABLE_MIRROR)
@@ -167,7 +174,7 @@ diff --git a/chrome/browser/signin/account_consistency_mode_manager.cc b/chrome/
  #elif BUILDFLAG(ENABLE_DICE_SUPPORT)
    if (!profile->GetPrefs()->GetBoolean(prefs::kSigninAllowed)) {
      VLOG(1) << "Desktop Identity Consistency disabled as sign-in to Chrome "
-@@ -102,7 +103,7 @@ signin::AccountConsistencyMethod ComputeAccountConsistencyMethod(
+@@ -181,7 +182,7 @@ signin::AccountConsistencyMethod ComputeAccountConsistencyMethod(
      return AccountConsistencyMethod::kDisabled;
    }
  
@@ -176,7 +183,7 @@ diff --git a/chrome/browser/signin/account_consistency_mode_manager.cc b/chrome/
  #else
    NOTREACHED();
  #endif
-@@ -197,7 +198,7 @@ void AccountConsistencyModeManager::SetIgnoreMissingOAuthClientForTesting() {
+@@ -296,7 +297,7 @@ void AccountConsistencyModeManager::SetIgnoreMissingOAuthClientForTesting() {
  // static
  bool AccountConsistencyModeManager::ShouldBuildServiceForProfile(
      Profile* profile) {
@@ -188,7 +195,7 @@ diff --git a/chrome/browser/signin/account_consistency_mode_manager.cc b/chrome/
 diff --git a/chrome/browser/signin/account_consistency_mode_manager_factory.cc b/chrome/browser/signin/account_consistency_mode_manager_factory.cc
 --- a/chrome/browser/signin/account_consistency_mode_manager_factory.cc
 +++ b/chrome/browser/signin/account_consistency_mode_manager_factory.cc
-@@ -52,5 +52,5 @@ void AccountConsistencyModeManagerFactory::RegisterProfilePrefs(
+@@ -54,5 +54,5 @@ void AccountConsistencyModeManagerFactory::RegisterProfilePrefs(
  
  bool AccountConsistencyModeManagerFactory::ServiceIsCreatedWithBrowserContext()
      const {
@@ -198,7 +205,7 @@ diff --git a/chrome/browser/signin/account_consistency_mode_manager_factory.cc b
 diff --git a/chrome/browser/signin/chrome_signin_client.cc b/chrome/browser/signin/chrome_signin_client.cc
 --- a/chrome/browser/signin/chrome_signin_client.cc
 +++ b/chrome/browser/signin/chrome_signin_client.cc
-@@ -325,7 +325,9 @@ void ChromeSigninClient::DoFinalInit() {
+@@ -328,7 +328,9 @@ void ChromeSigninClient::DoFinalInit() {
  bool ChromeSigninClient::ProfileAllowsSigninCookies(Profile* profile) {
    scoped_refptr<content_settings::CookieSettings> cookie_settings =
        CookieSettingsFactory::GetForProfile(profile);
@@ -209,7 +216,7 @@ diff --git a/chrome/browser/signin/chrome_signin_client.cc b/chrome/browser/sign
  }
  
  PrefService* ChromeSigninClient::GetPrefs() {
-@@ -442,6 +444,9 @@ bool ChromeSigninClient::AreNetworkCallsDelayed() {
+@@ -445,6 +447,9 @@ bool ChromeSigninClient::AreNetworkCallsDelayed() {
  }
  
  void ChromeSigninClient::DelayNetworkCall(base::OnceClosure callback) {
@@ -249,7 +256,7 @@ diff --git a/chrome/browser/ui/webui/policy/policy_ui_handler.cc b/chrome/browse
  #if !BUILDFLAG(IS_CHROMEOS)
    web_ui()->RegisterMessageCallback(
        "uploadReport", base::BindRepeating(&PolicyUIHandler::HandleUploadReport,
-@@ -567,9 +573,103 @@ void PolicyUIHandler::SendPolicies() {
+@@ -568,9 +574,103 @@ void PolicyUIHandler::SendPolicies() {
          "policies-updated",
          base::Value(
              policy_value_and_status_aggregator_->GetAggregatedPolicyNames()),
@@ -479,7 +486,7 @@ diff --git a/components/commerce/core/commerce_feature_list.cc b/components/comm
 diff --git a/components/policy/core/browser/browser_policy_connector.cc b/components/policy/core/browser/browser_policy_connector.cc
 --- a/components/policy/core/browser/browser_policy_connector.cc
 +++ b/components/policy/core/browser/browser_policy_connector.cc
-@@ -170,6 +170,9 @@ void BrowserPolicyConnector::RegisterPrefs(PrefRegistrySimple* registry) {
+@@ -209,6 +209,9 @@ void BrowserPolicyConnector::RegisterPrefs(PrefRegistrySimple* registry) {
        CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs);
    registry->RegisterBooleanPref(
        policy_prefs::kCloudManagementEnrollmentMandatory, false);
@@ -492,7 +499,7 @@ diff --git a/components/policy/core/browser/browser_policy_connector.cc b/compon
 diff --git a/components/policy/core/common/command_line_policy_provider.cc b/components/policy/core/common/command_line_policy_provider.cc
 --- a/components/policy/core/common/command_line_policy_provider.cc
 +++ b/components/policy/core/common/command_line_policy_provider.cc
-@@ -21,6 +21,9 @@ std::unique_ptr<CommandLinePolicyProvider>
+@@ -23,6 +23,9 @@ std::unique_ptr<CommandLinePolicyProvider>
  CommandLinePolicyProvider::CreateIfAllowed(
      const base::CommandLine& command_line,
      version_info::Channel channel) {
@@ -688,7 +695,7 @@ diff --git a/components/policy/core/common/policy_service_impl.cc b/components/p
 diff --git a/components/policy/core/common/policy_switches.cc b/components/policy/core/common/policy_switches.cc
 --- a/components/policy/core/common/policy_switches.cc
 +++ b/components/policy/core/common/policy_switches.cc
-@@ -28,6 +28,8 @@ const char kFileStorageServerUploadUrl[] = "file-storage-server-upload-url";
+@@ -30,6 +30,8 @@ const char kFileStorageServerUploadUrl[] = "file-storage-server-upload-url";
  // line flag. Can be used only for unit tests or browser tests.
  const char kPolicyVerificationKey[] = "policy-verification-key";
  
@@ -746,8 +753,8 @@ diff --git a/components/policy/resources/webui/policy_row.html.ts b/components/p
 --- a/components/policy/resources/webui/policy_row.html.ts
 +++ b/components/policy/resources/webui/policy_row.html.ts
 @@ -14,6 +14,9 @@ export function getHtml(this: PolicyRowElement) {
-     <a class="link" target="_blank" href="${this.policy?.link || '#'}" title="${
-       this.getLearnMoreTooltip()}">
+     <a class="link" target="_blank" href="${this.policy?.link || '#'}"
+         title="${this.getLearnMoreTooltip()}">
        <span id="name">${this.policy?.name || ''}</span>
 +      <input type="checkbox" class="enabled_box"
 +          .checked="${!this.policy?.disabled}"
@@ -758,7 +765,7 @@ diff --git a/components/policy/resources/webui/policy_row.html.ts b/components/p
 diff --git a/components/policy/resources/webui/policy_row.ts b/components/policy/resources/webui/policy_row.ts
 --- a/components/policy/resources/webui/policy_row.ts
 +++ b/components/policy/resources/webui/policy_row.ts
-@@ -21,6 +21,7 @@ import {getHtml} from './policy_row.html.js';
+@@ -23,6 +23,7 @@ import {getHtml} from './policy_row.html.js';
  // Policy type definition in policy.mojom should only contain fields set by C++.
  // This interface definition is for additional fields set by the frontend.
  export interface PolicyUiModel extends Policy {
@@ -766,8 +773,8 @@ diff --git a/components/policy/resources/webui/policy_row.ts b/components/policy
    link?: string;
    isExtension?: boolean;
    status?: string;
-@@ -87,6 +88,14 @@ export class PolicyRowElement extends CrLitElement {
-     }
+@@ -96,6 +97,14 @@ export class PolicyRowElement extends CrLitElement {
+     return this.visibleColumns.includes(column);
    }
  
 +
@@ -784,7 +791,7 @@ diff --git a/components/policy/resources/webui/policy_row.ts b/components/policy
 diff --git a/components/policy_strings.grdp b/components/policy_strings.grdp
 --- a/components/policy_strings.grdp
 +++ b/components/policy_strings.grdp
-@@ -729,8 +729,8 @@ Additional details:
+@@ -732,8 +732,8 @@ Additional details:
    <message name="IDS_POLICY_SOURCE_DEFAULT" desc="Indicates that a policy is set by default and can be overridden.">
      Default
    </message>
@@ -798,7 +805,7 @@ diff --git a/components/policy_strings.grdp b/components/policy_strings.grdp
 diff --git a/components/search/ntp_features.cc b/components/search/ntp_features.cc
 --- a/components/search/ntp_features.cc
 +++ b/components/search/ntp_features.cc
-@@ -95,6 +95,7 @@ BASE_FEATURE(kNtpChromeCartModule,
+@@ -100,6 +100,7 @@ BASE_FEATURE(kNtpChromeCartModule,
  #else
               base::FEATURE_ENABLED_BY_DEFAULT);
  #endif
@@ -849,7 +856,7 @@ diff --git a/components/signin/internal/identity_manager/gaia_cookie_manager_ser
 diff --git a/google_apis/gaia/gaia_auth_fetcher.cc b/google_apis/gaia/gaia_auth_fetcher.cc
 --- a/google_apis/gaia/gaia_auth_fetcher.cc
 +++ b/google_apis/gaia/gaia_auth_fetcher.cc
-@@ -492,6 +492,7 @@ void GaiaAuthFetcher::StartListAccounts() {
+@@ -496,6 +496,7 @@ void GaiaAuthFetcher::StartListAccounts() {
          })");
    net::HttpRequestHeaders headers;
    headers.SetHeader("Origin", "https://www.google.com");

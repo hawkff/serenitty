@@ -22,11 +22,11 @@ later task, so no new incognito tab can start on the old profile in between.
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
- .../incognito/IncognitoProfileDestroyer.java     | 16 +++++++++++++++-
- .../browser/tabmodel/TabModelSelectorBase.java   |  7 +++++++
- .../browser/tabmodel/IncognitoTabModelImpl.java  |  4 ++++
- .../tabmodel/IncognitoTabModelObserver.java      |  6 ++++++
- 4 files changed, 32 insertions(+), 1 deletion(-)
+ .../browser/incognito/IncognitoProfileDestroyer.java | 12 ++++++++++++
+ .../browser/tabmodel/TabModelSelectorBase.java       |  7 +++++++
+ .../browser/tabmodel/IncognitoTabModelImpl.java      |  4 ++++
+ .../browser/tabmodel/IncognitoTabModelObserver.java  |  6 ++++++
+ 4 files changed, 29 insertions(+)
 
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/incognito/IncognitoProfileDestroyer.java b/chrome/android/java/src/org/chromium/chrome/browser/incognito/IncognitoProfileDestroyer.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/incognito/IncognitoProfileDestroyer.java
@@ -47,38 +47,34 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/incognito/Incog
  
      /**
       * Creates an {@link IncognitoProfileDestroyer} that reacts to incognito tabs in a
-@@ -36,14 +38,26 @@ public class IncognitoProfileDestroyer implements IncognitoTabModelObserver {
+@@ -36,6 +38,7 @@ public class IncognitoProfileDestroyer implements IncognitoTabModelObserver {
  
      @Override
      public void didBecomeEmpty() {
 +        mProfileToDestroy = null;
-         if (!IncognitoTabHostUtils.doIncognitoTabsExist()
-                 && !IncognitoTabHostUtils.isIncognitoTabModelActive()) {
+         Profile profile = mTabModelSelector.getModel(/* incognito= */ true).getProfile();
+         if (profile != null
+                 && !profile.shutdownStarted()
+@@ -43,6 +46,15 @@ public class IncognitoProfileDestroyer implements IncognitoTabModelObserver {
+                 && !IncognitoTabHostUtils.isIncognitoTabModelActive(profile)) {
              // Only delete the incognito profile if there are no incognito tabs open in any tab
-             // model selector as the profile is shared between them.
-             Profile profile = mTabModelSelector.getModel(true).getProfile();
-             if (profile != null && !profile.shutdownStarted()) {
--                ProfileManager.destroyWhenAppropriate(profile);
-+                // The tab model still points to the profile. Destroy the profile once the tab
-+                // model is gone, in onEmptyModelDestroyed().
-+                mProfileToDestroy = profile;
-             }
-         }
-     }
+             // model selector for this profile, as the profile is shared between them.
++            mProfileToDestroy = profile;  // Wait for onEmptyModelDestroyed().
++        }
++    }
 +
 +    @Override
 +    public void onEmptyModelDestroyed() {
 +        Profile profile = mProfileToDestroy;
 +        mProfileToDestroy = null;
 +        if (profile != null && profile.isNativeInitialized() && !profile.shutdownStarted()) {
-+            ProfileManager.destroyWhenAppropriate(profile);
-+        }
-+    }
- }
+             ProfileManager.destroyWhenAppropriate(profile);
+         }
+     }
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabModelSelectorBase.java b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabModelSelectorBase.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabModelSelectorBase.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabModelSelectorBase.java
-@@ -433,6 +433,13 @@ public abstract class TabModelSelectorBase
+@@ -488,6 +488,13 @@ public abstract class TabModelSelectorBase
          }
      }
  
@@ -95,7 +91,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabMod
 diff --git a/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelImpl.java b/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelImpl.java
 --- a/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelImpl.java
 +++ b/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelImpl.java
-@@ -168,6 +168,10 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
+@@ -171,6 +171,10 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
          mTabCountSupplier.set(0);
  
          mDelegateModel = EmptyTabModel.getInstance(true);
@@ -109,7 +105,7 @@ diff --git a/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browse
 diff --git a/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelObserver.java b/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelObserver.java
 --- a/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelObserver.java
 +++ b/chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelObserver.java
-@@ -33,4 +33,10 @@ public interface IncognitoTabModelObserver {
+@@ -36,4 +36,10 @@ public interface IncognitoTabModelObserver {
  
      /** Called when the last tab of the {@link IncognitoTabModel} is closed. */
      default void didBecomeEmpty() {}
