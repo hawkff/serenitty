@@ -37,7 +37,6 @@ ungoogled-chromium-Disable-profile-avatar.patch
 ungoogled-chromium-no-special-hosts-domains.patch
 ungoogled-chromium-Disable-Network-Time-Tracker.patch
 Disable-all-promo-dialogs.patch
-Disable-update-scheduler.patch
 Add-search-engine.patch
 Allow-playing-audio-in-background.patch
 Add-flag-to-control-video-playback-resume-feature.patch
@@ -371,5 +370,7 @@ Remove-the-recommended-filter-list-installer.patch
 Use-the-default-filter-lists-of-uBlock-Origin-and-Brave.patch
 Remove-tracking-parameters-from-navigations.patch
 Download-filter-lists-only-from-their-publishers.patch
+Reuse-selector-storage-for-element-hiding.patch
+Update-Serde-and-serde_json.patch
 
 # extension patches

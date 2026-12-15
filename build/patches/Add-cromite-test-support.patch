@@ -73,15 +73,15 @@ diff --git a/chrome/android/java/res/xml/developer_preferences.xml b/chrome/andr
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
-@@ -152,6 +152,7 @@ import org.chromium.ui.color.ColorProviderBridgeFactory;
+@@ -148,6 +148,7 @@ import org.chromium.ui.base.SelectFileDialog;
  import org.chromium.ui.native_theme.OsSettingsProviderAndroidBridge;
  import org.chromium.url.GURL;
  import org.chromium.window.WindowApiCheck;
 +import org.chromium.chrome.browser.flags.cromite.sActAsWebView;
  
  import java.io.File;
- import java.nio.charset.StandardCharsets;
-@@ -708,9 +709,12 @@ public class ProcessInitializationHandler {
+ import java.util.ArrayList;
+@@ -684,9 +685,12 @@ public class ProcessInitializationHandler {
  
          tasks.add(
                  () -> {
@@ -90,15 +90,15 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessIni
 +                        socketPrefix = "webview";
                      mDevToolsServer =
                              new DevToolsServer(
--                                    DEV_TOOLS_SERVER_SOCKET_PREFIX,
-+                                    socketPrefix,
-                                     assumeNonNull(LocalStatePrefs.get()));
+-                                    DEV_TOOLS_SERVER_SOCKET_PREFIX, LocalStatePrefs.get());
++                                    socketPrefix, LocalStatePrefs.get());
                      mDevToolsServer.setRemoteDebuggingEnabled(
                              true, DevToolsServer.Security.ALLOW_DEBUG_PERMISSION);
+                 });
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
-@@ -963,6 +963,9 @@ public class MainSettings extends ChromeBaseSettingsFragment
+@@ -1082,6 +1082,9 @@ public class MainSettings extends ChromeBaseSettingsFragment
              SharedPreferences sharedPreferences, @Nullable String key) {
          if (ChromePreferenceKeys.TOOLBAR_TOP_ANCHORED.equals(key)) {
              updateAddressBarPreference();
@@ -111,7 +111,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSe
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1056,6 +1056,11 @@ source_set("core") {
+@@ -1061,6 +1061,11 @@ source_set("core") {
      defines += [ "USE_OFFICIAL_ENTERPRISE_CONNECTORS_API_KEYS=1" ]
    }
  
@@ -438,7 +438,7 @@ diff --git a/chrome/browser/notifications/android/java/src/org/chromium/chrome/b
 diff --git a/chrome/browser/ui/startup/bad_flags_prompt.cc b/chrome/browser/ui/startup/bad_flags_prompt.cc
 --- a/chrome/browser/ui/startup/bad_flags_prompt.cc
 +++ b/chrome/browser/ui/startup/bad_flags_prompt.cc
-@@ -238,6 +238,7 @@ static const std::variant<const base::Feature*, const char*>
+@@ -244,6 +244,7 @@ static const std::variant<const base::Feature*, const char*>
  
  #if BUILDFLAG(IS_ANDROID)
          &chrome::android::kCommandLineOnNonRooted,
@@ -449,7 +449,7 @@ diff --git a/chrome/browser/ui/startup/bad_flags_prompt.cc b/chrome/browser/ui/s
 diff --git a/chrome/common/BUILD.gn b/chrome/common/BUILD.gn
 --- a/chrome/common/BUILD.gn
 +++ b/chrome/common/BUILD.gn
-@@ -678,6 +678,7 @@ mojom("mojo_bindings") {
+@@ -681,6 +681,7 @@ mojom("mojo_bindings") {
      "actor.mojom",
      "chrome_render_frame.mojom",
      "google_accounts_private_api_extension.mojom",
@@ -492,7 +492,7 @@ diff --git a/chrome/renderer/chrome_content_renderer_client.cc b/chrome/renderer
  #include "chrome/renderer/google_accounts_private_api_extension.h"
  #include "chrome/renderer/loadtimes_bindings.h"
  #include "chrome/renderer/media/flash_embed_rewrite.h"
-@@ -721,6 +722,7 @@ void ChromeContentRendererClient::RenderFrameCreated(
+@@ -746,6 +747,7 @@ void ChromeContentRendererClient::RenderFrameCreated(
    }
  #endif
    GoogleAccountsPrivateApiExtension::Create(render_frame);
@@ -781,7 +781,7 @@ new file mode 100644
 diff --git a/components/component_updater/component_updater_service.h b/components/component_updater/component_updater_service.h
 --- a/components/component_updater/component_updater_service.h
 +++ b/components/component_updater/component_updater_service.h
-@@ -262,6 +262,7 @@ class OnDemandUpdater {
+@@ -237,6 +237,7 @@ class OnDemandUpdater {
    // the update will be applied. The caller can subscribe to component update
    // service notifications and provide an optional callback to get the result
    // of the call. The function does not implement any cooldown interval.
@@ -866,7 +866,7 @@ diff --git a/content/browser/log_console_message.h b/content/browser/log_console
 diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
 --- a/content/browser/renderer_host/render_frame_host_impl.cc
 +++ b/content/browser/renderer_host/render_frame_host_impl.cc
-@@ -349,6 +349,8 @@
+@@ -348,6 +348,8 @@
  #include "url/origin.h"
  #include "url/url_constants.h"
  
@@ -875,7 +875,7 @@ diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/b
  #if BUILDFLAG(IS_ANDROID)
  #include "base/android/scoped_service_binding_batch.h"
  #include "content/browser/accessibility/browser_accessibility_manager_android.h"
-@@ -5447,7 +5449,8 @@ void RenderFrameHostImpl::DidAddMessageToConsole(
+@@ -5421,7 +5423,8 @@ void RenderFrameHostImpl::DidAddMessageToConsole(
    if (delegate_->DidAddMessageToConsole(this, log_level, message, line_no,
                                          updated_source_id,
                                          untrusted_stack_trace)) {
@@ -885,7 +885,7 @@ diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/b
    }
  
    // Pass through log severity only on builtin components pages to limit console
-@@ -5464,8 +5467,14 @@ void RenderFrameHostImpl::DidAddMessageToConsole(
+@@ -5438,8 +5441,14 @@ void RenderFrameHostImpl::DidAddMessageToConsole(
    const bool is_off_the_record =
        GetSiteInstance()->GetBrowserContext()->IsOffTheRecord();
  

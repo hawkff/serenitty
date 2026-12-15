@@ -15,13 +15,13 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1526,7 +1526,7 @@ source_set("core") {
+@@ -1539,7 +1539,7 @@ source_set("core") {
        "//chrome/browser/commerce",
        "//chrome/browser/commerce/android:shopping_service_jni",
        "//chrome/browser/composeplate/android:jni_headers",
 -      "//chrome/browser/dev_ui",
 +      #"//chrome/browser/dev_ui",
+       "//chrome/browser/download/android:jni_headers",
        "//chrome/browser/endpoint_fetcher:jni_headers",
        "//chrome/browser/feed",
-       "//chrome/browser/finds/core",
 --

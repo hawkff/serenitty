@@ -20,7 +20,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-@@ -289,6 +289,7 @@ import org.chromium.content_public.browser.LoadUrlParams;
+@@ -293,6 +293,7 @@ import org.chromium.content_public.browser.LoadUrlParams;
  import org.chromium.content_public.browser.SelectionPopupController;
  import org.chromium.content_public.browser.WebContents;
  import org.chromium.content_public.common.ContentSwitches;
@@ -28,7 +28,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActiv
  import org.chromium.ui.UiUtils;
  import org.chromium.ui.base.AcceleratorManager;
  import org.chromium.ui.base.ActivityWindowAndroid;
-@@ -1247,6 +1248,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
+@@ -1279,6 +1280,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
          super.onStartWithNative();
  
          ChromeActivitySessionTracker.getInstance().onStartWithNative(getProfileProviderSupplier());
@@ -40,7 +40,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActiv
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -245,6 +245,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -240,6 +240,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
      &feed::kFeedNullItemAnimatorOnScrollRestore,
      &feed::kFeedPerformanceStudy,
      &feed::kFeedRecyclerBinderUnmountOnDetach,
@@ -59,7 +59,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
      public static final String ALLOC_INSTANCE_ID_INCREASED_DEFAULT_RANGE =
              "AllocInstanceIdIncreasedDefaultRange";
      // Don't clean up this flag yet, BCIV is launched, so this needs to be enabled by
-@@ -1105,6 +1106,8 @@ public abstract class ChromeFeatureList {
+@@ -1106,6 +1107,8 @@ public abstract class ChromeFeatureList {
      public static final CachedFlag sAndroidXrImmersivePlayer =
              newCachedFlag(ANDROID_XR_IMMERSIVE_PLAYER, false);
      public static final CachedFlag sAppSpecificHistory = newCachedFlag(APP_SPECIFIC_HISTORY, true);
@@ -68,9 +68,9 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
      public static final CachedFlag sAppSpecificHistoryViewIntent =
              newCachedFlag(APP_SPECIFIC_HISTORY_VIEW_INTENT, true);
      public static final CachedFlag sArchivedTabsTeardown =
-@@ -1571,6 +1574,7 @@ public abstract class ChromeFeatureList {
-                     sAiOverlayDialog,
+@@ -1584,6 +1587,7 @@ public abstract class ChromeFeatureList {
                      sAllocInstanceIdIncreasedDefaultRange,
+                     sAndroidAdaptiveUiTransitions,
                      sAndroidAnimatedProgressBarInBrowser,
 +                    sAllowUserCertificates,
                      sAndroidApb144Patch1,

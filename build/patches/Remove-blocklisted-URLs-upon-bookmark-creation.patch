@@ -11,15 +11,15 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-@@ -202,6 +202,7 @@ import org.chromium.chrome.browser.share.ShareDelegateImpl;
- import org.chromium.chrome.browser.share.ShareDelegateSupplier;
+@@ -203,6 +203,7 @@ import org.chromium.chrome.browser.shortcuts.BrowserCommandDelegate;
+ import org.chromium.chrome.browser.shortcuts.BrowserShortcutManager;
  import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
  import org.chromium.chrome.browser.stylus_handwriting.StylusWritingCoordinator;
 +import org.chromium.chrome.browser.suggestions.SuggestionsDependencyFactory;
  import org.chromium.chrome.browser.tab.RequestDesktopUtils;
  import org.chromium.chrome.browser.tab.Tab;
  import org.chromium.chrome.browser.tab.TabDestroyStatus;
-@@ -823,7 +824,15 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
+@@ -858,7 +859,15 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                                  return PriceDropNotificationManagerFactory.create(profile);
                              },
                              mRootUiCoordinator::getBookmarkBarVisibility,
@@ -39,7 +39,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActiv
 diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/TabBookmarker.java b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/TabBookmarker.java
 --- a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/TabBookmarker.java
 +++ b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/TabBookmarker.java
-@@ -25,8 +25,11 @@ import java.util.Collections;
+@@ -27,8 +27,11 @@ import java.util.Collections;
  import java.util.List;
  import java.util.Objects;
  import java.util.function.BiConsumer;
@@ -51,7 +51,7 @@ diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/brows
  /**
   * Helper class for managing the UI flow for bookmarking the active tab and kicking off the backend.
   * Shows a snackbar if a new bookmark was added. If the bookmark already exists, kicks off edit
-@@ -42,6 +45,7 @@ public class TabBookmarker {
+@@ -44,6 +47,7 @@ public class TabBookmarker {
      private final Supplier<PriceDropNotificationManager> mPriceDropNotificationManagerSupplier;
      private final Supplier<Boolean> mBookmarkBarVisibilitySupplier;
      private final BiConsumer<BookmarkId, Tab> mSaveBookmarkOfflineCallback;
@@ -59,7 +59,7 @@ diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/brows
  
      /**
       * Constructor.
-@@ -56,6 +60,7 @@ public class TabBookmarker {
+@@ -58,6 +62,7 @@ public class TabBookmarker {
       *     which manages price drop notifications.
       * @param bookmarkBarVisibilitySupplier Supplies the visibility of the bookmarks bar.
       * @param saveBookmarkOfflineCallback Callback to save a newly added bookmark offline.
@@ -67,7 +67,7 @@ diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/brows
       */
      public TabBookmarker(
              Activity activity,
-@@ -65,7 +70,8 @@ public class TabBookmarker {
+@@ -67,7 +72,8 @@ public class TabBookmarker {
              BookmarkManagerOpener bookmarkManagerOpener,
              Supplier<PriceDropNotificationManager> priceDropNotificationManagerSupplier,
              Supplier<Boolean> bookmarkBarVisibilitySupplier,
@@ -77,7 +77,7 @@ diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/brows
          mActivity = activity;
          mBookmarkModelSupplier = bookmarkModelSupplier;
          mBottomSheetControllerSupplier = bottomSheetControllerSupplier;
-@@ -74,6 +80,7 @@ public class TabBookmarker {
+@@ -76,6 +82,7 @@ public class TabBookmarker {
          mPriceDropNotificationManagerSupplier = priceDropNotificationManagerSupplier;
          mBookmarkBarVisibilitySupplier = bookmarkBarVisibilitySupplier;
          mSaveBookmarkOfflineCallback = saveBookmarkOfflineCallback;
@@ -85,7 +85,7 @@ diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/brows
      }
  
      /**
-@@ -144,6 +151,11 @@ public class TabBookmarker {
+@@ -206,6 +213,11 @@ public class TabBookmarker {
              return;
          }
  

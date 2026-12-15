@@ -23,7 +23,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 --- a/chrome/android/BUILD.gn
 +++ b/chrome/android/BUILD.gn
-@@ -481,7 +481,6 @@ if (_is_default_toolchain) {
+@@ -486,7 +486,6 @@ if (_is_default_toolchain) {
        "//chrome/browser/recent_tabs:java",
        "//chrome/browser/regional_capabilities/android:java",
        "//chrome/browser/safe_browsing/android:java",
@@ -31,7 +31,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
        "//chrome/browser/safety_hub/android:java",
        "//chrome/browser/safety_promo:java",
        "//chrome/browser/search_engines/android:java",
-@@ -1247,8 +1246,6 @@ if (_is_default_toolchain) {
+@@ -1255,8 +1254,6 @@ if (_is_default_toolchain) {
        "//chrome/browser/recent_tabs:junit",
        "//chrome/browser/recent_tabs/internal:junit",
        "//chrome/browser/safe_browsing/android:junit",
@@ -40,7 +40,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
        "//chrome/browser/safety_promo:junit",
        "//chrome/browser/search_engines/android:junit",
        "//chrome/browser/serial/android:junit",
-@@ -1574,8 +1571,6 @@ if (_is_default_toolchain) {
+@@ -1591,8 +1588,6 @@ if (_is_default_toolchain) {
        "//chrome/browser/quick_delete:javatests",
        "//chrome/browser/renderer_host/android:javatests",
        "//chrome/browser/safe_browsing/android:javatests",
@@ -52,7 +52,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -1066,7 +1066,6 @@ chrome_java_sources = [
+@@ -1042,7 +1042,6 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingReferringAppBridge.java",
    "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingSettingsNavigation.java",
    "java/src/org/chromium/chrome/browser/safe_browsing/SafeBrowsingSuspiciousSiteDialogBridge.java",
@@ -63,7 +63,7 @@ diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java
 diff --git a/chrome/android/java/res/xml/main_preferences.xml b/chrome/android/java/res/xml/main_preferences.xml
 --- a/chrome/android/java/res/xml/main_preferences.xml
 +++ b/chrome/android/java/res/xml/main_preferences.xml
-@@ -49,7 +49,7 @@ found in the LICENSE file.
+@@ -50,7 +50,7 @@ found in the LICENSE file.
          android:fragment="org.chromium.chrome.browser.safety_hub.SafetyHubFragment"
          android:key="safety_hub"
          android:order="9"
@@ -75,14 +75,14 @@ diff --git a/chrome/android/java/res/xml/main_preferences.xml b/chrome/android/j
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/password_manager/PasswordCheckupLauncher.java b/chrome/android/java/src/org/chromium/chrome/browser/password_manager/PasswordCheckupLauncher.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/password_manager/PasswordCheckupLauncher.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/password_manager/PasswordCheckupLauncher.java
-@@ -10,7 +10,6 @@ import org.jni_zero.JniType;
- 
+@@ -11,7 +11,6 @@ import org.jni_zero.JniType;
  import org.chromium.build.annotations.NullMarked;
+ import org.chromium.chrome.browser.customtabs.CustomTabLauncherImpl;
  import org.chromium.chrome.browser.profiles.Profile;
 -import org.chromium.chrome.browser.safety_check.SafetyCheckSettingsFragment;
- import org.chromium.chrome.browser.settings.SettingsCustomTabLauncherImpl;
  import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
  import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
+ import org.chromium.ui.base.WindowAndroid;
 @@ -25,36 +24,13 @@ public class PasswordCheckupLauncher {
              WindowAndroid windowAndroid,
              @PasswordCheckReferrer int passwordCheckReferrer,
@@ -100,7 +100,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/password_manage
 -                passwordCheckReferrer,
 -                () -> assertNonNull(windowAndroid.getModalDialogManager()),
 -                accountEmail.isEmpty() ? null : accountEmail,
--                new SettingsCustomTabLauncherImpl());
+-                new CustomTabLauncherImpl());
      }
  
      @CalledByNative
@@ -123,7 +123,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/password_manage
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/FragmentDependencyProvider.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/FragmentDependencyProvider.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/settings/FragmentDependencyProvider.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/FragmentDependencyProvider.java
-@@ -35,13 +35,6 @@ import org.chromium.chrome.browser.password_manager.PasswordManagerHelper;
+@@ -38,13 +38,6 @@ import org.chromium.chrome.browser.password_manager.PasswordManagerHelper;
  import org.chromium.chrome.browser.password_manager.PasswordStoreBridge;
  import org.chromium.chrome.browser.privacy_guide.PrivacyGuideFragment;
  import org.chromium.chrome.browser.profiles.Profile;
@@ -137,7 +137,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Fragme
  import org.chromium.chrome.browser.search_engines.settings.SearchEngineSettings;
  import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
  import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
-@@ -175,17 +168,6 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
+@@ -251,17 +244,6 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
              delegate.setSnackbarManagerSupplier(mSnackbarManagerSupplier);
              baseSiteSettingsFragment.setSiteSettingsDelegate(delegate);
          }
@@ -150,12 +150,12 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Fragme
 -                    SyncServiceFactory.getForProfile(mProfile),
 -                    new PasswordStoreBridge(mProfile),
 -                    PasswordManagerHelper.getForProfile(mProfile),
--                    new SettingsCustomTabLauncherImpl());
+-                    new CustomTabLauncherImpl());
 -        }
          if (fragment instanceof CredentialEntryFragmentViewBase) {
              CredentialEditUiFactory.create((CredentialEntryFragmentViewBase) fragment, mProfile);
          }
-@@ -232,20 +214,6 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
+@@ -308,20 +290,6 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
          if (fragment instanceof AutofillLocalIbanEditor autofillLocalIbanEditor) {
              autofillLocalIbanEditor.setModalDialogManagerSupplier(mModalDialogManagerSupplier);
          }
@@ -171,12 +171,12 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Fragme
 -                            mBottomSheetControllerSupplier,
 -                            mModalDialogManagerSupplier,
 -                            SigninAndHistorySyncActivityLauncherImpl.get(),
--                            new SettingsCustomTabLauncherImpl()));
+-                            new CustomTabLauncherImpl()));
 -        }
          if (fragment instanceof INeedSnackbarManager) {
              ((INeedSnackbarManager)fragment).setSnackbarManagerSupplier(mSnackbarManagerSupplier);
          }
-@@ -263,9 +231,6 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
+@@ -339,9 +307,6 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
          if (fragment instanceof ManageSyncSettings manageSyncSettings) {
              manageSyncSettings.setSnackbarManagerSupplier(mSnackbarManagerSupplier);
          }
@@ -189,10 +189,10 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Fragme
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
-@@ -524,7 +524,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
-     }
+@@ -560,7 +560,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
  
-     private static boolean shouldShowSafetyHubPref() {
+     /** Returns whether safety check is shown, on the top level or in privacy and security. */
+     public static boolean shouldShowSafetyHubPref() {
 -        return !DeviceInfo.isAutomotive();
 +        return false;
      }
@@ -232,7 +232,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/search
  import org.chromium.chrome.browser.safety_hub.SafetyHubFragment;
  import org.chromium.chrome.browser.search_engines.settings.SearchEngineSettings;
  import org.chromium.chrome.browser.search_engines.settings.SiteSearchSettings;
-@@ -136,7 +135,6 @@ public final class SearchIndexProviderRegistry {
+@@ -138,7 +137,6 @@ public final class SearchIndexProviderRegistry {
                      NonCardPaymentMethodsManagementFragment.SEARCH_INDEX_DATA_PROVIDER,
                      PriceNotificationSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
                      PrivacySettings.SEARCH_INDEX_DATA_PROVIDER,
@@ -243,7 +243,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/search
 diff --git a/chrome/browser/android/BUILD.gn b/chrome/browser/android/BUILD.gn
 --- a/chrome/browser/android/BUILD.gn
 +++ b/chrome/browser/android/BUILD.gn
-@@ -784,7 +784,6 @@ if (is_android) {
+@@ -817,7 +817,6 @@ if (is_android) {
        "//chrome/browser/recent_tabs:jni_headers",
        "//chrome/browser/regional_capabilities",
        "//chrome/browser/safe_browsing/android:safe_browsing_enums",
@@ -262,7 +262,7 @@ diff --git a/chrome/browser/safety_check/android/BUILD.gn b/chrome/browser/safet
      "//chrome/browser/profiles:profile",
      "//chrome/browser/signin",
      "//components/password_manager/core/browser/leak_detection",
-@@ -71,7 +70,6 @@ android_library("java") {
+@@ -72,7 +71,6 @@ android_library("java") {
  
    srcjar_deps = [
      ":bulk_leak_check_service_enums",

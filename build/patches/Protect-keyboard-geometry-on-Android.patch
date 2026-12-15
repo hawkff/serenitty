@@ -24,7 +24,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  chrome/android/chrome_java_sources.gni        |    1 +
  .../chrome/browser/SwipeRefreshHandler.java   |   41 +
  ...ActivityTabWebContentsDelegateAndroid.java |   42 +-
- .../compositor/CompositorViewHolder.java      |  414 +++-
+ .../compositor/CompositorViewHolder.java      |  417 +++-
  .../ProtectedViewportScrollView.java          | 1735 +++++++++++++++++
  .../browser/tab/TabWebContentsObserver.java   |   17 +
  .../browser/flags/ChromeFeatureList.java      |    2 +-
@@ -59,13 +59,14 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../widget/input/input_handler_proxy.h        |    8 +
  ui/android/event_forwarder.cc                 |   63 +
  ui/android/event_forwarder.h                  |   18 +
- .../chromium/ui/OverscrollRefreshHandler.java |   16 +
+ .../chromium/ui/OverscrollRefreshHandler.java |   13 +
+ .../ui/OverscrollRefreshHandlerHolder.java    |   18 +
  .../org/chromium/ui/base/EventForwarder.java  |   48 +
  ui/android/overscroll_refresh.cc              |   15 +
  ui/android/overscroll_refresh.h               |    5 +
- ui/android/overscroll_refresh_handler.cc      |   24 +
+ ui/android/overscroll_refresh_handler.cc      |   25 +
  ui/android/overscroll_refresh_handler.h       |    5 +
- 44 files changed, 3415 insertions(+), 43 deletions(-)
+ 45 files changed, 3433 insertions(+), 44 deletions(-)
  create mode 100644 chrome/android/java/src/org/chromium/chrome/browser/compositor/ProtectedViewportScrollView.java
  create mode 100644 chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/cromite/sAndroidProtectedKeyboardGeometry.java
  create mode 100644 components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/impl/CromiteProtectedKeyboardGeometryContentSetting.java
@@ -80,7 +81,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -343,6 +343,7 @@ chrome_java_sources = [
+@@ -339,6 +339,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/compositor/CompositorSurfaceManagerImpl.java",
    "java/src/org/chromium/chrome/browser/compositor/CompositorView.java",
    "java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java",
@@ -115,7 +116,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/SwipeRefreshHan
  
      private @Nullable SideUiStateProvider mSideUiStateProvider;
      private int mLeftSideUiWidth;
-@@ -268,6 +271,7 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
+@@ -266,6 +269,7 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
          // OnGestureStarted(). See crbug.com/530682179.
          mNavigationCoordinator = null;
          mBottomOverscrollHandler = null;
@@ -123,7 +124,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/SwipeRefreshHan
          removeSideUiStateObserver();
          updateSideUiWidths(0, 0);
          setEnabled(false);
-@@ -325,6 +329,42 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
+@@ -323,6 +327,42 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
          return false;
      }
  
@@ -166,7 +167,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/SwipeRefreshHan
      /** Sets {@link HistoryNavigationCoordinator} object. */
      public void setNavigationCoordinator(@Nullable HistoryNavigationCoordinator navigationHandler) {
          mNavigationCoordinator = navigationHandler;
-@@ -409,6 +449,7 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
+@@ -407,6 +447,7 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
      @Override
      public void reset() {
          cancelStopRefreshingRunnable();
@@ -177,7 +178,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/SwipeRefreshHan
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activity_glue/ActivityTabWebContentsDelegateAndroid.java b/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activity_glue/ActivityTabWebContentsDelegateAndroid.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activity_glue/ActivityTabWebContentsDelegateAndroid.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activity_glue/ActivityTabWebContentsDelegateAndroid.java
-@@ -580,30 +580,44 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
+@@ -585,30 +585,44 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
  
      @Override
      public int getTopControlsHeight() {
@@ -234,7 +235,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activit
      }
  
      @Override
-@@ -621,6 +635,10 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
+@@ -626,6 +640,10 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
      @Override
      public int getVirtualKeyboardHeight() {
          if (mActivity == null) return 0;
@@ -248,7 +249,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activit
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
-@@ -52,6 +52,7 @@ import org.chromium.base.BaseFeatureList;
+@@ -53,6 +53,7 @@ import org.chromium.base.BaseFeatureList;
  import org.chromium.base.Callback;
  import org.chromium.base.DeviceInfo;
  import org.chromium.base.InputHintChecker;
@@ -256,7 +257,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  import org.chromium.base.ObserverList;
  import org.chromium.base.TraceEvent;
  import org.chromium.base.metrics.RecordHistogram;
-@@ -71,6 +72,7 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
+@@ -72,6 +73,7 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
  import org.chromium.chrome.browser.compositor.layouts.LayoutRenderHost;
  import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
  import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -264,7 +265,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
  import org.chromium.chrome.browser.fullscreen.FullscreenManager;
  import org.chromium.chrome.browser.layouts.EventFilter.EventType;
-@@ -84,6 +86,7 @@ import org.chromium.chrome.browser.tab.TabHidingType;
+@@ -85,6 +87,7 @@ import org.chromium.chrome.browser.tab.TabHidingType;
  import org.chromium.chrome.browser.tab.TabLaunchType;
  import org.chromium.chrome.browser.tab.TabObscuringHandler;
  import org.chromium.chrome.browser.tab.TabObserver;
@@ -272,7 +273,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  import org.chromium.chrome.browser.tab_ui.TabContentManager;
  import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
  import org.chromium.chrome.browser.tabmodel.TabModel;
-@@ -100,9 +103,13 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
+@@ -101,9 +104,13 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
  import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
  import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
  import org.chromium.components.browser_ui.widget.TouchEventObserver;
@@ -286,7 +287,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  import org.chromium.components.embedder_support.view.ContentView;
  import org.chromium.components.prefs.PrefService;
  import org.chromium.content_public.browser.NavigationHandle;
-@@ -124,6 +131,7 @@ import org.chromium.ui.resources.ResourceManager;
+@@ -127,6 +134,7 @@ import org.chromium.ui.resources.ResourceManager;
  import org.chromium.ui.resources.dynamics.DynamicResourceLoader;
  import org.chromium.ui.util.AccessibilityUtil;
  import org.chromium.ui.util.MotionEventUtils;
@@ -294,7 +295,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
  import java.util.ArrayList;
  import java.util.Collection;
-@@ -193,6 +201,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -196,6 +204,8 @@ public class CompositorViewHolder extends FrameLayout
      private LayoutManagerImpl mLayoutManager;
      private Activity mActivity;
      private CompositorView mCompositorView;
@@ -303,10 +304,10 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
      private boolean mContentOverlayVisiblity = true;
      private boolean mCanBeFocusable = true;
-@@ -272,6 +282,12 @@ public class CompositorViewHolder extends FrameLayout
-     // that outset WebContents height. Used to clamp transient oversized innerHeight values while
-     // keyboard insets and Android layout are still catching up.
-     private @Nullable Integer mLastStableOutsetModeWebContentsHeight;
+@@ -312,6 +322,12 @@ public class CompositorViewHolder extends FrameLayout
+                     onKeyboardAnimationEnded();
+                 }
+             };
 +    // True only during the sizing onFullscreenViewportSettled() makes: that sizing replaces the
 +    // stable height above, keyboard or not, if it is of the current protected tab.
 +    private boolean mRebaseStableOutsetModeWebContentsHeight;
@@ -316,7 +317,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
      // Stable WebContents height in RESIZES_CONTENT mode while the virtual keyboard is closed.
      private @Nullable Integer mKeyboardClosedStableWebContentsHeight;
      // Stable WebContents height in RESIZES_CONTENT mode while the virtual keyboard is open.
-@@ -289,7 +305,7 @@ public class CompositorViewHolder extends FrameLayout
+@@ -329,7 +345,7 @@ public class CompositorViewHolder extends FrameLayout
       * content can use APIs that can change this to cause the WebContents to be resized.
       */
      @VirtualKeyboardMode.EnumType
@@ -325,7 +326,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
      private @Nullable OnscreenContentProvider mOnscreenContentProvider;
  
-@@ -368,6 +384,9 @@ public class CompositorViewHolder extends FrameLayout
+@@ -408,6 +424,9 @@ public class CompositorViewHolder extends FrameLayout
                      mContentViewScrolling = scrolling;
                      updateInMotion();
                      if (!scrolling) updateContentViewChildrenDimension();
@@ -335,7 +336,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  }
  
                  @Override
-@@ -384,10 +403,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -424,10 +443,11 @@ public class CompositorViewHolder extends FrameLayout
                  @Override
                  public void onDidFinishNavigationInPrimaryMainFrame(
                          Tab tab, NavigationHandle navigation) {
@@ -349,7 +350,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                      }
                  }
  
-@@ -452,6 +472,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -492,6 +512,8 @@ public class CompositorViewHolder extends FrameLayout
  
      @org.chromium.build.annotations.Initializer
      private void internalInit() {
@@ -358,7 +359,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          addOnLayoutChangeListener(
                  (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                      Tab tab = getCurrentTab();
-@@ -487,8 +509,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -527,8 +549,8 @@ public class CompositorViewHolder extends FrameLayout
                  });
  
          mCompositorView = new CompositorView(getContext(), this);
@@ -369,7 +370,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  mCompositorView,
                  0,
                  new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-@@ -569,9 +591,15 @@ public class CompositorViewHolder extends FrameLayout
+@@ -609,9 +631,15 @@ public class CompositorViewHolder extends FrameLayout
  
          if (mShowingFullscreen == isInFullscreen) return;
          mShowingFullscreen = isInFullscreen;
@@ -386,7 +387,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          } else {
              assumeNonNull(getHandler()).removeCallbacks(mSystemUiFullscreenResizeRunnable);
          }
-@@ -582,10 +610,29 @@ public class CompositorViewHolder extends FrameLayout
+@@ -622,10 +650,29 @@ public class CompositorViewHolder extends FrameLayout
          //
          // SYSTEM_UI_VIEWPORT_UPDATE_DELAY_MS was chosen by increasing the time until the UI did
          // not reliably jump from updating the viewport too early.
@@ -415,9 +416,9 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
 +    }
 +
      private static boolean isFullscreenApiMigrationEnabled() {
-         if (ChromeFeatureList.sFullscreenInsetsApiMigration.isEnabled()) return true;
-         return DeviceInfo.isAutomotive()
-@@ -816,7 +863,10 @@ public class CompositorViewHolder extends FrameLayout
+         return ChromeFeatureList.sFullscreenInsetsApiMigration.isEnabled()
+                 || DeviceInfo.isAutomotive();
+@@ -891,7 +938,10 @@ public class CompositorViewHolder extends FrameLayout
                  Tab tab = getCurrentTab();
                  if (tab != null && tab.getWebContents() != null) {
                      notifyVirtualKeyboardOverlayGeometryChangeEvent(
@@ -429,7 +430,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  }
              }
          }
-@@ -867,6 +917,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -947,6 +997,8 @@ public class CompositorViewHolder extends FrameLayout
              PrefService prefService) {
          mActivity = assumeNonNull(windowAndroid.getActivity().get());
          mCompositorView.initNativeCompositor(windowAndroid, tabContentManager);
@@ -438,7 +439,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
          if (mControlContainer != null) {
              mCompositorView
-@@ -941,6 +993,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1021,6 +1073,11 @@ public class CompositorViewHolder extends FrameLayout
              if (o.onInterceptTouchEvent(e)) return true;
          }
  
@@ -450,7 +451,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          if (mLayoutManager == null) return false;
  
          int actionMasked = SPenSupport.convertSPenEventAction(e.getActionMasked());
-@@ -1094,9 +1151,231 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1180,9 +1237,231 @@ public class CompositorViewHolder extends FrameLayout
          return handled;
      }
  
@@ -682,7 +683,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
      public LayoutManagerImpl getLayoutManager() {
          return mLayoutManager;
      }
-@@ -1224,6 +1503,15 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1310,6 +1589,15 @@ public class CompositorViewHolder extends FrameLayout
          ContentView view = tab.getContentView();
          if (webContents == null || view == null) return;
  
@@ -698,7 +699,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          Point viewportSize = getViewportSize();
          int width = viewportSize.x;
          int height = viewportSize.y;
-@@ -1273,6 +1561,17 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1359,6 +1647,17 @@ public class CompositorViewHolder extends FrameLayout
          // In OVERLAYS_CONTENT/RESIZES_VISUAL, webContentsHeightInset can be negative to
          // outset the WebContents and counter the Android View resize caused by the keyboard.
          int webContentsHeightInset = getEffectiveWebContentsHeightInset();
@@ -716,15 +717,25 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          int verticalViewportInsets = controlsInsets + webContentsHeightInset;
  
          int webContentsWidth = width - horizontalViewportInsets;
-@@ -1291,10 +1590,13 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1377,7 +1676,8 @@ public class CompositorViewHolder extends FrameLayout
              boolean keyboardVisible =
                      KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this);
  
--            if (!keyboardCompensationActive
+-            if (ChromeFeatureList.sVirtualKeyboardLiveHeightOnceSettled.isEnabled()) {
++            if (!protectedDocument
++                    && ChromeFeatureList.sVirtualKeyboardLiveHeightOnceSettled.isEnabled()) {
+                 // Once the keyboard has settled, the live height is right: it accounts for
+                 // everything the keyboard changes, such as edge-to-edge padding that includes the
+                 // navigation bar and browser controls that hide while the keyboard is showing. The
+@@ -1391,10 +1691,13 @@ public class CompositorViewHolder extends FrameLayout
+                 } else {
+                     mLastStableOutsetModeWebContentsHeight = webContentsHeight;
+                 }
+-            } else if (!keyboardCompensationActive
 -                    && !keyboardInsetTransitionInProgress
 -                    && !keyboardVisible) {
 -                // Only refresh the baseline once keyboard state has fully settled.
-+            if (!keyboardInsetTransitionInProgress
++            } else if (!keyboardInsetTransitionInProgress
 +                    && ((!keyboardCompensationActive && !keyboardVisible)
 +                            || (mRebaseStableOutsetModeWebContentsHeight
 +                                    && protectedDocument
@@ -734,7 +745,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  mLastStableOutsetModeWebContentsHeight = webContentsHeight;
              } else if (mLastStableOutsetModeWebContentsHeight != null) {
                  // Clamp both directions while keyboard state is in flight.
-@@ -1341,6 +1643,30 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1441,6 +1744,30 @@ public class CompositorViewHolder extends FrameLayout
              }
          }
  
@@ -765,7 +776,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          if (isAttachedToWindow(view)) {
              webContents.setSize(webContentsWidth, webContentsHeight);
  
-@@ -1353,7 +1679,7 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1453,7 +1780,7 @@ public class CompositorViewHolder extends FrameLayout
                                  ? webContentsWidth
                                  : width;
                  notifyVirtualKeyboardOverlayGeometryChangeEvent(
@@ -774,7 +785,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
              }
          } else {
              // Need to call layout() for the following View if it is not attached to the view
-@@ -1388,9 +1714,13 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1488,9 +1815,13 @@ public class CompositorViewHolder extends FrameLayout
       * @param viewportWidth Width of the viewport in px.
       * @param viewportHeight Height of the viewport in px.
       * @param webContents Active WebContent for which this event needs to be fired.
@@ -789,7 +800,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          assert mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT;
  
          int keyboardHeight =
-@@ -1413,6 +1743,17 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1513,6 +1844,17 @@ public class CompositorViewHolder extends FrameLayout
          }
  
          boolean keyboardVisible = keyboardHeight > 0;
@@ -807,7 +818,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          if (!keyboardVisible && !mHasKeyboardGeometryChangeFired) {
              return;
          }
-@@ -1527,6 +1868,9 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1627,6 +1969,9 @@ public class CompositorViewHolder extends FrameLayout
              boolean bottomControlsMinHeightChanged,
              boolean requestNewFrame,
              boolean isVisibilityForced) {
@@ -817,7 +828,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          if (!isVisibilityForced && getResourceManager() != null) {
              getResourceManager()
                      .assertResourceExists(AndroidResourceType.DYNAMIC, R.id.control_container);
-@@ -1543,6 +1887,10 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1643,6 +1988,10 @@ public class CompositorViewHolder extends FrameLayout
          }
  
          updateContentViewChildrenDimension();
@@ -828,7 +839,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
      }
  
      @Override
-@@ -1551,7 +1899,10 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1651,7 +2000,10 @@ public class CompositorViewHolder extends FrameLayout
          if (mTabVisible == null) return;
          onBrowserControlsHeightChanged();
          updateWebContentsSize(getCurrentTab());
@@ -839,7 +850,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
      }
  
      @Override
-@@ -1559,6 +1910,7 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1659,6 +2011,7 @@ public class CompositorViewHolder extends FrameLayout
          if (mTabVisible == null) return;
          onBrowserControlsHeightChanged();
          updateWebContentsSize(getCurrentTab());
@@ -847,7 +858,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          onViewportChanged();
      }
  
-@@ -1964,8 +2316,15 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2064,8 +2417,15 @@ public class CompositorViewHolder extends FrameLayout
  
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -863,7 +874,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
      }
  
      @Override
-@@ -2011,6 +2370,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2111,6 +2471,8 @@ public class CompositorViewHolder extends FrameLayout
       */
      public void setBrowserControlsManager(BrowserControlsManager manager) {
          mBrowserControlsManager = manager;
@@ -872,7 +883,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          mBrowserControlsManager.addObserver(this);
          onViewportChanged();
      }
-@@ -2145,7 +2506,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2245,7 +2607,8 @@ public class CompositorViewHolder extends FrameLayout
          if (mView == null) return;
          WebContents webContents = getWebContents();
          if (show) {
@@ -882,7 +893,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  return;
              }
              // During tab creation, we temporarily add the new tab's view to a FrameLayout to
-@@ -2161,13 +2523,13 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2261,13 +2624,13 @@ public class CompositorViewHolder extends FrameLayout
  
              // CompositorView always has index of 0.
              // TODO(crbug.com/40770763): Look into enforcing the z-order of the views.
@@ -898,7 +909,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  updateFocusability(mCanBeFocusable, /* blockDescendants= */ false);
                  // Reclaim focus from the outgoing overlay view before removing it from the
                  // hierarchy. Otherwise, detaching a focused child view triggers ViewRootImpl
-@@ -2177,7 +2539,7 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2277,7 +2640,7 @@ public class CompositorViewHolder extends FrameLayout
                  if (webContents != null && !webContents.isDestroyed()) {
                      assumeNonNull(getContentView()).setVisibility(View.INVISIBLE);
                  }
@@ -907,7 +918,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
              }
          }
      }
-@@ -2195,6 +2557,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2295,6 +2658,11 @@ public class CompositorViewHolder extends FrameLayout
  
      @VisibleForTesting
      void onWillShowBrowserControls(boolean viewTransitionOptIn) {
@@ -919,7 +930,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          // TODO(bokan): Flag guarding potential new behavior
          // https://crbug.com/332331777.
          if (!viewTransitionOptIn && !ChromeFeatureList.sBrowserControlsEarlyResize.isEnabled()) {
-@@ -2251,6 +2618,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2351,6 +2719,11 @@ public class CompositorViewHolder extends FrameLayout
  
          mTabVisible = tab;
          mView = newView;
@@ -931,7 +942,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
          updateContentOverlayVisibility(mContentOverlayVisiblity);
  
-@@ -2284,7 +2656,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2384,7 +2757,11 @@ public class CompositorViewHolder extends FrameLayout
          // set to the default in that case.
          assert mVirtualKeyboardMode != VirtualKeyboardMode.UNSET;
  
@@ -2690,12 +2701,12 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebConte
 @@ -65,6 +65,7 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
      private final ObserverList<Callback<WebContents>> mInitObservers = new ObserverList<>();
      private @Nullable Observer mObserver;
-     private @Nullable GURL mLastUrl;
+     private @Nullable GURL mLastCommittedUrl;
 +    private @Nullable Boolean mProtectedKeyboardGeometryEnabled;
  
      public static TabWebContentsObserver from(Tab tab) {
          TabWebContentsObserver observer = get(tab);
-@@ -112,6 +113,7 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
+@@ -111,6 +112,7 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
  
      @Override
      public void initWebContents(WebContents webContents) {
@@ -2703,7 +2714,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebConte
          mObserver = new Observer(webContents);
  
          for (Callback<WebContents> callback : mInitObservers) callback.onResult(webContents);
-@@ -126,6 +128,17 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
+@@ -133,6 +135,17 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
          }
      }
  
@@ -2721,7 +2732,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebConte
      public void simulateRendererKilledForTesting() {
          if (mObserver != null) {
              mObserver.primaryMainFrameRenderProcessGone(TerminationStatus.PROCESS_WAS_KILLED);
-@@ -319,6 +332,10 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
+@@ -326,6 +339,10 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
  
          @Override
          public void didFinishNavigationInPrimaryMainFrame(NavigationHandle navigation) {
@@ -2735,7 +2746,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebConte
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -1855,7 +1855,7 @@ public abstract class ChromeFeatureList {
+@@ -1865,7 +1865,7 @@ public abstract class ChromeFeatureList {
      public static final MutableFlagWithSafeDefault sBookmarksBarNTP =
              newMutableFlagWithSafeDefault(BOOKMARKS_BAR_NTP, false);
      public static final MutableFlagWithSafeDefault sBrowserControlsEarlyResize =
@@ -3107,7 +3118,7 @@ diff --git a/content/browser/web_contents/web_contents_android.cc b/content/brow
  #include "third_party/blink/public/mojom/input/input_handler.mojom.h"
  #include "ui/accessibility/ax_assistant_structure.h"
  #include "ui/accessibility/ax_node_data.h"
-@@ -516,6 +520,166 @@ void WebContentsAndroid::ScrollFocusedEditableNodeIntoView(JNIEnv* env) {
+@@ -514,6 +518,166 @@ void WebContentsAndroid::ScrollFocusedEditableNodeIntoView(JNIEnv* env) {
      input_handler->ScrollFocusedEditableNodeIntoView();
  }
  
@@ -3404,7 +3415,7 @@ diff --git a/content/public/android/java/src/org/chromium/content/browser/webcon
 +     */
 +    private Rect fromViewportDipToViewPix(int left, int top, int right, int bottom) {
 +        float scale = mRenderCoordinates.getDeviceScaleFactor();
-+        int topOffset = mRenderCoordinates.getContentOffsetYPixInt();
++        int topOffset = mRenderCoordinates.getContentOffsetTopPixInt();
 +        return new Rect(
 +                (int) (left * scale),
 +                (int) (top * scale) + topOffset,
@@ -3415,7 +3426,7 @@ diff --git a/content/public/android/java/src/org/chromium/content/browser/webcon
      @Override
      public void selectAroundCaret(
              @SelectionGranularity int granularity,
-@@ -1426,6 +1474,12 @@ public class WebContentsImpl
+@@ -1425,6 +1473,12 @@ public class WebContentsImpl
  
          void scrollFocusedEditableNodeIntoView(long nativeWebContentsAndroid);
  
@@ -3529,7 +3540,7 @@ new file mode 100644
 diff --git a/third_party/blink/public/mojom/input/input_handler.mojom b/third_party/blink/public/mojom/input/input_handler.mojom
 --- a/third_party/blink/public/mojom/input/input_handler.mojom
 +++ b/third_party/blink/public/mojom/input/input_handler.mojom
-@@ -438,6 +438,26 @@ interface FrameWidgetInputHandler {
+@@ -439,6 +439,26 @@ interface FrameWidgetInputHandler {
    // editable divs).
    ScrollFocusedEditableNodeIntoView();
  
@@ -3559,7 +3570,7 @@ diff --git a/third_party/blink/public/mojom/input/input_handler.mojom b/third_pa
 diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
 --- a/third_party/blink/renderer/core/dom/document.cc
 +++ b/third_party/blink/renderer/core/dom/document.cc
-@@ -6287,6 +6287,15 @@ void Document::SendFocusNotification(Element* new_focused_element,
+@@ -6302,6 +6302,15 @@ void Document::SendFocusNotification(Element* new_focused_element,
    GetFrame()->GetLocalFrameHostRemote().FocusedElementChanged(
        is_editable, is_richly_editable, element_bounds_in_dips, focus_type,
        std::move(dom_node_id));
@@ -3578,15 +3589,15 @@ diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink
 diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
 --- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
-@@ -57,6 +57,7 @@
- #include "third_party/blink/renderer/core/frame/remote_frame_owner.h"
+@@ -58,6 +58,7 @@
  #include "third_party/blink/renderer/core/frame/reporting_context.h"
  #include "third_party/blink/renderer/core/frame/savable_resources.h"
+ #include "third_party/blink/renderer/core/frame/web_frame_serializer_impl.h"
 +#include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
  #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
  #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
  #include "third_party/blink/renderer/core/html/html_element.h"
-@@ -632,7 +633,11 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
+@@ -656,7 +657,11 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
                          keyboard_rect.width() / scale_factor,
                          keyboard_rect.height() / scale_factor);
  
@@ -3629,7 +3640,7 @@ diff --git a/third_party/blink/renderer/core/frame/viewport_data.cc b/third_part
  void ViewportData::UpdateViewportDescription() {
    if (!document_->GetFrame())
      return;
-@@ -175,6 +186,7 @@ void ViewportData::SetExpandIntoDisplayCutout(bool expand) {
+@@ -180,6 +191,7 @@ void ViewportData::SetExpandIntoDisplayCutout(bool expand) {
  }
  
  void ViewportData::SetVirtualKeyboardOverlaysContent(bool overlays_content) {
@@ -3654,7 +3665,7 @@ diff --git a/third_party/blink/renderer/core/frame/viewport_data.h b/third_party
 diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 --- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 +++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
-@@ -56,6 +56,7 @@
+@@ -60,6 +60,7 @@
  #include "cc/trees/layer_tree_host.h"
  #include "cc/trees/swap_promise.h"
  #include "components/viz/common/resources/transferable_resource.h"
@@ -3662,7 +3673,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/th
  #include "third_party/blink/public/common/features.h"
  #include "third_party/blink/public/common/features_generated.h"
  #include "third_party/blink/public/common/metrics/document_update_reason.h"
-@@ -594,6 +595,12 @@ void WebFrameWidgetImpl::Close(DetachReason detach_reason) {
+@@ -607,6 +608,12 @@ void WebFrameWidgetImpl::Close(DetachReason detach_reason) {
    // These WeakPtrs must be invalidated for WidgetInputHandlerManager at the
    // same time as the WidgetBase is.
    input_handler_weak_ptr_factory_.InvalidateWeakPtrs();
@@ -3675,17 +3686,17 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/th
    receiver_.reset();
    input_target_receivers_.Clear();
  }
-@@ -1751,6 +1758,9 @@ void WebFrameWidgetImpl::Trace(Visitor* visitor) const {
-   visitor->Trace(device_emulator_);
+@@ -1857,6 +1864,9 @@ void WebFrameWidgetImpl::Trace(Visitor* visitor) const {
    visitor->Trace(animation_frame_timing_monitor_);
    visitor->Trace(unbounded_surface_state_);
+   visitor->Trace(scroll_timing_document_);
 +#if BUILDFLAG(IS_ANDROID)
 +  visitor->Trace(focus_notification_element_);
 +#endif
    AnimationFrameTimingMonitor::Client::Trace(visitor);
  }
  
-@@ -1897,6 +1907,17 @@ void WebFrameWidgetImpl::DidBeginMainFrame() {
+@@ -2003,6 +2013,17 @@ void WebFrameWidgetImpl::DidBeginMainFrame() {
    if (Page* page = local_root_frame->GetPage()) {
      page->Animator().PostAnimate();
    }
@@ -3703,7 +3714,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/th
  }
  
  void WebFrameWidgetImpl::UpdateLifecycle(WebLifecycleUpdate requested_update,
-@@ -2212,10 +2233,27 @@ void WebFrameWidgetImpl::ApplyVisualPropertiesSizing(
+@@ -2331,10 +2352,27 @@ void WebFrameWidgetImpl::ApplyVisualPropertiesSizing(
        auto* device_emulator = DeviceEmulator();
        size_ = widget_base_->DIPsToCeiledBlinkSpace(
            device_emulator->ViewWindowSize());
@@ -3734,7 +3745,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/th
            visual_properties.browser_controls_params);
        return;
      }
-@@ -2564,6 +2602,12 @@ void WebFrameWidgetImpl::ApplyViewportIntersection(
+@@ -2683,6 +2721,12 @@ void WebFrameWidgetImpl::ApplyViewportIntersection(
    }
    LocalRootImpl()->GetFrame()->SetViewportIntersectionFromParent(
        *intersection_state);
@@ -3747,7 +3758,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/th
  }
  
  void WebFrameWidgetImpl::EnableDeviceEmulation(
-@@ -5430,6 +5474,162 @@ void WebFrameWidgetImpl::ScrollFocusedEditableNodeIntoView() {
+@@ -5553,6 +5597,162 @@ void WebFrameWidgetImpl::ScrollFocusedEditableNodeIntoView() {
    local_frame->ScrollFocusedEditableElementIntoView();
  }
  
@@ -3921,7 +3932,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h b/thi
  #include "third_party/blink/renderer/platform/graphics/paint/paint_image.h"
  #include "third_party/blink/renderer/platform/heap/member.h"
  #include "third_party/blink/renderer/platform/mojo/heap_mojo_associated_receiver.h"
-@@ -94,10 +95,13 @@
+@@ -95,10 +96,13 @@
  #include "third_party/blink/renderer/platform/widget/widget_base_client.h"
  #include "third_party/blink/renderer/platform/wtf/casting.h"
  #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
@@ -3933,9 +3944,9 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h b/thi
 +#include "ui/gfx/geometry/rect.h"
 +#include "ui/gfx/geometry/transform.h"
  
- namespace gfx {
- class Point;
-@@ -873,6 +877,13 @@ class CORE_EXPORT WebFrameWidgetImpl
+ namespace cc {
+ class ScrollTimingBufferConsumer;
+@@ -880,6 +884,13 @@ class CORE_EXPORT WebFrameWidgetImpl
    void OnResizableChanged(bool new_resizable);
  #endif
  
@@ -3949,7 +3960,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h b/thi
   protected:
    // WidgetBaseClient overrides:
    void ScheduleAnimation(cc::BeginMainFrameReason, bool urgent) override;
-@@ -1048,6 +1059,10 @@ class CORE_EXPORT WebFrameWidgetImpl
+@@ -1055,6 +1066,10 @@ class CORE_EXPORT WebFrameWidgetImpl
        mojom::blink::SelectionMenuBehavior behavior) override;
    void MoveRangeSelectionExtent(const gfx::Point& extent_in_dips) override;
    void ScrollFocusedEditableNodeIntoView() override;
@@ -3960,7 +3971,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h b/thi
    void WaitForPageScaleAnimationForTesting(
        WaitForPageScaleAnimationForTestingCallback callback) override;
    void MoveCaret(const gfx::Point& point_in_dips) override;
-@@ -1158,6 +1173,28 @@ class CORE_EXPORT WebFrameWidgetImpl
+@@ -1176,6 +1191,28 @@ class CORE_EXPORT WebFrameWidgetImpl
    // associated `WebView`.
    Element* FocusedElement() const;
  
@@ -3989,7 +4000,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h b/thi
    gfx::Rect GetAbsoluteCaretBounds();
  
    // Perform a hit test for a point relative to the root frame of the page.
-@@ -1429,6 +1466,28 @@ class CORE_EXPORT WebFrameWidgetImpl
+@@ -1453,6 +1490,28 @@ class CORE_EXPORT WebFrameWidgetImpl
    WaitForPageScaleAnimationForTestingCallback
        page_scale_animation_for_testing_callback_;
  
@@ -4021,7 +4032,7 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h b/thi
 diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/renderer/core/page/page.cc
 --- a/third_party/blink/renderer/core/page/page.cc
 +++ b/third_party/blink/renderer/core/page/page.cc
-@@ -1293,6 +1293,35 @@ void Page::UpdateAcceleratedCompositingSettings() {
+@@ -1310,6 +1310,35 @@ void Page::UpdateAcceleratedCompositingSettings() {
    }
  }
  
@@ -4060,7 +4071,7 @@ diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/re
 diff --git a/third_party/blink/renderer/core/page/page.h b/third_party/blink/renderer/core/page/page.h
 --- a/third_party/blink/renderer/core/page/page.h
 +++ b/third_party/blink/renderer/core/page/page.h
-@@ -523,6 +523,8 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
+@@ -529,6 +529,8 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
      return *v8_compile_hints_consumer_;
    }
  
@@ -4177,7 +4188,7 @@ diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_prox
  
    const cc::ElementId latched_element_id =
        input_handler_->LatchedScrollerElementId();
-@@ -2038,15 +2047,28 @@ void InputHandlerProxy::HandleOverscroll(
+@@ -2044,15 +2053,28 @@ void InputHandlerProxy::HandleOverscroll(
      const cc::InputHandlerScrollResult& scroll_result,
      const blink::WebGestureDevice source_device) {
    DCHECK(client_);
@@ -4212,7 +4223,7 @@ diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_prox
 diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
 --- a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
 +++ b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
-@@ -435,6 +435,14 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
+@@ -439,6 +439,14 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
    // bundled in the event ack, saving an IPC.
    std::unique_ptr<DidOverscrollParams> current_overscroll_params_;
  
@@ -4331,12 +4342,11 @@ diff --git a/ui/android/event_forwarder.h b/ui/android/event_forwarder.h
 diff --git a/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java b/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java
 --- a/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java
 +++ b/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java
-@@ -60,6 +60,22 @@ public interface OverscrollRefreshHandler {
-     @CalledByNative
+@@ -44,6 +44,19 @@ public interface OverscrollRefreshHandler {
+     /** Reset the active pull state. */
      void reset();
  
 +    /** Starts returning unused compositor scrolling to the protected Android viewport. */
-+    @CalledByNative
 +    boolean startProtectedViewportHandoff();
 +
 +    /**
@@ -4344,20 +4354,44 @@ diff --git a/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java b
 +     *
 +     * @param accumulatedDeltaY Cumulative unused vertical delta in device pixels.
 +     */
-+    @CalledByNative
 +    void updateProtectedViewportHandoff(float accumulatedDeltaY);
 +
 +    /** Ends an active protected viewport handoff. */
-+    @CalledByNative
 +    void endProtectedViewportHandoff();
 +
      /**
       * Toggle whether the effect is active.
       *
+diff --git a/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandlerHolder.java b/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandlerHolder.java
+--- a/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandlerHolder.java
++++ b/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandlerHolder.java
+@@ -84,4 +84,22 @@ final class OverscrollRefreshHandlerHolder {
+         ThreadUtils.assertOnUiThread();
+         assertNonNull(sRefs.get(nativePtr)).reset();
+     }
++
++    @CalledByNative
++    private static boolean startProtectedViewportHandoff(long nativePtr) {
++        ThreadUtils.assertOnUiThread();
++        return assertNonNull(sRefs.get(nativePtr)).startProtectedViewportHandoff();
++    }
++
++    @CalledByNative
++    private static void updateProtectedViewportHandoff(long nativePtr, float accumulatedDeltaY) {
++        ThreadUtils.assertOnUiThread();
++        assertNonNull(sRefs.get(nativePtr)).updateProtectedViewportHandoff(accumulatedDeltaY);
++    }
++
++    @CalledByNative
++    private static void endProtectedViewportHandoff(long nativePtr) {
++        ThreadUtils.assertOnUiThread();
++        assertNonNull(sRefs.get(nativePtr)).endProtectedViewportHandoff();
++    }
+ }
 diff --git a/ui/android/java/src/org/chromium/ui/base/EventForwarder.java b/ui/android/java/src/org/chromium/ui/base/EventForwarder.java
 --- a/ui/android/java/src/org/chromium/ui/base/EventForwarder.java
 +++ b/ui/android/java/src/org/chromium/ui/base/EventForwarder.java
-@@ -1182,6 +1182,37 @@ public class EventForwarder {
+@@ -1170,6 +1170,37 @@ public class EventForwarder {
          EventForwarderJni.get().scrollBy(mNativeEventForwarder, dxPix, dyPix);
      }
  
@@ -4395,7 +4429,7 @@ diff --git a/ui/android/java/src/org/chromium/ui/base/EventForwarder.java b/ui/a
      /**
       * @see View#scrollTo()
       */
-@@ -1359,6 +1390,23 @@ public class EventForwarder {
+@@ -1347,6 +1378,23 @@ public class EventForwarder {
  
          void scrollBy(long nativeEventForwarder, float deltaX, float deltaY);
  
@@ -4462,41 +4496,42 @@ diff --git a/ui/android/overscroll_refresh.h b/ui/android/overscroll_refresh.h
 diff --git a/ui/android/overscroll_refresh_handler.cc b/ui/android/overscroll_refresh_handler.cc
 --- a/ui/android/overscroll_refresh_handler.cc
 +++ b/ui/android/overscroll_refresh_handler.cc
-@@ -66,6 +66,30 @@ void OverscrollRefreshHandler::PullReset() {
-   Java_OverscrollRefreshHandler_reset(env, GetRefreshHandlerChecked(env));
+@@ -70,6 +70,31 @@ void OverscrollRefreshHandler::PullReset() {
+       AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
  }
  
 +bool OverscrollRefreshHandler::StartProtectedViewportHandoff() {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 +  if (!has_handler_) {
 +    return false;
 +  }
-+  auto* env = AttachCurrentThread();
-+  return Java_OverscrollRefreshHandler_startProtectedViewportHandoff(
-+      env, GetRefreshHandlerChecked(env));
++  return Java_OverscrollRefreshHandlerHolder_startProtectedViewportHandoff(
++      AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 +}
 +
 +void OverscrollRefreshHandler::UpdateProtectedViewportHandoff(
 +    float accumulated_delta_y) {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 +  CHECK(has_handler_);
-+  auto* env = AttachCurrentThread();
-+  Java_OverscrollRefreshHandler_updateProtectedViewportHandoff(
-+      env, GetRefreshHandlerChecked(env), accumulated_delta_y);
++  Java_OverscrollRefreshHandlerHolder_updateProtectedViewportHandoff(
++      AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
++      accumulated_delta_y);
 +}
 +
 +void OverscrollRefreshHandler::EndProtectedViewportHandoff() {
++  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 +  CHECK(has_handler_);
-+  auto* env = AttachCurrentThread();
-+  Java_OverscrollRefreshHandler_endProtectedViewportHandoff(
-+      env, GetRefreshHandlerChecked(env));
++  Java_OverscrollRefreshHandlerHolder_endProtectedViewportHandoff(
++      AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 +}
 +
- ScopedJavaLocalRef<jobject> OverscrollRefreshHandler::GetRefreshHandlerChecked(
-     JNIEnv* env) const {
-   auto refresh_handler = Java_OverscrollRefreshHandler_getRef(
+ }  // namespace ui
+ 
+ DEFINE_JNI(OverscrollRefreshHandlerHolder)
 diff --git a/ui/android/overscroll_refresh_handler.h b/ui/android/overscroll_refresh_handler.h
 --- a/ui/android/overscroll_refresh_handler.h
 +++ b/ui/android/overscroll_refresh_handler.h
-@@ -43,6 +43,11 @@ class UI_ANDROID_EXPORT OverscrollRefreshHandler {
+@@ -47,6 +47,11 @@ class UI_ANDROID_EXPORT OverscrollRefreshHandler {
    // Reset the active pull state.
    virtual void PullReset();
  
@@ -4506,6 +4541,6 @@ diff --git a/ui/android/overscroll_refresh_handler.h b/ui/android/overscroll_ref
 +  virtual void EndProtectedViewportHandoff();
 +
   private:
-   base::android::ScopedJavaLocalRef<jobject> GetRefreshHandlerChecked(
-       JNIEnv* env) const;
+   bool has_handler_ = false;
+ 
 --

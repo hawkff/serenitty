@@ -29,8 +29,8 @@ diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +#include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/profiles/renderer_updater_factory.h"
  #include "chrome/browser/push_messaging/push_messaging_service_factory.h"
- #include "chrome/browser/reader_mode/reader_mode_service_factory.h"
-@@ -1616,3 +1617,12 @@ void ChromeBrowserMainExtraPartsProfiles::
+ #include "chrome/browser/readaloud/read_aloud_service_factory.h"
+@@ -1635,3 +1636,12 @@ void ChromeBrowserMainExtraPartsProfiles::
  void ChromeBrowserMainExtraPartsProfiles::PreProfileInit() {
    EnsureBrowserContextKeyedServiceFactoriesBuilt();
  }

@@ -7,90 +7,61 @@ Also fixes a crash on startup.
 Original License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 ---
- .../browser/flags/ChromeFeatureList.java      |  4 +++-
- ...NtpCustomizationConfigManagerUnitTest.java | 20 +++++++++++++++----
- .../NtpCustomizationMediatorUnitTest.java     |  1 +
- ..._main_extra_parts_segmentation_platform.cc |  4 ++++
- .../segmentation_platform/public/features.cc  |  4 ++++
- 5 files changed, 28 insertions(+), 5 deletions(-)
+ .../org/chromium/chrome/browser/ChromeTabbedActivity.java   | 2 --
+ .../browser/ntp_customization/NtpCustomizationUtils.java    | 6 +++---
+ ...chrome_browser_main_extra_parts_segmentation_platform.cc | 4 ++++
+ components/segmentation_platform/public/features.cc         | 3 +++
+ 4 files changed, 10 insertions(+), 5 deletions(-)
 
-diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
---- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-+++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -1415,8 +1415,10 @@ public abstract class ChromeFeatureList {
-                     /* defaultValueInTests= */ true);
-     public static final CachedFlag sNewTabPageCustomizationThemeSync =
-             newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC, /* defaultValue= */ false);
-+    // Off like the native feature, also in development builds, which otherwise take
-+    // defaultValueInTests: a first run reads this before the native value is cached.
-     public static final CachedFlag sNewTabPageCustomizationV2 =
--            newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_V2, true);
-+            newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_V2, false);
-     public static final CachedFlag sNotificationTrampoline =
-             newCachedFlag(NOTIFICATION_TRAMPOLINE, false);
-     public static final CachedFlag sNotificationTrampolineNoNewTask =
-diff --git a/chrome/browser/ntp_customization/junit/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationConfigManagerUnitTest.java b/chrome/browser/ntp_customization/junit/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationConfigManagerUnitTest.java
---- a/chrome/browser/ntp_customization/junit/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationConfigManagerUnitTest.java
-+++ b/chrome/browser/ntp_customization/junit/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationConfigManagerUnitTest.java
-@@ -1157,7 +1157,10 @@ public class NtpCustomizationConfigManagerUnitTest {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -226,7 +226,6 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationCoordinator
+ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationMetricsUtils;
+ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationSidePanel;
+ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
+-import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager;
+ import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager;
+ import org.chromium.chrome.browser.ntp_customization.theme.daily_refresh.NtpThemeDailyRefreshManager;
+ import org.chromium.chrome.browser.ntp_customization.theme_sync.CrossDeviceThemeTracker;
+@@ -4358,7 +4357,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         if (isColdStart()) {
+             NtpCustomizationMetricsUtils.recordNtpThemeType();
+             NtpCustomizationMetricsUtils.recordMvtUserEngagement();
+-            NtpCustomizationPolicyManager.getInstance().onDeferredStartup();
+         }
+ 
+         if (NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()) {
+diff --git a/chrome/browser/ntp_customization/java/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationUtils.java b/chrome/browser/ntp_customization/java/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationUtils.java
+--- a/chrome/browser/ntp_customization/java/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationUtils.java
++++ b/chrome/browser/ntp_customization/java/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationUtils.java
+@@ -88,7 +88,6 @@ import org.chromium.chrome.browser.composeplate.ComposeplateUtils;
+ import org.chromium.chrome.browser.flags.ChromeFeatureList;
+ import org.chromium.chrome.browser.flags.ChromeFeatures;
+ import org.chromium.chrome.browser.ntp.NewTabPageUtils;
+-import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager;
+ import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorFromHexInfo;
+ import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
+ import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorUtils;
+@@ -367,7 +366,7 @@ public class NtpCustomizationUtils {
+ 
+     /** Returns whether custom Ntp's background theme is enabled by policy. */
+     public static boolean isNtpThemeCustomizationEnabledByPolicy() {
+-        return NtpCustomizationPolicyManager.getInstance().isNtpCustomBackgroundEnabled();
++        return false;
      }
  
-     @Test
--    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
-+    @EnableFeatures({
-+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_V2,
-+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC
-+    })
-     public void testMaybeSaveUserSelectedBackgroundTypeToSharedPreference() {
-         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-         CustomBackgroundInfo info = createTestCustomBackgroundInfo();
-@@ -1171,7 +1174,10 @@ public class NtpCustomizationConfigManagerUnitTest {
+     /**
+@@ -2083,7 +2082,8 @@ public class NtpCustomizationUtils {
+      * boolean)} so policy, form factor, and window eligibility are also checked.
+      */
+     public static boolean isNTPCustomizationSyncEnabled() {
+-        return ChromeFeatureList.sNewTabPageCustomizationThemeSync.isEnabled();
++        return isNtpThemeCustomizationEnabledByPolicy()
++                && ChromeFeatureList.sNewTabPageCustomizationThemeSync.isEnabled();
      }
  
-     @Test
--    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
-+    @EnableFeatures({
-+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_V2,
-+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC
-+    })
-     public void testMaybeApplyBackgroundUpdateFromDeviceSync_withThemeMismatch() {
-         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-         CustomBackgroundInfo info = createTestCustomBackgroundInfo();
-@@ -1202,7 +1208,10 @@ public class NtpCustomizationConfigManagerUnitTest {
-     }
- 
-     @Test
--    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
-+    @EnableFeatures({
-+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_V2,
-+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC
-+    })
-     public void testMaybeApplyBackgroundUpdateFromDeviceSync_colorOnlyChange_reapplies() {
-         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-         CustomBackgroundInfo info = createTestCustomBackgroundInfo();
-@@ -1498,7 +1507,10 @@ public class NtpCustomizationConfigManagerUnitTest {
-     }
- 
-     @Test
--    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
-+    @EnableFeatures({
-+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_V2,
-+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC
-+    })
-     public void testOnSyncedChromeColorChanged_sameColorBeforeInitialized_isIgnored() {
-         // The persisted Chrome color is replayed on startup before it is initialized. It is
-         // compared with SharedPreferences, so nothing is replaced and the Activity isn't recreated.
-diff --git a/chrome/browser/ntp_customization/junit/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationMediatorUnitTest.java b/chrome/browser/ntp_customization/junit/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationMediatorUnitTest.java
---- a/chrome/browser/ntp_customization/junit/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationMediatorUnitTest.java
-+++ b/chrome/browser/ntp_customization/junit/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationMediatorUnitTest.java
-@@ -477,6 +477,7 @@ public class NtpCustomizationMediatorUnitTest {
-     }
- 
-     @Test
-+    @Features.EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_V2)
-     public void testBuildListContentWhenProfileIsNotReady() {
-         List<Integer> listContent = mMediator.buildListContent(mContext);
-         assertEquals(List.of(MVT, NTP_CARDS, THEME), listContent);
+     /**
 diff --git a/chrome/browser/segmentation_platform/chrome_browser_main_extra_parts_segmentation_platform.cc b/chrome/browser/segmentation_platform/chrome_browser_main_extra_parts_segmentation_platform.cc
 --- a/chrome/browser/segmentation_platform/chrome_browser_main_extra_parts_segmentation_platform.cc
 +++ b/chrome/browser/segmentation_platform/chrome_browser_main_extra_parts_segmentation_platform.cc
@@ -127,13 +98,12 @@ diff --git a/chrome/browser/segmentation_platform/chrome_browser_main_extra_part
 diff --git a/components/segmentation_platform/public/features.cc b/components/segmentation_platform/public/features.cc
 --- a/components/segmentation_platform/public/features.cc
 +++ b/components/segmentation_platform/public/features.cc
-@@ -289,4 +289,8 @@ bool IsMagicStackTipsNotificationTipIosActionableEnabled() {
+@@ -271,4 +271,7 @@ bool IsMagicStackTipsNotificationTipIosActionableEnabled() {
           kMagicStackTipsNotificationTipIosActionable.Get();
  }
  
 +SET_CROMITE_FEATURE_DISABLED(kSegmentationPlatformFeature);
 +SET_CROMITE_FEATURE_DISABLED(kSegmentationPlatformFeedSegmentFeature);
 +SET_CROMITE_FEATURE_DISABLED(kSegmentationPlatformAdaptiveToolbarV2Feature);
-+SET_CROMITE_FEATURE_DISABLED(kNewTabPageCustomizationV2);
  }  // namespace segmentation_platform::features
 --

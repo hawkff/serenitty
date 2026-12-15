@@ -9,6 +9,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 ---
  .../execution_context/execution_context.h     |  1 +
  .../renderer/core/loader/base_fetch_context.h |  2 ++
+ .../core/loader/base_fetch_context_test.cc    |  4 +++
  .../core/loader/frame_fetch_context.cc        | 21 +++++++++++++
  .../core/loader/frame_fetch_context.h         |  3 ++
  .../core/loader/worker_fetch_context.cc       | 21 +++++++++++++
@@ -18,7 +19,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../websockets/websocket_channel_impl.cc      |  6 ++++
  .../modules/websockets/websocket_common.cc    | 30 ++++++++++++++++++
  .../modules/websockets/websocket_common.h     |  4 +++
- 11 files changed, 123 insertions(+), 1 deletion(-)
+ 12 files changed, 127 insertions(+), 1 deletion(-)
 
 diff --git a/third_party/blink/renderer/core/execution_context/execution_context.h b/third_party/blink/renderer/core/execution_context/execution_context.h
 --- a/third_party/blink/renderer/core/execution_context/execution_context.h
@@ -43,17 +44,31 @@ diff --git a/third_party/blink/renderer/core/loader/base_fetch_context.h b/third
    virtual std::unique_ptr<WebSocketHandshakeThrottle>
    CreateWebSocketHandshakeThrottle() = 0;
  
+diff --git a/third_party/blink/renderer/core/loader/base_fetch_context_test.cc b/third_party/blink/renderer/core/loader/base_fetch_context_test.cc
+--- a/third_party/blink/renderer/core/loader/base_fetch_context_test.cc
++++ b/third_party/blink/renderer/core/loader/base_fetch_context_test.cc
+@@ -84,6 +84,10 @@ class MockBaseFetchContext final : public BaseFetchContext {
+   bool IsIsolatedSVGChromeClient() const override { return false; }
+   void CountUsage(WebFeature) const override {}
+   void CountDeprecation(WebFeature) const override {}
++  bool ShouldBlockGateWayAttacks(network::mojom::IPAddressSpace,
++                                  const KURL&) const override {
++    return false;
++  }
+   bool ShouldBlockWebSocketByMixedContentCheck(
+       const KURL&,
+       network::mojom::blink::IPAddressSpace) const override {
 diff --git a/third_party/blink/renderer/core/loader/frame_fetch_context.cc b/third_party/blink/renderer/core/loader/frame_fetch_context.cc
 --- a/third_party/blink/renderer/core/loader/frame_fetch_context.cc
 +++ b/third_party/blink/renderer/core/loader/frame_fetch_context.cc
-@@ -129,6 +129,7 @@ BASE_FEATURE(kFastMemoryCacheWithDevTools, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -130,6 +130,7 @@ BASE_FEATURE(kFastMemoryCacheWithDevTools, base::FEATURE_ENABLED_BY_DEFAULT);
  #include "third_party/blink/renderer/platform/network/http_names.h"
  #include "third_party/blink/renderer/platform/network/mime/mime_type_registry.h"
  #include "third_party/blink/renderer/platform/network/network_state_notifier.h"
 +#include "third_party/blink/renderer/platform/network/network_utils.h"
  #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
  #include "third_party/blink/renderer/platform/weborigin/scheme_registry.h"
- #include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
+ #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 @@ -1104,6 +1105,26 @@ bool FrameFetchContext::ShouldBlockRequestByInspector(const KURL& url) const {
    return should_block_request;
  }
@@ -160,7 +175,7 @@ diff --git a/third_party/blink/renderer/core/workers/installed_scripts_manager.c
 diff --git a/third_party/blink/renderer/modules/background_fetch/background_fetch_manager.cc b/third_party/blink/renderer/modules/background_fetch/background_fetch_manager.cc
 --- a/third_party/blink/renderer/modules/background_fetch/background_fetch_manager.cc
 +++ b/third_party/blink/renderer/modules/background_fetch/background_fetch_manager.cc
-@@ -108,6 +108,30 @@ bool ShouldBlockDanglingMarkup(const KURL& request_url) {
+@@ -109,6 +109,30 @@ bool ShouldBlockDanglingMarkup(const KURL& request_url) {
           request_url.ProtocolIsInHttpFamily();
  }
  
@@ -191,7 +206,7 @@ diff --git a/third_party/blink/renderer/modules/background_fetch/background_fetc
  scoped_refptr<BlobDataHandle> ExtractBlobHandle(
      Request* request,
      ExceptionState& exception_state) {
-@@ -269,6 +293,13 @@ ScriptPromise<BackgroundFetchRegistration> BackgroundFetchManager::fetch(
+@@ -270,6 +294,13 @@ ScriptPromise<BackgroundFetchRegistration> BackgroundFetchManager::fetch(
                                   exception_state);
      }
  
@@ -208,7 +223,7 @@ diff --git a/third_party/blink/renderer/modules/background_fetch/background_fetc
 diff --git a/third_party/blink/renderer/modules/websockets/websocket_channel_impl.cc b/third_party/blink/renderer/modules/websockets/websocket_channel_impl.cc
 --- a/third_party/blink/renderer/modules/websockets/websocket_channel_impl.cc
 +++ b/third_party/blink/renderer/modules/websockets/websocket_channel_impl.cc
-@@ -297,6 +297,12 @@ bool WebSocketChannelImpl::Connect(
+@@ -296,6 +296,12 @@ bool WebSocketChannelImpl::Connect(
      return false;
    }
  

@@ -32,7 +32,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
 --- a/chrome/android/chrome_java_resources.gni
 +++ b/chrome/android/chrome_java_resources.gni
-@@ -533,6 +533,7 @@ chrome_java_resources = [
+@@ -520,6 +520,7 @@ chrome_java_resources = [
    "java/res/layout/finds_opt_in_bottom_sheet.xml",
    "java/res/layout/finds_opt_in_bottom_sheet_content.xml",
    "java/res/layout/fre_tos_privacy_disclaimer.xml",
@@ -43,7 +43,7 @@ diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_ja
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -713,6 +713,8 @@ chrome_java_sources = [
+@@ -712,6 +712,8 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/firstrun/SafetyPromoFirstRunState.java",
    "java/src/org/chromium/chrome/browser/firstrun/SkipTosDialogPolicyListener.java",
    "java/src/org/chromium/chrome/browser/firstrun/TosDialogBehaviorSharedPrefInvalidator.java",
@@ -221,7 +221,7 @@ new file mode 100644
 diff --git a/chrome/android/java/res/values/dimens.xml b/chrome/android/java/res/values/dimens.xml
 --- a/chrome/android/java/res/values/dimens.xml
 +++ b/chrome/android/java/res/values/dimens.xml
-@@ -142,6 +142,17 @@ found in the LICENSE file.
+@@ -140,6 +140,17 @@ found in the LICENSE file.
      <dimen name="fre_loading_spinner_size">48dp</dimen>
      <dimen name="fre_policy_privacy_disclaimer_icon_size">18dp</dimen>
      <dimen name="fre_policy_privacy_disclaimer_icon_padding">8dp</dimen>
@@ -295,15 +295,15 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/Defaul
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunActivity.java
-@@ -26,6 +26,7 @@ import androidx.annotation.ColorInt;
+@@ -22,6 +22,7 @@ import androidx.annotation.CallSuper;
+ import androidx.annotation.ColorInt;
  import androidx.annotation.RequiresApi;
  import androidx.annotation.StringRes;
- import androidx.annotation.VisibleForTesting;
 +import androidx.fragment.app.Fragment;
  import androidx.viewpager2.widget.ViewPager2;
  
  import org.chromium.base.ActivityState;
-@@ -53,7 +54,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+@@ -49,7 +50,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
  import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
  import org.chromium.chrome.browser.profiles.Profile;
  import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -312,7 +312,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
  import org.chromium.chrome.browser.sync.SyncErrorNotifier;
  import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoUtils;
  import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderCoordinator;
-@@ -320,7 +321,7 @@ public class FirstRunActivity extends FirstRunActivityBase
+@@ -309,7 +310,7 @@ public class FirstRunActivity extends FirstRunActivityBase
      /** Creates first page and sets up adapter. Should result UI being shown on the screen. */
      private void createFirstPage() {
          BooleanSupplier showWelcomePage = () -> !FirstRunStatus.shouldSkipWelcomePage();
@@ -321,7 +321,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
          mFreProgressStates.add(MobileFreProgress.WELCOME_SHOWN);
          mPagerAdapter = new FirstRunPagerAdapter(FirstRunActivity.this, mPages);
          mPager.setAdapter(mPagerAdapter);
-@@ -361,24 +362,6 @@ public class FirstRunActivity extends FirstRunActivityBase
+@@ -350,24 +351,6 @@ public class FirstRunActivity extends FirstRunActivityBase
              mFreProgressStates.add(MobileFreProgress.DEFAULT_SEARCH_ENGINE_SHOWN);
          }
  
@@ -346,7 +346,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
          if (ChromeFeatureList.isEnabled(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE)) {
              int promoIndex = mPages.size();
              BooleanSupplier showDefaultBrowserPromo =
-@@ -716,6 +699,21 @@ public class FirstRunActivity extends FirstRunActivityBase
+@@ -713,6 +696,21 @@ public class FirstRunActivity extends FirstRunActivityBase
          return true;
      }
  
@@ -368,7 +368,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
      // Activity:
      @Override
      public void onRestoreInstanceState(@Nullable Bundle state) {
-@@ -873,11 +871,6 @@ public class FirstRunActivity extends FirstRunActivityBase
+@@ -856,11 +854,6 @@ public class FirstRunActivity extends FirstRunActivityBase
      public void acceptTermsOfService(boolean allowMetricsAndCrashUploading) {
          assert mNativeInitializationPromise.isFulfilled();
  
@@ -380,7 +380,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
          FirstRunUtils.acceptTermsOfService(allowMetricsAndCrashUploading);
          flushPersistentData();
  
-@@ -918,7 +911,7 @@ public class FirstRunActivity extends FirstRunActivityBase
+@@ -901,7 +894,7 @@ public class FirstRunActivity extends FirstRunActivityBase
      private boolean isWelcomePage(int position) {
          return position >= 0
                  && position < mPages.size()
@@ -392,7 +392,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunFlowSequencer.java b/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunFlowSequencer.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunFlowSequencer.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunFlowSequencer.java
-@@ -38,13 +38,9 @@ import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomiza
+@@ -40,13 +40,9 @@ import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomiza
  import org.chromium.chrome.browser.profiles.Profile;
  import org.chromium.chrome.browser.profiles.ProfileProvider;
  import org.chromium.chrome.browser.search_engines.SearchEnginePromoType;
@@ -406,7 +406,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
  import org.chromium.components.signin.identitymanager.IdentityManager;
  
  /**
-@@ -71,37 +67,13 @@ public abstract class FirstRunFlowSequencer {
+@@ -73,37 +69,13 @@ public abstract class FirstRunFlowSequencer {
          }
  
          boolean shouldShowHistorySyncOptIn(boolean isChild) {
@@ -446,7 +446,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
          }
      }
  
-@@ -155,19 +127,6 @@ public abstract class FirstRunFlowSequencer {
+@@ -157,19 +129,6 @@ public abstract class FirstRunFlowSequencer {
       * method.
       */
      void start() {
@@ -466,7 +466,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
      }
  
      /** Cleans up pending callbacks registered by this sequencer. */
-@@ -192,8 +151,6 @@ public abstract class FirstRunFlowSequencer {
+@@ -194,8 +153,6 @@ public abstract class FirstRunFlowSequencer {
      }
  
      private void maybeProcessFreEnvironmentPreNative() {
@@ -475,7 +475,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
  
          if (mIsFlowKnown) return;
          mIsFlowKnown = true;
-@@ -206,8 +163,8 @@ public abstract class FirstRunFlowSequencer {
+@@ -208,8 +165,8 @@ public abstract class FirstRunFlowSequencer {
       * @param freProperties Resulting FRE properties bundle.
       */
      public void updateFirstRunProperties(Bundle freProperties) {
@@ -486,16 +486,16 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
          assert freProperties != null;
          freProperties.putBoolean(
                  FirstRunActivity.SHOW_HISTORY_SYNC_PAGE, shouldShowHistorySyncOptIn());
-@@ -226,8 +183,6 @@ public abstract class FirstRunFlowSequencer {
- 
+@@ -229,8 +186,6 @@ public abstract class FirstRunFlowSequencer {
          // Mark the FRE flow as complete.
          FirstRunStatus.setFirstRunFlowComplete(true);
+         FirstRunStatus.clearResumeState();
 -        SigninPreferencesManager.getInstance()
 -                .setCctMismatchNoticeSuppressionPeriodStart(TimeUtils.currentTimeMillis());
      }
  
      /**
-@@ -353,13 +308,17 @@ public abstract class FirstRunFlowSequencer {
+@@ -362,7 +317,9 @@ public abstract class FirstRunFlowSequencer {
              if (!(caller instanceof Activity)) {
                  freIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
              }
@@ -506,8 +506,10 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
          } else {
              // First Run requires that the Intent contains NEW_TASK so that it doesn't sit on top
              // of something else.
-             Intent newIntent = new Intent(fromIntent);
-             newIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+@@ -375,7 +332,9 @@ public abstract class FirstRunFlowSequencer {
+                     || !isRootActivity) {
+                 newIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+             }
 -            IntentUtils.safeStartActivity(caller, newIntent);
 +            if (!IntentUtils.safeStartActivity(caller, newIntent)) {
 +              throw new RuntimeException("Cannot start FirstRunExperience activity");
@@ -531,7 +533,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstR
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunUtils.java b/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunUtils.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunUtils.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunUtils.java
-@@ -89,6 +89,7 @@ public class FirstRunUtils {
+@@ -90,6 +90,7 @@ public class FirstRunUtils {
       *     collect stats.
       */
      static void acceptTermsOfService(boolean allowMetricsAndCrashUploading) {

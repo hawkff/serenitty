@@ -6,11 +6,11 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 ---
  chrome/browser/net/chrome_report_sender.cc       |  1 +
  content/browser/connection_allowlist_utils.cc    |  2 ++
- .../declarative_performance_observer.cc          |  8 ++++++++
+ .../declarative_performance_observer.cc          | 11 +++++++++++
  .../browser/devtools/protocol/network_handler.cc |  2 ++
  .../cross_origin_embedder_policy_reporter.cc     |  7 +++++--
  .../browser/network/reporting_service_proxy.cc   |  3 +++
- .../renderer_host/render_frame_host_impl.cc      |  6 ------
+ .../browser/renderer_host/crash_report_utils.cc  |  7 -------
  .../coop/cross_origin_opener_policy_reporter.cc  | 16 +++++++---------
  .../dip/document_isolation_policy_reporter.cc    |  3 +++
  .../web_package/signed_exchange_reporter.cc      |  2 ++
@@ -28,7 +28,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../renderer/core/frame/reporting_context.cc     | 10 ++++++++++
  .../renderer/core/frame/reporting_context.h      |  7 +++++--
  .../renderer/core/frame/reporting_observer.cc    |  4 +---
- 24 files changed, 75 insertions(+), 26 deletions(-)
+ 24 files changed, 78 insertions(+), 27 deletions(-)
  create mode 100644 cromite_flags/services/network/public/cpp/features_cc/Allow-building-without-enable_reporting.inc
 
 diff --git a/chrome/browser/net/chrome_report_sender.cc b/chrome/browser/net/chrome_report_sender.cc
@@ -64,7 +64,15 @@ diff --git a/content/browser/connection_allowlist_utils.cc b/content/browser/con
 diff --git a/content/browser/declarative_performance_observer/declarative_performance_observer.cc b/content/browser/declarative_performance_observer/declarative_performance_observer.cc
 --- a/content/browser/declarative_performance_observer/declarative_performance_observer.cc
 +++ b/content/browser/declarative_performance_observer/declarative_performance_observer.cc
-@@ -26,8 +26,10 @@
+@@ -20,6 +20,7 @@
+ #include "mojo/public/cpp/bindings/message.h"
+ #include "net/base/isolation_info.h"
+ #include "net/base/load_timing_info.h"
++#include "net/net_buildflags.h"
+ #include "services/network/public/cpp/url_util.h"
+ #include "services/network/public/mojom/network_context.mojom.h"
+ #include "third_party/blink/public/common/features.h"
+@@ -29,8 +30,10 @@
  namespace content {
  
  namespace {
@@ -72,10 +80,10 @@ diff --git a/content/browser/declarative_performance_observer/declarative_perfor
  constexpr char kDeclarativePerformanceObserverReportType[] =
      "performance-observer";
 +#endif
- }  // namespace
  
- DeclarativePerformanceObserver::DeclarativePerformanceObserver(
-@@ -252,6 +254,7 @@ StoragePartition* DeclarativePerformanceObserver::GetStoragePartition() const {
+ base::DictValue BuildNavigationEntry(const GURL& sanitized_url,
+                                      NavigationHandle* navigation_handle) {
+@@ -268,6 +271,7 @@ StoragePartition* DeclarativePerformanceObserver::GetStoragePartition() const {
  
  void DeclarativePerformanceObserver::QueueAndSendReport(const GURL& url,
                                                          base::DictValue body) {
@@ -83,7 +91,7 @@ diff --git a/content/browser/declarative_performance_observer/declarative_perfor
    StoragePartition* storage_partition = GetStoragePartition();
    if (!storage_partition) {
      return;
-@@ -266,9 +269,11 @@ void DeclarativePerformanceObserver::QueueAndSendReport(const GURL& url,
+@@ -282,9 +286,11 @@ void DeclarativePerformanceObserver::QueueAndSendReport(const GURL& url,
    // reports, BackForwardCache entry, or session end) are delivered as soon as
    // they are queued rather than waiting for the periodic Reporting API timer.
    network_context->SendReportsForSource(reporting_source_);
@@ -95,7 +103,7 @@ diff --git a/content/browser/declarative_performance_observer/declarative_perfor
    if (buffered_entries_.empty()) {
      return;
    }
-@@ -279,6 +284,7 @@ void DeclarativePerformanceObserver::FlushMetrics() {
+@@ -295,6 +301,7 @@ void DeclarativePerformanceObserver::FlushMetrics() {
    current_buffer_bytes_ = 0;
  
    QueueAndSendReport(committed_url_, std::move(body));
@@ -103,7 +111,23 @@ diff --git a/content/browser/declarative_performance_observer/declarative_perfor
  }
  
  void DeclarativePerformanceObserver::AppendSessionEndEntry() {
-@@ -506,6 +512,7 @@ void DeclarativePerformanceObserver::RecordEarlyNavigationFailure(
+@@ -514,6 +521,7 @@ void DeclarativePerformanceObserver::FlushAbortedPostHeaderNavigation(
+     StoragePartition* partition,
+     const std::optional<base::flat_map<std::string, std::string>>&
+         reporting_endpoints) {
++#if BUILDFLAG(ENABLE_REPORTING)
+   if (!handle || !partition || !GURL::SchemeIsCryptographic(origin.scheme())) {
+     return;
+   }
+@@ -567,6 +575,7 @@ void DeclarativePerformanceObserver::FlushAbortedPostHeaderNavigation(
+       isolation_info.network_anonymization_key(),
+       base::DictValue().Set("entries", std::move(entries)));
+   network_context->SendReportsAndRemoveSource(reporting_source);
++#endif
+ }
+ 
+ DeclarativePerformanceObserverStore*
+@@ -596,6 +605,7 @@ void DeclarativePerformanceObserver::TakeEarlyFailureReports() {
  
  void DeclarativePerformanceObserver::OnEarlyFailureReportsTaken(
      base::ListValue reports) {
@@ -111,7 +135,7 @@ diff --git a/content/browser/declarative_performance_observer/declarative_perfor
    for (auto& val : reports) {
      if (val.is_dict()) {
        base::DictValue entry = std::move(val).TakeDict();
-@@ -525,6 +532,7 @@ void DeclarativePerformanceObserver::OnEarlyFailureReportsTaken(
+@@ -615,6 +625,7 @@ void DeclarativePerformanceObserver::OnEarlyFailureReportsTaken(
        QueueAndSendReport(failed_url, std::move(report_body));
      }
    }
@@ -122,7 +146,7 @@ diff --git a/content/browser/declarative_performance_observer/declarative_perfor
 diff --git a/content/browser/devtools/protocol/network_handler.cc b/content/browser/devtools/protocol/network_handler.cc
 --- a/content/browser/devtools/protocol/network_handler.cc
 +++ b/content/browser/devtools/protocol/network_handler.cc
-@@ -1488,6 +1488,7 @@ String BuildReportStatus(const net::ReportingReport::Status status) {
+@@ -1566,6 +1566,7 @@ String BuildReportStatus(const net::ReportingReport::Status status) {
    }
  }
  
@@ -130,7 +154,7 @@ diff --git a/content/browser/devtools/protocol/network_handler.cc b/content/brow
  std::vector<GURL> ComputeReportingURLs(RenderFrameHostImpl* frame_host) {
    std::vector<GURL> urls;
    frame_host->ForEachRenderFrameHostImplWithAction(
-@@ -1501,6 +1502,7 @@ std::vector<GURL> ComputeReportingURLs(RenderFrameHostImpl* frame_host) {
+@@ -1579,6 +1580,7 @@ std::vector<GURL> ComputeReportingURLs(RenderFrameHostImpl* frame_host) {
        });
    return urls;
  }
@@ -202,22 +226,23 @@ diff --git a/content/browser/network/reporting_service_proxy.cc b/content/browse
    }
  
    const ChildProcessId render_process_id_;
-diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
---- a/content/browser/renderer_host/render_frame_host_impl.cc
-+++ b/content/browser/renderer_host/render_frame_host_impl.cc
-@@ -17940,12 +17940,6 @@ void RenderFrameHostImpl::MaybeGenerateCrashReport(
+diff --git a/content/browser/renderer_host/crash_report_utils.cc b/content/browser/renderer_host/crash_report_utils.cc
+--- a/content/browser/renderer_host/crash_report_utils.cc
++++ b/content/browser/renderer_host/crash_report_utils.cc
+@@ -364,13 +364,6 @@ void MaybeGenerate(RenderFrameHostImpl& rfh,
        }
      }
    }
 -
 -  // Send the crash report to the Reporting API.
--  GetProcess()->GetStoragePartition()->GetNetworkContext()->QueueReport(
--      /*type=*/"crash", crash_reporting_group_, last_committed_url_,
--      GetReportingSource(), isolation_info_.network_anonymization_key(),
+-  process->GetStoragePartition()->GetNetworkContext()->QueueReport(
+-      /*type=*/"crash", rfh.crash_reporting_group(), rfh.GetLastCommittedURL(),
+-      rfh.GetReportingSource(),
+-      rfh.GetIsolationInfoForSubresources().network_anonymization_key(),
 -      std::move(body));
  }
  
- base::DictValue RenderFrameHostImpl::ReadCrashReportAPIBody() {
+ }  // namespace content::crash_report
 diff --git a/content/browser/security/coop/cross_origin_opener_policy_reporter.cc b/content/browser/security/coop/cross_origin_opener_policy_reporter.cc
 --- a/content/browser/security/coop/cross_origin_opener_policy_reporter.cc
 +++ b/content/browser/security/coop/cross_origin_opener_policy_reporter.cc
@@ -341,7 +366,7 @@ diff --git a/content/browser/web_package/signed_exchange_reporter.cc b/content/b
 diff --git a/content/public/common/content_switch_dependent_feature_overrides.cc b/content/public/common/content_switch_dependent_feature_overrides.cc
 --- a/content/public/common/content_switch_dependent_feature_overrides.cc
 +++ b/content/public/common/content_switch_dependent_feature_overrides.cc
-@@ -8,6 +8,7 @@
+@@ -11,6 +11,7 @@
  #include "content/public/common/content_features.h"
  #include "content/public/common/content_switches.h"
  #include "net/base/features.h"
@@ -359,7 +384,7 @@ new file mode 100644
 diff --git a/net/reporting/reporting_header_parser.cc b/net/reporting/reporting_header_parser.cc
 --- a/net/reporting/reporting_header_parser.cc
 +++ b/net/reporting/reporting_header_parser.cc
-@@ -328,6 +328,7 @@ void ReportingHeaderParser::ProcessParsedReportingEndpointsHeader(
+@@ -329,6 +329,7 @@ void ReportingHeaderParser::ProcessParsedReportingEndpointsHeader(
      const NetworkAnonymizationKey& network_anonymization_key,
      const url::Origin& origin,
      base::flat_map<std::string, std::string> header) {
@@ -370,7 +395,7 @@ diff --git a/net/reporting/reporting_header_parser.cc b/net/reporting/reporting_
 diff --git a/net/reporting/reporting_service.cc b/net/reporting/reporting_service.cc
 --- a/net/reporting/reporting_service.cc
 +++ b/net/reporting/reporting_service.cc
-@@ -247,6 +247,12 @@ class ReportingServiceImpl : public ReportingService {
+@@ -246,6 +246,12 @@ class ReportingServiceImpl : public ReportingService {
        int depth,
        base::TimeTicks queued_ticks,
        ReportingTargetType target_type) {
@@ -386,7 +411,7 @@ diff --git a/net/reporting/reporting_service.cc b/net/reporting/reporting_servic
 diff --git a/services/network/network_context.h b/services/network/network_context.h
 --- a/services/network/network_context.h
 +++ b/services/network/network_context.h
-@@ -572,14 +572,14 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
+@@ -584,14 +584,14 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
        const GURL& url,
        const std::optional<base::UnguessableToken>& reporting_source,
        const net::NetworkAnonymizationKey& network_anonymization_key,
@@ -407,7 +432,7 @@ diff --git a/services/network/network_context.h b/services/network/network_conte
 diff --git a/services/network/public/cpp/parsed_headers.cc b/services/network/public/cpp/parsed_headers.cc
 --- a/services/network/public/cpp/parsed_headers.cc
 +++ b/services/network/public/cpp/parsed_headers.cc
-@@ -137,6 +137,7 @@ mojom::ParsedHeadersPtr PopulateParsedHeaders(
+@@ -135,6 +135,7 @@ mojom::ParsedHeadersPtr PopulateParsedHeaders(
    }
  
  #if BUILDFLAG(ENABLE_REPORTING)
@@ -418,7 +443,7 @@ diff --git a/services/network/public/cpp/parsed_headers.cc b/services/network/pu
 diff --git a/services/network/public/mojom/BUILD.gn b/services/network/public/mojom/BUILD.gn
 --- a/services/network/public/mojom/BUILD.gn
 +++ b/services/network/public/mojom/BUILD.gn
-@@ -2049,7 +2049,6 @@ mojom("mojom") {
+@@ -1982,7 +1982,6 @@ mojom("mojom") {
    }
  
    if (enable_reporting) {
@@ -429,7 +454,7 @@ diff --git a/services/network/public/mojom/BUILD.gn b/services/network/public/mo
 diff --git a/services/network/public/mojom/network_context.mojom b/services/network/public/mojom/network_context.mojom
 --- a/services/network/public/mojom/network_context.mojom
 +++ b/services/network/public/mojom/network_context.mojom
-@@ -1413,6 +1413,7 @@ interface NetworkContext {
+@@ -1456,6 +1456,7 @@ interface NetworkContext {
    // provided `network_anonymization_key`.
    //
    // Spec: https://w3c.github.io/reporting/#concept-reports
@@ -437,7 +462,7 @@ diff --git a/services/network/public/mojom/network_context.mojom b/services/netw
    QueueReport(string type,
                string group,
                url.mojom.Url url,
-@@ -1420,6 +1421,7 @@ interface NetworkContext {
+@@ -1463,6 +1464,7 @@ interface NetworkContext {
                NetworkAnonymizationKey network_anonymization_key,
                mojo_base.mojom.DictionaryValue body);
  
@@ -445,7 +470,7 @@ diff --git a/services/network/public/mojom/network_context.mojom b/services/netw
    QueueEnterpriseReport(string type,
                          string group,
                          url.mojom.Url url,
-@@ -1430,6 +1432,7 @@ interface NetworkContext {
+@@ -1473,6 +1475,7 @@ interface NetworkContext {
    // Note that this queued report will never be delivered if no reporting
    // endpoint matching is registered for with the provided
    // `network_anonymization_key`.
@@ -464,7 +489,7 @@ diff --git a/third_party/blink/renderer/core/frame/csp/content_security_policy.c
  #include "base/debug/dump_without_crashing.h"
  #include "base/feature_list.h"
  #include "base/metrics/histogram_functions.h"
-@@ -1466,6 +1467,7 @@ void ContentSecurityPolicy::LogToConsoleAndReportViolation(
+@@ -1489,6 +1490,7 @@ void ContentSecurityPolicy::LogToConsoleAndReportViolation(
        !ShouldBypassContentSecurityPolicy(relevant_delegate->Url())) {
      return;
    }
@@ -472,7 +497,7 @@ diff --git a/third_party/blink/renderer/core/frame/csp/content_security_policy.c
    PostViolationReport(violation_data, context_frame, report_endpoints,
                        use_reporting_api);
  
-@@ -1473,6 +1475,7 @@ void ContentSecurityPolicy::LogToConsoleAndReportViolation(
+@@ -1496,6 +1498,7 @@ void ContentSecurityPolicy::LogToConsoleAndReportViolation(
    // `context_frame` (i.e. we're not processing 'frame-ancestors').
    if (delegate_ && !context_frame)
      delegate_->DispatchViolationEvent(*violation_data, element);
@@ -483,7 +508,7 @@ diff --git a/third_party/blink/renderer/core/frame/csp/content_security_policy.c
 diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/blink/renderer/core/frame/local_frame.cc
 --- a/third_party/blink/renderer/core/frame/local_frame.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame.cc
-@@ -52,6 +52,7 @@
+@@ -53,6 +53,7 @@
  #include "mojo/public/cpp/base/big_buffer.h"
  #include "mojo/public/cpp/bindings/self_owned_receiver.h"
  #include "mojo/public/cpp/system/message_pipe.h"
@@ -491,7 +516,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/
  #include "services/network/public/cpp/features.h"
  #include "services/network/public/mojom/content_security_policy.mojom-blink.h"
  #include "services/network/public/mojom/source_location.mojom-blink.h"
-@@ -3036,9 +3037,11 @@ DocumentResourceCoordinator* LocalFrame::GetDocumentResourceCoordinator() {
+@@ -3056,9 +3057,11 @@ DocumentResourceCoordinator* LocalFrame::GetDocumentResourceCoordinator() {
    return CHECK_DEREF(GetDocument()).GetResourceCoordinator();
  }
  
@@ -514,7 +539,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/b
  #include "net/storage_access_api/status.h"
  #include "services/metrics/public/cpp/ukm_source_id.h"
  #include "services/network/public/mojom/fetch_api.mojom-blink-forward.h"
-@@ -698,7 +699,9 @@ class CORE_EXPORT LocalFrame final
+@@ -697,7 +698,9 @@ class CORE_EXPORT LocalFrame final
      return client_hints_preferences_;
    }
  

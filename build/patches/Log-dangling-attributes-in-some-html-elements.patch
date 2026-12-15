@@ -42,7 +42,7 @@ new file mode 100644
 diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
 --- a/third_party/blink/renderer/core/dom/document.cc
 +++ b/third_party/blink/renderer/core/dom/document.cc
-@@ -5206,6 +5206,14 @@ void Document::ProcessBaseElement() {
+@@ -5215,6 +5215,14 @@ void Document::ProcessBaseElement() {
    KURL base_element_url;
    if (!href.IsNull()) {
      StringView stripped_href = StripLeadingAndTrailingHtmlSpaces(href);
@@ -57,7 +57,7 @@ diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink
      if (!stripped_href.empty())
        base_element_url = KURL(FallbackBaseURL(), stripped_href);
    }
-@@ -5223,6 +5231,14 @@ void Document::ProcessBaseElement() {
+@@ -5232,6 +5240,14 @@ void Document::ProcessBaseElement() {
          !GetExecutionContext()->GetSecurityOrigin()->CanRequest(
              base_element_url)) {
        UseCounter::Count(*this, WebFeature::kBaseWithCrossOriginHref);
@@ -72,7 +72,7 @@ diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink
      }
    }
  
-@@ -5256,6 +5272,8 @@ void Document::ProcessBaseElement() {
+@@ -5265,6 +5281,8 @@ void Document::ProcessBaseElement() {
        UseCounter::Count(*this, WebFeature::kBaseWithOpenBracketInTarget);
      }
      base_target_ = target;
@@ -84,7 +84,7 @@ diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink
 diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
 --- a/third_party/blink/renderer/core/dom/element.cc
 +++ b/third_party/blink/renderer/core/dom/element.cc
-@@ -4216,8 +4216,26 @@ void Element::StripScriptingAttributes(
+@@ -4265,8 +4265,26 @@ void Element::StripScriptingAttributes(
    attribute_vector.Shrink(destination);
  }
  
@@ -115,7 +115,7 @@ diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/
 diff --git a/third_party/blink/renderer/core/dom/element.h b/third_party/blink/renderer/core/dom/element.h
 --- a/third_party/blink/renderer/core/dom/element.h
 +++ b/third_party/blink/renderer/core/dom/element.h
-@@ -888,7 +888,8 @@ class CORE_EXPORT Element : public ContainerNode {
+@@ -900,7 +900,8 @@ class CORE_EXPORT Element : public ContainerNode {
    virtual bool HasLegalLinkAttribute(const QualifiedName&) const;
  
    // Only called by the parser immediately after element construction.
@@ -128,16 +128,16 @@ diff --git a/third_party/blink/renderer/core/dom/element.h b/third_party/blink/r
 diff --git a/third_party/blink/renderer/core/editing/serializers/markup_formatter.cc b/third_party/blink/renderer/core/editing/serializers/markup_formatter.cc
 --- a/third_party/blink/renderer/core/editing/serializers/markup_formatter.cc
 +++ b/third_party/blink/renderer/core/editing/serializers/markup_formatter.cc
-@@ -29,6 +29,8 @@
+@@ -30,6 +30,8 @@
+ #include <string_view>
  
- #include "base/memory/raw_ptr_exclusion.h"
  #include "third_party/blink/renderer/core/dom/cdata_section.h"
 +#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 +#include "third_party/blink/renderer/core/inspector/console_message.h"
  #include "third_party/blink/renderer/core/dom/comment.h"
  #include "third_party/blink/renderer/core/dom/document.h"
  #include "third_party/blink/renderer/core/dom/document_fragment.h"
-@@ -247,6 +249,16 @@ void MarkupFormatter::AppendEndMarkup(const Element& element,
+@@ -242,6 +244,16 @@ void MarkupFormatter::AppendEndMarkup(const Element& element,
  void MarkupFormatter::AppendAttributeValue(const String& attribute,
                                             SerializationType type,
                                             StringBuilder& result) {
@@ -157,7 +157,7 @@ diff --git a/third_party/blink/renderer/core/editing/serializers/markup_formatte
 diff --git a/third_party/blink/renderer/core/html/forms/html_form_element.cc b/third_party/blink/renderer/core/html/forms/html_form_element.cc
 --- a/third_party/blink/renderer/core/html/forms/html_form_element.cc
 +++ b/third_party/blink/renderer/core/html/forms/html_form_element.cc
-@@ -725,7 +725,7 @@ void HTMLFormElement::PrepareForSubmission(const Event* event,
+@@ -739,7 +739,7 @@ void HTMLFormElement::PrepareForSubmission(const Event* event,
      if (form_control_element && form_control_element->BlocksFormSubmission()) {
        UseCounter::Count(GetDocument(),
                          WebFeature::kFormSubmittedWithUnclosedFormControl);
@@ -262,7 +262,7 @@ diff --git a/third_party/blink/renderer/core/html/html_iframe_element.h b/third_
 diff --git a/third_party/blink/renderer/core/loader/frame_load_request.cc b/third_party/blink/renderer/core/loader/frame_load_request.cc
 --- a/third_party/blink/renderer/core/loader/frame_load_request.cc
 +++ b/third_party/blink/renderer/core/loader/frame_load_request.cc
-@@ -11,6 +11,7 @@
+@@ -12,6 +12,7 @@
  #include "third_party/blink/public/platform/web_url_request.h"
  #include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
  #include "third_party/blink/renderer/core/events/current_input_event.h"
@@ -270,7 +270,7 @@ diff --git a/third_party/blink/renderer/core/loader/frame_load_request.cc b/thir
  #include "third_party/blink/renderer/core/fileapi/public_url_manager.h"
  #include "third_party/blink/renderer/core/frame/local_dom_window.h"
  #include "third_party/blink/renderer/core/frame/local_frame.h"
-@@ -179,6 +180,14 @@ void FrameLoadRequest::ResolveBlobURLIfNeeded() {
+@@ -180,6 +181,14 @@ void FrameLoadRequest::ResolveBlobURLIfNeeded() {
  const AtomicString& FrameLoadRequest::CleanNavigationTarget(
      const AtomicString& target) const {
    if (ContainsNewLineAndLessThan(target)) {
@@ -284,7 +284,7 @@ diff --git a/third_party/blink/renderer/core/loader/frame_load_request.cc b/thir
 +    }
      LogDanglingMarkupHistogram(origin_window_, target);
      if (RuntimeEnabledFeatures::RemoveDanglingMarkupInTargetEnabled()) {
-       DEFINE_STATIC_LOCAL(const AtomicString, blank,
+       static const base::NoDestructor<AtomicString> blank(
 diff --git a/third_party/blink/renderer/core/page/frame_tree.cc b/third_party/blink/renderer/core/page/frame_tree.cc
 --- a/third_party/blink/renderer/core/page/frame_tree.cc
 +++ b/third_party/blink/renderer/core/page/frame_tree.cc
@@ -333,7 +333,7 @@ diff --git a/third_party/blink/renderer/core/page/frame_tree.cc b/third_party/bl
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-@@ -4376,6 +4376,12 @@
+@@ -4592,6 +4592,12 @@
        name: "MacFontWeightFromOS2",
        status: "stable",
      },

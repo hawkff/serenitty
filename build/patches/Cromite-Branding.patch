@@ -35,7 +35,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../inline/BromiteInlineUpdateController.java |  19 +++-
  .../tabbed_mode/TabbedRootUiCoordinator.java  |   5 +-
  chrome/app/extensions_strings.grdp            |   4 +-
- chrome/app/settings_strings.grdp              |   2 +-
+ chrome/app/shared_settings_strings.grdp       |   2 +-
  chrome/app/theme/chromium/BRANDING            |   8 +-
  .../chromium/product_logo_32.png              | Bin 822 -> 2080 bytes
  chrome/browser/BUILD.gn                       |   1 +
@@ -64,7 +64,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../drawable-xhdpi/fre_product_logo.png       | Bin 5151 -> 46401 bytes
  .../drawable-xxhdpi/fre_product_logo.png      | Bin 7720 -> 84294 bytes
  .../drawable-xxxhdpi/fre_product_logo.png     | Bin 10740 -> 127607 bytes
- .../browser/autocomplete_controller.cc        |   1 +
+ .../browser/autocomplete_controller.cc        |  21 +---
  .../product_chrome_refresh_old.icon           |  93 +++++++++---------
  components/policy/core/common/policy_paths.cc |   2 +-
  .../policy/tools/generate_policy_source.py    |   2 +-
@@ -78,7 +78,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../Cromite-Branding.inc                      |   2 +
  tools/grit/grit/grd_reader.py                 |  42 ++++++++
  .../java/strings/android_ui_strings.grd       |   2 +-
- 74 files changed, 255 insertions(+), 205 deletions(-)
+ 74 files changed, 255 insertions(+), 225 deletions(-)
  create mode 100644 chrome/android/java/res_chromium_base/drawable-hdpi/themed_app_icon.png
  create mode 100644 chrome/android/java/res_chromium_base/drawable-mdpi/themed_app_icon.png
  create mode 100644 chrome/android/java/res_chromium_base/drawable-xhdpi/themed_app_icon.png
@@ -95,7 +95,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/build/BUILD.gn b/build/BUILD.gn
 --- a/build/BUILD.gn
 +++ b/build/BUILD.gn
-@@ -56,6 +56,14 @@ buildflag_header("branding_buildflags") {
+@@ -57,6 +57,14 @@ buildflag_header("branding_buildflags") {
    flags += [ "ENABLE_BUILTIN_SEARCH_PROVIDER_ASSETS=$enable_builtin_search_provider_assets" ]
  }
  
@@ -140,7 +140,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
        "java/res_chromium_base/mipmap-hdpi/app_icon.png",
        "java/res_chromium_base/mipmap-hdpi/layered_app_icon.png",
        "java/res_chromium_base/mipmap-hdpi/layered_app_icon_background.png",
-@@ -1810,7 +1814,11 @@ if (_is_default_toolchain) {
+@@ -1827,7 +1831,11 @@ if (_is_default_toolchain) {
    android_resources("chrome_public_apk_base_module_resources") {
      resource_overlay = true
      sources = [
@@ -6923,7 +6923,7 @@ diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml 
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
-@@ -675,8 +675,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -683,8 +683,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                              createManagedListItem(Item.OPEN_IN_NEW_TAB, isIncognitoForced);
                      ListItem openInNewTabInGroupItem =
                              createManagedListItem(Item.OPEN_IN_NEW_TAB_IN_GROUP, isIncognitoForced);
@@ -6936,7 +6936,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ContextMenuListView.java b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ContextMenuListView.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ContextMenuListView.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ContextMenuListView.java
-@@ -85,6 +85,9 @@ public class ContextMenuListView extends ListView {
+@@ -85,6 +85,9 @@ public class ContextMenuListView extends KeyboardAccessibleListView {
  
          int contentWidth = mCalculatedItemWidth + parentLateralPadding;
          int maxAllowedWidth = mIsFlyout ? mFlyoutMaxWidth : mMaxWidth;
@@ -7005,7 +7005,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
-@@ -1555,11 +1555,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+@@ -1593,11 +1593,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
      @VisibleForTesting
      @BackActionDelegate.ActionType
      int getBackActionTypeForNonNavigableTab(Tab tab) {
@@ -7039,18 +7039,18 @@ diff --git a/chrome/app/extensions_strings.grdp b/chrome/app/extensions_strings.
    </message>
    <message name="IDS_EXTENSIONS_MODERN_WEB_GUIDANCE_PROMO" desc="The promotional text displayed in the sidebar of the chrome://extensions page when Developer Mode is enabled. It encourages developers to download the Chrome Extensions and Chrome Web Store skill for their AI coding agents to get latest API updates and best practices.">
      Using AI coding agents to build extensions? Install the <ph name="BEGIN_LINK">&lt;a target="_blank" href="$1"&gt;</ph><ph name="CHROME_EXTENSIONS">Chrome Extensions<ex>Chrome Extensions</ex></ph> and <ph name="WEB_STORE_SKILL">Chrome Web Store skill<ex>Chrome Web Store skill</ex></ph><ph name="END_LINK">&lt;/a&gt;</ph> to teach your coding agent the latest API updates and best practices.
-diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
---- a/chrome/app/settings_strings.grdp
-+++ b/chrome/app/settings_strings.grdp
-@@ -93,7 +93,7 @@
-       Accessibility
-     </message>
-     <message name="IDS_SETTINGS_ACCESSIBILITY_WEB_STORE" desc="Text for an external link explaining that additional accessibility features are found on the Chrome Web Store.">
--      Open Chrome Web Store
-+      Open Chromedontreplace Web Store
-     </message>
-     <message name="IDS_SETTINGS_MORE_FEATURES_LINK" desc="Link which opens page where users can install extensions which provide additional accessibility features.">
-       Add accessibility features
+diff --git a/chrome/app/shared_settings_strings.grdp b/chrome/app/shared_settings_strings.grdp
+--- a/chrome/app/shared_settings_strings.grdp
++++ b/chrome/app/shared_settings_strings.grdp
+@@ -253,7 +253,7 @@
+     Accessibility
+   </message>
+   <message name="IDS_SETTINGS_ACCESSIBILITY_WEB_STORE" desc="Text for an external link explaining that additional accessibility features are found on the Chrome Web Store.">
+-    Open Chrome Web Store
++    Open Chromedontreplace Web Store
+   </message>
+   <message name="IDS_SETTINGS_MORE_FEATURES_LINK_DESCRIPTION" desc="Description for the link about additional accessibility features.">
+     Enable accessibility features
 diff --git a/chrome/app/theme/chromium/BRANDING b/chrome/app/theme/chromium/BRANDING
 --- a/chrome/app/theme/chromium/BRANDING
 +++ b/chrome/app/theme/chromium/BRANDING
@@ -7134,7 +7134,7 @@ e)fqMZZ`3a)Ds&5H<cfp<0000<MNUMnLSTX$-;Qkn
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2303,6 +2303,7 @@ source_set("browser") {
+@@ -2326,6 +2326,7 @@ source_set("browser") {
      ":resources_util",
      ":unexpire_flags",
      "//base",
@@ -7145,7 +7145,7 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_process_impl.cc
 --- a/chrome/browser/browser_process_impl.cc
 +++ b/chrome/browser/browser_process_impl.cc
-@@ -1489,7 +1489,7 @@ activity_reporter::ActivityReporter* BrowserProcessImpl::activity_reporter() {
+@@ -1492,7 +1492,7 @@ activity_reporter::ActivityReporter* BrowserProcessImpl::activity_reporter() {
              base::BindRepeating([](const GURL& url) { return false; })),
          base::BindRepeating(&chrome::GetChannel), base::BindRepeating([] {
            std::string brand;
@@ -7157,7 +7157,7 @@ diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_pro
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -7608,7 +7608,7 @@ bool ChromeContentBrowserClient::HandleExternalProtocol(
+@@ -7697,7 +7697,7 @@ bool ChromeContentBrowserClient::HandleExternalProtocol(
      // are blocked in Blink (see TODO(deepakr) in FrameLoader). Receiving an
      // un-blocked direct launch scheme from a renderer document indicates a
      // compromised renderer.
@@ -7307,15 +7307,15 @@ diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
 diff --git a/chrome/browser/prefs/chrome_pref_service_factory.cc b/chrome/browser/prefs/chrome_pref_service_factory.cc
 --- a/chrome/browser/prefs/chrome_pref_service_factory.cc
 +++ b/chrome/browser/prefs/chrome_pref_service_factory.cc
-@@ -25,6 +25,7 @@
+@@ -27,6 +27,7 @@
  #include "base/trace_event/trace_event.h"
  #include "build/branding_buildflags.h"
  #include "build/build_config.h"
 +#include "build/cromite_flags.h"
  #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
  #include "chrome/browser/enterprise/signin/enterprise_signin_prefs.h"
- #include "chrome/browser/policy/chrome_browser_policy_connector.h"
-@@ -321,10 +322,7 @@ std::unique_ptr<ProfilePrefStoreManager> CreateProfilePrefStoreManager(
+@@ -332,10 +333,7 @@ std::unique_ptr<ProfilePrefStoreManager> CreateProfilePrefStoreManager(
      const base::FilePath& profile_path) {
    std::string seed;
    CHECK(ui::ResourceBundle::HasSharedInstance());
@@ -7355,7 +7355,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -2473,7 +2473,7 @@ Your Google account may have other forms of browsing history like searches and a
+@@ -2513,7 +2513,7 @@ Your Google account may have other forms of browsing history like searches and a
          About Chrome
        </message>
        <message name="IDS_LEGAL_INFORMATION_SUMMARY" desc="Summary for legal information" meaning="Android">
@@ -7364,7 +7364,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
        </message>
        <message name="IDS_APPLICATION_VERSION_TITLE" desc="Title for application version">
          Application version
-@@ -6251,7 +6251,7 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -6339,7 +6339,7 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
  
        <!-- Storage Preference UI strings for clearing storage. -->
        <message name="IDS_STORAGE_MANAGEMENT_ACTIVITY_LABEL" desc="Title for Chrome's Manage Space Activity.">
@@ -7408,7 +7408,7 @@ diff --git a/chrome/common/url_constants.h b/chrome/common/url_constants.h
 diff --git a/chrome/renderer/chrome_content_renderer_client.cc b/chrome/renderer/chrome_content_renderer_client.cc
 --- a/chrome/renderer/chrome_content_renderer_client.cc
 +++ b/chrome/renderer/chrome_content_renderer_client.cc
-@@ -605,13 +605,10 @@ void ChromeContentRendererClient::RenderThreadStarted() {
+@@ -630,13 +630,10 @@ void ChromeContentRendererClient::RenderThreadStarted() {
  #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
      BUILDFLAG(IS_WIN)
    if (base::FeatureList::IsEnabled(features::kGoogleChromeScheme)) {
@@ -14283,14 +14283,34 @@ i?Ib$(ofrX17!1R|`h|N%TnD<%35@j2bgPM^i2nno*_EOI
 diff --git a/components/omnibox/browser/autocomplete_controller.cc b/components/omnibox/browser/autocomplete_controller.cc
 --- a/components/omnibox/browser/autocomplete_controller.cc
 +++ b/components/omnibox/browser/autocomplete_controller.cc
-@@ -1218,6 +1218,7 @@ bool AutocompleteController::ShouldRunProvider(
+@@ -1245,26 +1245,7 @@ bool AutocompleteController::ShouldRunProvider(
  
  #if BUILDFLAG(IS_ANDROID)
    if (omnibox::IsAndroidHubOrTabSearch(input_.current_page_classification())) {
-+    if ((true)) return provider->type() == AutocompleteProvider::Type::kOpenTab;
-     return provider->type() == AutocompleteProvider::Type::kSearch ||
-            provider->type() == AutocompleteProvider::Type::kOpenTab ||
-            provider->type() == AutocompleteProvider::Type::kBookmark ||
+-    // When recent tabs are enabled for the Tab Search overlay, they replace
+-    // history suggestions; otherwise a history match for the same URL competes
+-    // with the recently closed tab match during deduplication. Recently closed
+-    // tabs are unavailable in incognito, so history remains there.
+-    const bool tab_search_recent_tabs =
+-        omnibox::IsAndroidTabSearch(input_.current_page_classification()) &&
+-        !provider_client_->IsOffTheRecord() &&
+-        base::FeatureList::IsEnabled(omnibox::kAndroidTabSearchRecentTabs);
+-    switch (provider->type()) {
+-      case AutocompleteProvider::Type::kSearch:
+-      case AutocompleteProvider::Type::kOpenTab:
+-      case AutocompleteProvider::Type::kBookmark:
+-        return true;
+-      case AutocompleteProvider::Type::kHistoryQuick:
+-        return !tab_search_recent_tabs;
+-      case AutocompleteProvider::Type::kRecentlyClosedTabs:
+-        return tab_search_recent_tabs;
+-      default:
+-        return false;
+-    }
++    return provider->type() == AutocompleteProvider::Type::kOpenTab;
+   }
+ #endif
+ 
 diff --git a/components/omnibox/browser/vector_icons/product_chrome_refresh_old.icon b/components/omnibox/browser/vector_icons/product_chrome_refresh_old.icon
 --- a/components/omnibox/browser/vector_icons/product_chrome_refresh_old.icon
 +++ b/components/omnibox/browser/vector_icons/product_chrome_refresh_old.icon
@@ -14931,7 +14951,7 @@ diff --git a/components/webui/version/resources/about_version_mobile.css b/compo
 diff --git a/content/child/runtime_features.cc b/content/child/runtime_features.cc
 --- a/content/child/runtime_features.cc
 +++ b/content/child/runtime_features.cc
-@@ -513,13 +513,16 @@ void ResolveInvalidConfigurations() {
+@@ -503,13 +503,16 @@ void ResolveInvalidConfigurations() {
    if (!base::FeatureList::IsEnabled(blink::features::kFencedFrames)) {
      WebRuntimeFeatures::EnableFencedFrames(false);
    }
@@ -14951,7 +14971,7 @@ diff --git a/content/child/runtime_features.cc b/content/child/runtime_features.
          << "Fenced frames must be enabled in order to enable local "
             "unpartitioned "
          << "data access. Use --" << switches::kEnableFeatures << "="
-@@ -527,11 +530,18 @@ void ResolveInvalidConfigurations() {
+@@ -517,11 +520,18 @@ void ResolveInvalidConfigurations() {
      WebRuntimeFeatures::EnableFeatureFromString(
          "FencedFramesLocalUnpartitionedDataAccess", false);
    }

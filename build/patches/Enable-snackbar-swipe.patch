@@ -38,8 +38,8 @@ diff --git a/chrome/browser/ui/messages/android/java/src/org/chromium/chrome/bro
 +import org.chromium.components.browser_ui.widget.gesture.SwipeGestureListener.SwipeHandler;
  import org.chromium.components.browser_ui.widget.text.TemplatePreservingTextView;
  import org.chromium.ui.KeyboardVisibilityDelegate;
- import org.chromium.ui.base.WindowAndroid;
-@@ -51,7 +56,7 @@ import org.chromium.ui.util.MotionEventUtils;
+ import org.chromium.ui.KeyboardVisibilityDelegate.KeyboardVisibilityListener;
+@@ -52,7 +57,7 @@ import org.chromium.ui.util.MotionEventUtils;
  // TODO (jianli): Change this class and its methods back to package protected after the offline
  // indicator experiment is done.
  @NullMarked
@@ -48,7 +48,7 @@ diff --git a/chrome/browser/ui/messages/android/java/src/org/chromium/chrome/bro
      private static final int MAX_LINES = 5;
      private static final int DEFAULT_LINES = 2;
  
-@@ -101,6 +106,16 @@ public class SnackbarView implements InsetObserver.WindowInsetObserver {
+@@ -107,6 +112,16 @@ public class SnackbarView implements InsetObserver.WindowInsetObserver {
                  }
              };
  
@@ -65,7 +65,7 @@ diff --git a/chrome/browser/ui/messages/android/java/src/org/chromium/chrome/bro
      /**
       * Creates an instance of the {@link SnackbarView}.
       *
-@@ -160,20 +175,16 @@ public class SnackbarView implements InsetObserver.WindowInsetObserver {
+@@ -166,20 +181,16 @@ public class SnackbarView implements InsetObserver.WindowInsetObserver {
                                  adjustViewPosition();
                              }
                          });
@@ -94,7 +94,7 @@ diff --git a/chrome/browser/ui/messages/android/java/src/org/chromium/chrome/bro
          mContainerView.setOnGenericMotionListener(
                  (view, event) -> MotionEventUtils.isPointerEvent(event));
  
-@@ -340,6 +351,59 @@ public class SnackbarView implements InsetObserver.WindowInsetObserver {
+@@ -346,6 +357,59 @@ public class SnackbarView implements InsetObserver.WindowInsetObserver {
          return mIsBeingDragged;
      }
  

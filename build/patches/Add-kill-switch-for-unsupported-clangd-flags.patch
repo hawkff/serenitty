@@ -14,7 +14,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
 --- a/build/config/compiler/BUILD.gn
 +++ b/build/config/compiler/BUILD.gn
-@@ -688,7 +688,7 @@ config("compiler") {
+@@ -681,7 +681,7 @@ config("compiler") {
      # TODO(crbug.com/376278218): This causes segfault on Linux ARM builds.
      # It also causes segfault on Linux s390x:
      # https://github.com/llvm/llvm-project/issues/149511
@@ -22,8 +22,8 @@ diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
 +    if (is_linux && !skip_clangd_unsupported_options && use_lld && current_cpu != "arm" && current_cpu != "s390x") {
        cflags += [ "-Wa,--crel,--allow-experimental-crel" ]
      }
-   }
-@@ -1620,7 +1620,7 @@ config("clang_revision") {
+ 
+@@ -1701,7 +1701,7 @@ config("clang_revision") {
  # e.g. by setting in the the project's .gn file.
  config("clang_warning_suppression") {
    # Some build configs use older versions of clang that don't support WSMs
@@ -32,9 +32,9 @@ diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
      from_build_root =
          rebase_path(clang_warning_suppression_file, root_build_dir)
      inputs = [ clang_warning_suppression_file ]
-@@ -2024,6 +2024,9 @@ config("default_warnings") {
-         # TODO(crbug.com/495753203): Fix and re-enable.
-         "-Wno-unused-but-set-global",
+@@ -2107,6 +2107,9 @@ config("default_warnings") {
+         # TODO(crbug.com/587465567): Clean up violations and remove.
+         "-Wno-unsequenced-volatile",
        ]
 +      if (skip_clangd_unsupported_options) {
 +        cflags -= [ "-Wno-uninitialized-const-pointer" ]
@@ -42,7 +42,7 @@ diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
      }
  
      cflags_cc += [
-@@ -2083,6 +2086,15 @@ config("default_warnings") {
+@@ -2166,6 +2169,15 @@ config("default_warnings") {
        ldflags += [ "-Wno-version-check" ]
      }
  

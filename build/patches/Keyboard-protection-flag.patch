@@ -22,18 +22,18 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java b/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
 --- a/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
 +++ b/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
-@@ -1215,6 +1215,11 @@ public final class ProductionSupportedFlagList {
-                 AwFeatures.WEBVIEW_VIZ_DIRECT_COMPOSITOR_THREAD_IPC_FRAME_SINK_MANAGER,
-                 "Binds FrameSinkManager as a DirectReceiver, allowing FSM and all mojoms passed"
-                         + " through it to receive IPCs directly."),
+@@ -1037,6 +1037,11 @@ public final class ProductionSupportedFlagList {
+                 "When enabled, reduces SubresourceResponseStarted IPC by sending"
+                         + " subresource notifications only if the user has allowed"
+                         + " HTTPS-related exceptions."),
 +        Flag.baseFeature(
 +                "SystemKeyboardProtection",
 +                "Hides user preference on the system keyboard by setting the standard "
 +                 + "eng layout and removing the layout information from the "
 +                 + "javascript keyboard events."),
          Flag.baseFeature(
-                 ContentFeatures.ANDROID_MEDIA_INSERTION,
-                 "When enabled, IMEs should be able to insert media content such as images, gifs and"
+                 BlinkFeatures.REDUCE_USER_AGENT_MINOR_VERSION,
+                 "Enables reduce webview user-agent minor version."),
 diff --git a/cromite_flags/chrome/browser/about_flags_cc/Keyboard-protection-flag.inc b/cromite_flags/chrome/browser/about_flags_cc/Keyboard-protection-flag.inc
 new file mode 100644
 --- /dev/null
@@ -232,7 +232,7 @@ diff --git a/third_party/blink/renderer/core/events/keyboard_event.h b/third_par
 diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
 --- a/ui/base/ui_base_features.cc
 +++ b/ui/base/ui_base_features.cc
-@@ -179,6 +179,14 @@ bool ShouldUseCursorEventHook() {
+@@ -177,6 +177,14 @@ bool ShouldUseCursorEventHook() {
  // Allows system keyboard event capture via the keyboard lock API.
  BASE_FEATURE(kSystemKeyboardLock, base::FEATURE_ENABLED_BY_DEFAULT);
  
@@ -250,9 +250,9 @@ diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
 diff --git a/ui/base/ui_base_features.h b/ui/base/ui_base_features.h
 --- a/ui/base/ui_base_features.h
 +++ b/ui/base/ui_base_features.h
-@@ -36,6 +36,8 @@ COMPONENT_EXPORT(UI_BASE_FEATURES)
- BASE_DECLARE_FEATURE(kSettingsShowsPerKeyboardSettings);
- #endif  // BUILDFLAG(IS_CHROMEOS)
+@@ -35,6 +35,8 @@ COMPONENT_EXPORT(UI_BASE_FEATURES)
+ BASE_DECLARE_FEATURE(kDarkModeTranslucentDisabledControls);
+ 
  COMPONENT_EXPORT(UI_BASE_FEATURES) BASE_DECLARE_FEATURE(kSystemKeyboardLock);
 +COMPONENT_EXPORT(UI_BASE_FEATURES) BASE_DECLARE_FEATURE(kSystemKeyboardProtection);
 +COMPONENT_EXPORT(UI_BASE_FEATURES) bool IsSystemKeyboardProtectionEnabled();

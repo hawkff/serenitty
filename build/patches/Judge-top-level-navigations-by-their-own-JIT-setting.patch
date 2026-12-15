@@ -23,7 +23,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/content/browser/renderer_host/navigation_request.cc b/content/browser/renderer_host/navigation_request.cc
 --- a/content/browser/renderer_host/navigation_request.cc
 +++ b/content/browser/renderer_host/navigation_request.cc
-@@ -4923,17 +4923,21 @@ UrlInfo NavigationRequest::GetUrlInfo() {
+@@ -4961,17 +4961,21 @@ UrlInfo NavigationRequest::GetUrlInfo() {
    // Compute the WebExposedIsolationInfo that will be bundled into UrlInfo.
    auto web_exposed_isolation_info = ComputeWebExposedIsolationInfo();
  
@@ -50,6 +50,6 @@ diff --git a/content/browser/renderer_host/navigation_request.cc b/content/brows
 +                                    ->GetLastCommittedOrigin());
 +  }
  
-   if (base::FeatureList::IsEnabled(features::kExcludeAdsFromOriginIsolation)) {
-     // After the final response, use the decision from
+   // After the final response, use the decision from
+   // FreezeExcludeAdFromOriginKeyedProcess(). This makes the process selection
 --

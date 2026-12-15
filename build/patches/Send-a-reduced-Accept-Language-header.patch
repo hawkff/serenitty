@@ -2,30 +2,199 @@ From: hawkff <109485367+hawkff@users.noreply.github.com>
 Date: Tue, 17 Nov 2026 05:24:55 +0000
 Subject: Send a reduced Accept-Language header
 
-Enable the ReduceAcceptLanguage feature. navigator.languages now exposes
-only the first language of the user's list, the same one that
-navigator.language already reports in this browser. The Accept-Language
-header carries a single language instead of the full list: by default
-that first language, and for an origin that announced its languages, the
-language that the browser negotiated and stored for it. When a site lists
-the languages it offers in an Avail-Language response header and the
-first language is not among them, the browser picks the best match from
-the rest of the user's list, restarts the navigation once with it, and
-remembers the choice for that origin for 30 days. For such an origin the
-header and navigator.languages name different languages. The full language
-list is a stable fingerprinting signal sent to every server, and this
-reduces it to one value. GrapheneOS Vanadium uses the same default.
+Expose only the first preferred language in navigator.languages and
+the Accept-Language header, including for prefetches and incognito.
+Chromium 160 removed the language negotiation feature, so select the
+first language before sending preferences to the renderer or network.
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
- .../cpp/features_cc/Send-a-reduced-Accept-Language-header.inc    | 1 +
- 1 file changed, 1 insertion(+)
- create mode 100644 cromite_flags/services/network/public/cpp/features_cc/Send-a-reduced-Accept-Language-header.inc
+ chrome/browser/chrome_content_browser_client.cc      |  4 +++-
+ .../browser/net/profile_network_context_service.cc   | 12 +-----------
+ .../predictors/perform_network_context_prefetch.cc   |  8 +-------
+ chrome/browser/preloading/prefetch/BUILD.gn          |  2 ++
+ .../chrome_prefetch_service_delegate.cc              |  4 ++--
+ .../chrome_prefetch_service_delegate_unittest.cc     |  9 +++++++++
+ chrome/browser/renderer_preferences_util.cc          | 12 ++----------
+ 7 files changed, 20 insertions(+), 31 deletions(-)
 
-diff --git a/cromite_flags/services/network/public/cpp/features_cc/Send-a-reduced-Accept-Language-header.inc b/cromite_flags/services/network/public/cpp/features_cc/Send-a-reduced-Accept-Language-header.inc
-new file mode 100644
---- /dev/null
-+++ b/cromite_flags/services/network/public/cpp/features_cc/Send-a-reduced-Accept-Language-header.inc
-@@ -0,0 +1 @@
-+SET_CROMITE_FEATURE_ENABLED(kReduceAcceptLanguage);
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -295,6 +295,7 @@
+ #include "components/heap_profiling/in_process/heap_profiler_controller.h"
+ #include "components/keep_alive_registry/keep_alive_types.h"
+ #include "components/keep_alive_registry/scoped_keep_alive.h"
++#include "components/language/core/browser/language_prefs.h"
+ #include "components/language/core/browser/pref_names.h"
+ #include "components/language_detection/content/browser/content_language_detection_driver.h"
+ #include "components/language_detection/content/common/language_detection.mojom.h"
+@@ -3469,7 +3470,8 @@ base::i18n::LanguageTag ChromeContentBrowserClient::GetApplicationLocale() {
+ std::string ChromeContentBrowserClient::GetAcceptLangs(
+     content::BrowserContext* context) {
+   Profile* profile = Profile::FromBrowserContext(context);
+-  return profile->GetPrefs()->GetString(language::prefs::kAcceptLanguages);
++  return language::GetFirstLanguage(
++      profile->GetPrefs()->GetString(language::prefs::kAcceptLanguages));
+ }
+ 
+ gfx::ImageSkia ChromeContentBrowserClient::GetDefaultFavicon() {
+diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/browser/net/profile_network_context_service.cc
+--- a/chrome/browser/net/profile_network_context_service.cc
++++ b/chrome/browser/net/profile_network_context_service.cc
+@@ -89,7 +89,6 @@
+ #include "net/disk_cache/backend_experiment.h"
+ #include "net/disk_cache/buildflags.h"
+ #include "net/http/http_auth_preferences.h"
+-#include "net/http/http_util.h"
+ #include "net/net_buildflags.h"
+ #include "net/ssl/client_cert_store.h"
+ #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
+@@ -204,12 +203,6 @@ std::vector<std::string> TranslateStringArray(const base::ListValue& list) {
+   return strings;
+ }
+ 
+-std::string ComputeAcceptLanguageFromPref(const std::string& language_pref) {
+-  std::string accept_languages_str =
+-      net::HttpUtil::ExpandLanguageList(language_pref);
+-  return net::HttpUtil::GenerateAcceptLanguageHeader(accept_languages_str);
+-}
+-
+ // Tests allowing ambient authentication with default credentials based on the
+ // profile type.
+ bool IsAmbientAuthAllowedForProfile(Profile* profile) {
+@@ -716,10 +709,7 @@ void ProfileNetworkContextService::OnThirdPartyCookieBlockingChanged(
+ }
+ 
+ std::string ProfileNetworkContextService::ComputeAcceptLanguage() const {
+-  return ComputeAcceptLanguageFromPref(language::GetLanguagesWithMaxCount(
+-      profile_->IsOffTheRecord()
+-          ? language::GetIncognitoLanguageList(pref_accept_language_.GetValue())
+-          : pref_accept_language_.GetValue()));
++  return language::GetFirstLanguage(pref_accept_language_.GetValue());
+ }
+ 
+ void ProfileNetworkContextService::UpdateReferrersEnabled() {
+diff --git a/chrome/browser/predictors/perform_network_context_prefetch.cc b/chrome/browser/predictors/perform_network_context_prefetch.cc
+--- a/chrome/browser/predictors/perform_network_context_prefetch.cc
++++ b/chrome/browser/predictors/perform_network_context_prefetch.cc
+@@ -24,7 +24,6 @@
+ #include "net/base/isolation_info.h"
+ #include "net/base/load_flags.h"
+ #include "net/cookies/site_for_cookies.h"
+-#include "net/http/http_util.h"
+ #include "net/http/structured_headers.h"
+ #include "net/url_request/referrer_policy.h"
+ #include "net/url_request/url_request_job.h"
+@@ -207,12 +206,7 @@ std::string ComputeAcceptLanguageHeaderValue(const PrefService* prefs) {
+     }
+   }
+ 
+-  // TODO(crbug.com/342445996): If we decide to support incognito mode, we
+-  // should set `language_pref` to language::GetFirstLanguage(language_pref) in
+-  // incognito mode.
+-
+-  const std::string lang = net::HttpUtil::ExpandLanguageList(language_pref);
+-  return net::HttpUtil::GenerateAcceptLanguageHeader(lang);
++  return language::GetFirstLanguage(language_pref);
+ }
+ 
+ }  // namespace
+diff --git a/chrome/browser/preloading/prefetch/BUILD.gn b/chrome/browser/preloading/prefetch/BUILD.gn
+--- a/chrome/browser/preloading/prefetch/BUILD.gn
++++ b/chrome/browser/preloading/prefetch/BUILD.gn
+@@ -132,8 +132,10 @@ source_set("unit_tests") {
+     "//chrome/test/base:testing_profile",
+     "//components/content_settings/core/browser:cookie_settings",
+     "//components/content_settings/core/common",
++    "//components/language/core/browser",
+     "//components/no_state_prefetch/browser",
+     "//components/no_state_prefetch/common",
++    "//components/prefs",
+     "//components/prefs:test_support",
+     "//content/test:test_support",
+     "//testing/gtest",
+diff --git a/chrome/browser/preloading/prefetch/prefetch_service/chrome_prefetch_service_delegate.cc b/chrome/browser/preloading/prefetch/prefetch_service/chrome_prefetch_service_delegate.cc
+--- a/chrome/browser/preloading/prefetch/prefetch_service/chrome_prefetch_service_delegate.cc
++++ b/chrome/browser/preloading/prefetch/prefetch_service/chrome_prefetch_service_delegate.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "components/google/core/common/google_util.h"
++#include "components/language/core/browser/language_prefs.h"
+ #include "components/language/core/browser/pref_names.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/search_engines/template_url_service.h"
+@@ -22,7 +23,6 @@
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/web_contents.h"
+ #include "google_apis/google_api_keys.h"
+-#include "net/http/http_util.h"
+ #include "url/gurl.h"
+ #include "url/origin.h"
+ 
+@@ -35,7 +35,7 @@ ChromePrefetchServiceDelegate::ChromePrefetchServiceDelegate(
+ ChromePrefetchServiceDelegate::~ChromePrefetchServiceDelegate() = default;
+ 
+ std::string ChromePrefetchServiceDelegate::GetAcceptLanguageHeader() {
+-  return net::HttpUtil::GenerateAcceptLanguageHeader(
++  return language::GetFirstLanguage(
+       profile_->GetPrefs()->GetString(language::prefs::kAcceptLanguages));
+ }
+ 
+diff --git a/chrome/browser/preloading/prefetch/prefetch_service/chrome_prefetch_service_delegate_unittest.cc b/chrome/browser/preloading/prefetch/prefetch_service/chrome_prefetch_service_delegate_unittest.cc
+--- a/chrome/browser/preloading/prefetch/prefetch_service/chrome_prefetch_service_delegate_unittest.cc
++++ b/chrome/browser/preloading/prefetch/prefetch_service/chrome_prefetch_service_delegate_unittest.cc
+@@ -10,6 +10,8 @@
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
+ #include "chrome/test/base/testing_profile.h"
++#include "components/language/core/browser/pref_names.h"
++#include "components/prefs/pref_service.h"
+ #include "components/search_engines/template_url_service.h"
+ #include "content/public/test/browser_task_environment.h"
+ #include "testing/gtest/include/gtest/gtest.h"
+@@ -27,6 +29,13 @@ class ChromePrefetchServiceDelegateTest : public ::testing::Test {
+   TemplateURLServiceFactoryTestUtil factory_util_{&profile_};
+ };
+ 
++TEST_F(ChromePrefetchServiceDelegateTest, PrefetchUsesOnlyTheFirstLanguage) {
++  profile().GetPrefs()->SetString(language::prefs::kAcceptLanguages,
++                                 "fr-CA,fr,en-US,en");
++  ChromePrefetchServiceDelegate delegate(&profile());
++  EXPECT_EQ("fr-CA", delegate.GetAcceptLanguageHeader());
++}
++
+ TEST_F(ChromePrefetchServiceDelegateTest,
+        DefaultSearchEngineIsContaminationExempt) {
+ #if BUILDFLAG(IS_ANDROID)
+diff --git a/chrome/browser/renderer_preferences_util.cc b/chrome/browser/renderer_preferences_util.cc
+--- a/chrome/browser/renderer_preferences_util.cc
++++ b/chrome/browser/renderer_preferences_util.cc
+@@ -96,14 +96,6 @@ std::vector<std::string> GetLocalIpsAllowedUrls(
+   return ret;
+ }
+ 
+-std::string GetLanguageListForProfile(Profile* profile,
+-                                      const std::string& language_list) {
+-  return language::GetLanguagesWithMaxCount(
+-      profile->IsOffTheRecord()
+-          ? language::GetIncognitoLanguageList(language_list)
+-          : language_list);
+-}
+-
+ }  // namespace
+ 
+ namespace renderer_preferences_util {
+@@ -206,8 +198,8 @@ void UpdateFromSystemSettings(blink::RendererPreferences* prefs,
+                  &prefs->webrtc_udp_min_port, &prefs->webrtc_udp_max_port);
+   prefs->webrtc_local_ips_allowed_urls = GetLocalIpsAllowedUrls(
+       pref_service->GetList(prefs::kWebRtcLocalIpsAllowedUrls));
+-  prefs->accept_languages = GetLanguageListForProfile(
+-      profile, pref_service->GetString(language::prefs::kAcceptLanguages));
++  prefs->accept_languages = language::GetFirstLanguage(
++      pref_service->GetString(language::prefs::kAcceptLanguages));
+ #if !BUILDFLAG(IS_MAC)
+   prefs->plugin_fullscreen_allowed =
+       pref_service->GetBoolean(prefs::kFullscreenAllowed);
 --

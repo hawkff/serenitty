@@ -32,7 +32,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/DEPS b/DEPS
 --- a/DEPS
 +++ b/DEPS
-@@ -305,7 +305,6 @@ vars = {
+@@ -311,7 +311,6 @@ vars = {
    'download_libvpx_testdata': False,
  
    'android_git': 'https://android.googlesource.com',
@@ -40,10 +40,10 @@ diff --git a/DEPS b/DEPS
    'aomedia_git': 'https://aomedia.googlesource.com',
    'boringssl_git': 'https://boringssl.googlesource.com',
    'chrome_git': 'https://chrome-internal.googlesource.com',
-@@ -558,11 +557,6 @@ vars = {
+@@ -564,11 +563,6 @@ vars = {
    # the commit queue can handle CLs rolling clusterfuzz-data
    # and whatever else without interference from each other.
-   'clusterfuzz_data_revision':'db1fa22b3f283ddc2cbe9263651ba48fa5625d8e',
+   'clusterfuzz_data_revision':'9b936f40fd375a914d88c973e0a638c6838f5540',
 -
 -  # Three lines of non-changing comments so that
 -  # the commit queue can handle CLs rolling feed
@@ -52,7 +52,7 @@ diff --git a/DEPS b/DEPS
    # Three lines of non-changing comments so that
    # the commit queue can handle CLs rolling agents-internal
    # and whatever else without interference from each other.
-@@ -1778,10 +1772,6 @@ deps = {
+@@ -1834,10 +1828,6 @@ deps = {
      'condition': 'checkout_android and checkout_src_internal',
    },
  
@@ -61,7 +61,7 @@ diff --git a/DEPS b/DEPS
 -  },
 -
    'src/docs/website': {
-     'url': Var('chromium_git') + '/website.git' + '@' + 'd8303f620f61ba5c155466d46501d1c3e096c699',
+     'url': Var('chromium_git') + '/website.git' + '@' + '24c8d8555d0ce70422a9d0ea33d275ed84cad82a',
    },
 diff --git a/components/adblock/core/resources/.gitignore b/components/adblock/core/resources/.gitignore
 deleted file mode 100644

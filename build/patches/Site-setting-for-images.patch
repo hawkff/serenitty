@@ -41,7 +41,7 @@ Require: Content-settings-infrastructure.patch
 diff --git a/components/browser_ui/site_settings/android/BUILD.gn b/components/browser_ui/site_settings/android/BUILD.gn
 --- a/components/browser_ui/site_settings/android/BUILD.gn
 +++ b/components/browser_ui/site_settings/android/BUILD.gn
-@@ -234,22 +234,27 @@ robolectric_library("junit") {
+@@ -232,22 +232,27 @@ robolectric_library("junit") {
  
  android_resources("java_resources") {
    sources = [
@@ -291,7 +291,7 @@ new file mode 100644
 diff --git a/components/content_settings/core/browser/content_settings_registry.cc b/components/content_settings/core/browser/content_settings_registry.cc
 --- a/components/content_settings/core/browser/content_settings_registry.cc
 +++ b/components/content_settings/core/browser/content_settings_registry.cc
-@@ -106,8 +106,7 @@ void ContentSettingsRegistry::Init() {
+@@ -110,8 +110,7 @@ void ContentSettingsRegistry::Init() {
              kChromeUIUntrustedScheme},
             /*valid_settings=*/{CONTENT_SETTING_ALLOW, CONTENT_SETTING_BLOCK},
             WebsiteSettingsInfo::TOP_ORIGIN_ONLY_SCOPE,
@@ -356,7 +356,7 @@ diff --git a/third_party/blink/public/platform/web_content_settings_client.h b/t
 diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/blink/renderer/core/frame/local_frame.cc
 --- a/third_party/blink/renderer/core/frame/local_frame.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame.cc
-@@ -4461,19 +4461,6 @@ bool LocalFrame::IsSameOrigin() {
+@@ -4487,19 +4487,6 @@ bool LocalFrame::IsSameOrigin() {
    return security_origin->IsSameOriginWith(top_security_origin);
  }
  
@@ -379,7 +379,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/
 diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/blink/renderer/core/frame/local_frame.h
 --- a/third_party/blink/renderer/core/frame/local_frame.h
 +++ b/third_party/blink/renderer/core/frame/local_frame.h
-@@ -979,12 +979,6 @@ class CORE_EXPORT LocalFrame final
+@@ -978,12 +978,6 @@ class CORE_EXPORT LocalFrame final
      return *v8_local_compile_hints_producer_;
    }
  
@@ -459,7 +459,7 @@ diff --git a/third_party/blink/renderer/core/loader/frame_fetch_context.h b/thir
 diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/renderer/core/page/page.cc
 --- a/third_party/blink/renderer/core/page/page.cc
 +++ b/third_party/blink/renderer/core/page/page.cc
-@@ -1037,9 +1037,8 @@ void Page::SettingsChanged(ChangeType change_type) {
+@@ -1054,9 +1054,8 @@ void Page::SettingsChanged(ChangeType change_type) {
        for (Frame* frame = MainFrame(); frame;
             frame = frame->Tree().TraverseNext()) {
          if (auto* local_frame = DynamicTo<LocalFrame>(frame)) {
@@ -486,7 +486,7 @@ diff --git a/third_party/blink/renderer/platform/loader/fetch/fetch_context.h b/
 diff --git a/third_party/blink/renderer/platform/loader/fetch/resource_fetcher.cc b/third_party/blink/renderer/platform/loader/fetch/resource_fetcher.cc
 --- a/third_party/blink/renderer/platform/loader/fetch/resource_fetcher.cc
 +++ b/third_party/blink/renderer/platform/loader/fetch/resource_fetcher.cc
-@@ -837,6 +837,7 @@ ResourceFetcher::ResourceFetcher(const ResourceFetcherInit& init)
+@@ -906,6 +906,7 @@ ResourceFetcher::ResourceFetcher(const ResourceFetcherInit& init)
        blob_registry_remote_(init.context_lifecycle_notifier),
        context_lifecycle_notifier_(init.context_lifecycle_notifier),
        auto_load_images_(true),
@@ -494,7 +494,7 @@ diff --git a/third_party/blink/renderer/platform/loader/fetch/resource_fetcher.c
        allow_stale_resources_(false),
        image_fetched_(false) {
    InstanceCounters::IncrementCounter(InstanceCounters::kResourceFetcherCounter);
-@@ -2087,7 +2088,7 @@ bool ResourceFetcher::IsImageResourceDisallowedToBeReused(
+@@ -2156,7 +2157,7 @@ bool ResourceFetcher::IsImageResourceDisallowedToBeReused(
      return false;
    }
  
@@ -503,7 +503,7 @@ diff --git a/third_party/blink/renderer/platform/loader/fetch/resource_fetcher.c
  }
  
  ResourceFetcher::RevalidationPolicy
-@@ -2340,8 +2341,20 @@ void ResourceFetcher::SetAutoLoadImages(bool enable) {
+@@ -2413,8 +2414,20 @@ void ResourceFetcher::SetAutoLoadImages(bool enable) {
    ReloadImagesIfNotDeferred();
  }
  
@@ -536,8 +536,8 @@ diff --git a/third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h
  
    FetchContext& Context() const;
    void ClearContext();
-@@ -751,6 +752,7 @@ class PLATFORM_EXPORT ResourceFetcher
-   bool is_in_request_resource_ = false;
+@@ -760,6 +761,7 @@ class PLATFORM_EXPORT ResourceFetcher
+   bool is_initiating_request_ = false;
  
    bool auto_load_images_ : 1;
 +  bool images_enabled_ : 1;

@@ -9,10 +9,10 @@ Subject: Never treat Proguard warnings as errors
 diff --git a/build/config/android/internal_rules.gni b/build/config/android/internal_rules.gni
 --- a/build/config/android/internal_rules.gni
 +++ b/build/config/android/internal_rules.gni
-@@ -1293,9 +1293,9 @@ if (enable_java_templates) {
-       _source_file_template,
-       "--proguard-configs=@FileArg($_rebased_build_config:proguard_all_configs)",
-     ]
+@@ -1651,9 +1651,9 @@ if (enable_java_templates) {
+               "--source-file",
+               _source_file_template,
+             ] + _config_args
 -    if (treat_warnings_as_errors) {
 -      _args += [ "--warnings-as-errors" ]
 -    }
@@ -20,6 +20,6 @@ diff --git a/build/config/android/internal_rules.gni b/build/config/android/inte
 +    #   _args += [ "--warnings-as-errors" ]
 +    # }
  
-     if ((!defined(invoker.proguard_enable_obfuscation) ||
-          invoker.proguard_enable_obfuscation) && enable_proguard_obfuscation) {
+     if (defined(invoker.resources_input)) {
+       _usage_log = "${invoker.resources_output}.log"
 --

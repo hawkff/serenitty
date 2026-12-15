@@ -4,13 +4,13 @@ Subject: Add Alt+D hotkey to focus address bar
 
 License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 ---
- .../src/org/chromium/chrome/browser/KeyboardShortcuts.java  | 6 ++++++
- 1 file changed, 6 insertions(+)
+ .../org/chromium/chrome/browser/KeyboardShortcuts.java   | 9 +++++++++
+ 1 file changed, 9 insertions(+)
 
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/KeyboardShortcuts.java b/chrome/android/java/src/org/chromium/chrome/browser/KeyboardShortcuts.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/KeyboardShortcuts.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/KeyboardShortcuts.java
-@@ -1070,6 +1070,12 @@ public class KeyboardShortcuts {
+@@ -1119,6 +1119,12 @@ public class KeyboardShortcuts {
                      KeyEvent.KEYCODE_ESCAPE,
                      KeyEvent.META_CTRL_ON);
          }
@@ -20,7 +20,17 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/KeyboardShortcu
 +                    R.string.keyboard_shortcut_address_bar,
 +                    KeyEvent.KEYCODE_D,
 +                    KeyEvent.META_ALT_ON);
+         // LINT.ThenChange(:KeyboardShortcutsHelperUnified)
          return new ArrayList<>(shortcutGroupsById.values());
      }
- 
+@@ -1166,6 +1172,9 @@ public class KeyboardShortcuts {
+                 builder.startGroup(R.string.keyboard_shortcut_chrome_feature_group_header);
+         builder.add(
+                 features, R.string.keyboard_shortcut_address_bar, ChromeCommandIds.FOCUS_LOCATION);
++        builder.addKeyCombo(
++                features, R.string.keyboard_shortcut_address_bar,
++                KeyEvent.KEYCODE_D, KeyEvent.META_ALT_ON);
+         builder.add(features, R.string.keyboard_shortcut_search, ChromeCommandIds.FOCUS_SEARCH);
+         builder.add(features, R.string.keyboard_shortcut_find_bar, ChromeCommandIds.FIND);
+         builder.add(features, R.string.keyboard_shortcut_open_menu, ChromeCommandIds.SHOW_APP_MENU);
 --

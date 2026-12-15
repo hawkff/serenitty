@@ -335,7 +335,7 @@ diff --git a/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc b/sandbox/linu
  #if defined(__NR_socketcall)
  bool CanRewriteSocketcall() {
    static bool can_rewrite_socketcall = []() {
-@@ -595,4 +736,8 @@ const char* GetSockoptErrorMessageContentForTests() {
+@@ -600,4 +741,8 @@ const char* GetSockoptErrorMessageContentForTests() {
    return SECCOMP_MESSAGE_SOCKOPT_CONTENT;
  }
  
@@ -378,7 +378,7 @@ diff --git a/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.h b/sandbox/linux
  
  #if defined(__NR_socketcall)
  // True if the kernel supports direct socket-API syscalls like socket(2) and
-@@ -133,6 +150,7 @@ SANDBOX_EXPORT const char* GetFutexErrorMessageContentForTests();
+@@ -137,6 +154,7 @@ SANDBOX_EXPORT const char* GetFutexErrorMessageContentForTests();
  SANDBOX_EXPORT const char* GetPtraceErrorMessageContentForTests();
  SANDBOX_EXPORT const char* GetSocketErrorMessageContentForTests();
  SANDBOX_EXPORT const char* GetSockoptErrorMessageContentForTests();
@@ -398,7 +398,7 @@ diff --git a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.c
  #include "base/allocator/partition_alloc_features.h"
  #include "base/check.h"
  #include "base/feature_list.h"
-@@ -302,6 +304,33 @@ ResultExpr RestrictMprotectFlags() {
+@@ -307,6 +309,33 @@ ResultExpr RestrictMprotectFlags() {
    return If((prot & ~kAllowedMask) == 0, Allow()).Else(CrashSIGSYS());
  }
  
@@ -450,5 +450,5 @@ diff --git a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h
 +
  // Restrict fcntl(2) cmd argument to:
  // We allow F_GETFL, F_SETFL, F_GETFD, F_SETFD, F_DUPFD, F_DUPFD_CLOEXEC,
- // F_SETLK, F_SETLKW and F_GETLK.
+ // F_DUPFD_QUERY, F_SETLK, F_SETLKW, F_GETLK, F_GET_SEALS and F_ADD_SEALS.
 --

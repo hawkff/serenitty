@@ -1,0 +1,43 @@
+From: hawkff <109485367+hawkff@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 13:15:00 +0000
+Subject: Reuse selector storage for element hiding
+
+Move the first collection of hiding selectors into the stylesheet
+builder and append later collections in batches. Keep the order of
+selectors and the 1,024-selector limit per CSS rule.
+
+License: GPL-3.0-only
+
+---
+ .../adblock/content/browser/element_hider_impl.cc     | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/components/adblock/content/browser/element_hider_impl.cc b/components/adblock/content/browser/element_hider_impl.cc
+--- a/components/adblock/content/browser/element_hider_impl.cc
++++ b/components/adblock/content/browser/element_hider_impl.cc
+@@ -19,6 +19,7 @@
+ 
+ #include <string_view>
+ 
++#include "base/containers/extend.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback.h"
+ #include "base/json/json_string_value_serializer.h"
+@@ -150,10 +151,12 @@ ElementHider::ElemhideInjectionData PrepareElemhideEmulationData(
+                                         frame_hierarchy)) {
+       continue;
+     }
+-    std::ranges::move(resources.hide_selectors,
+-                      std::back_inserter(hide_selectors));
+-    std::ranges::move(resources.procedural_actions,
+-                      std::back_inserter(procedural_actions));
++    if (hide_selectors.empty()) {
++      hide_selectors = std::move(resources.hide_selectors);
++    } else {
++      base::Extend(hide_selectors, std::move(resources.hide_selectors));
++    }
++    base::Extend(procedural_actions, std::move(resources.procedural_actions));
+   }
+   if (!hide_selectors.empty()) {
+     DVLOG(2) << "[eyeo] Got EH " << hide_selectors.size()
+--

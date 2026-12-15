@@ -27,7 +27,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1033,6 +1033,13 @@ source_set("core") {
+@@ -1035,6 +1035,13 @@ source_set("core") {
      "unexpire_flags.cc",
      "unexpire_flags.h",
      "universal_web_contents_observers.cc",
@@ -44,22 +44,22 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 diff --git a/chrome/browser/android/tab_features.cc b/chrome/browser/android/tab_features.cc
 --- a/chrome/browser/android/tab_features.cc
 +++ b/chrome/browser/android/tab_features.cc
-@@ -81,6 +81,7 @@
+@@ -78,6 +78,7 @@
+ #include "chrome/browser/page_info/page_info_features.h"
  #include "chrome/browser/page_load_metrics/page_load_metrics_initialize.h"
  #include "chrome/browser/password_manager/chrome_password_manager_client.h"
- #include "chrome/browser/payments/web_payments_observer.h"
 +#include "chrome/browser/permissions/last_tab_standing_tracker_tab_helper.h"
  #include "chrome/browser/permissions/one_time_permissions_tracker_helper.h"
  #include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.h"
  #include "chrome/browser/plugins/plugin_observer_android.h"
-@@ -793,6 +794,7 @@ TabFeatures::TabFeatures(content::WebContents* web_contents, Profile* profile) {
+@@ -774,6 +775,7 @@ TabFeatures::TabFeatures(content::WebContents* web_contents, Profile* profile) {
    SafetyTipWebContentsObserver::CreateForWebContents(web_contents);
  
    HttpsOnlyModeTabHelper::CreateForWebContents(web_contents);
 +  LastTabStandingTrackerTabHelper::CreateForWebContents(web_contents);
  
    login_detection::LoginDetectionTabHelper::MaybeCreateForWebContents(
-       web_contents);
+       web_contents,
 diff --git a/chrome/browser/content_settings/host_content_settings_map_factory.cc b/chrome/browser/content_settings/host_content_settings_map_factory.cc
 --- a/chrome/browser/content_settings/host_content_settings_map_factory.cc
 +++ b/chrome/browser/content_settings/host_content_settings_map_factory.cc
@@ -407,7 +407,7 @@ diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
  #include "chrome/browser/permissions/notifications_engagement_service_factory.h"
  #include "chrome/browser/permissions/one_time_permissions_tracker_factory.h"
  #include "chrome/browser/permissions/origin_keyed_permission_action_service_factory.h"
-@@ -1231,6 +1232,7 @@ void ChromeBrowserMainExtraPartsProfiles::
+@@ -1251,6 +1252,7 @@ void ChromeBrowserMainExtraPartsProfiles::
  #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
    on_device_translation::ServiceControllerManagerFactory::GetInstance();
  #endif

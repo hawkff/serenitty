@@ -56,7 +56,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../one_time_permissions_tracker.cc           | 35 +++++++-
  .../one_time_permissions_tracker.h            |  4 +-
  .../one_time_permissions_tracker_factory.cc   |  2 +-
- .../modaldialog/ModalDialogView.java          |  2 +
+ .../modaldialog/ModalDialogView.java          |  1 +
  .../site_settings/SingleWebsiteSettings.java  | 11 +++
  .../android/website_preference_bridge.cc      |  3 +-
  .../strings/android/browser_ui_strings.grd    |  4 +
@@ -88,7 +88,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  components/permissions/permission_request.h   | 17 +++-
  .../permissions/permission_request_manager.cc | 53 +++++++----
  .../permissions/permission_request_manager.h  | 10 ++-
- 36 files changed, 575 insertions(+), 71 deletions(-)
+ 36 files changed, 574 insertions(+), 71 deletions(-)
 
 diff --git a/chrome/browser/permissions/last_tab_standing_tracker.cc b/chrome/browser/permissions/last_tab_standing_tracker.cc
 --- a/chrome/browser/permissions/last_tab_standing_tracker.cc
@@ -238,19 +238,18 @@ diff --git a/chrome/browser/permissions/one_time_permissions_tracker_factory.cc 
 diff --git a/components/browser_ui/modaldialog/android/java/src/org/chromium/components/browser_ui/modaldialog/ModalDialogView.java b/components/browser_ui/modaldialog/android/java/src/org/chromium/components/browser_ui/modaldialog/ModalDialogView.java
 --- a/components/browser_ui/modaldialog/android/java/src/org/chromium/components/browser_ui/modaldialog/ModalDialogView.java
 +++ b/components/browser_ui/modaldialog/android/java/src/org/chromium/components/browser_ui/modaldialog/ModalDialogView.java
-@@ -480,6 +480,8 @@ public class ModalDialogView extends BoundedLinearLayout implements View.OnClick
+@@ -494,6 +494,7 @@ public class ModalDialogView extends BoundedLinearLayout implements View.OnClick
              mCustomViewContainer.addView(view);
          }
          mCustomViewContainer.setVisibility(wasVisible);
 +        // The scroll view visibility depends on this flag, and the initial bind order is not fixed.
-+        updateContentVisibility();
+         updateContentVisibility();
      }
  
-     /**
 diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SingleWebsiteSettings.java b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SingleWebsiteSettings.java
 --- a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SingleWebsiteSettings.java
 +++ b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SingleWebsiteSettings.java
-@@ -742,6 +742,13 @@ public class SingleWebsiteSettings extends BaseSiteSettingsFragment
+@@ -735,6 +735,13 @@ public class SingleWebsiteSettings extends BaseSiteSettingsFragment
      }
  
      @RequiresNonNull({"mSite"})
@@ -264,7 +263,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
      private void setUpClearDataPreference() {
          ClearWebsiteStorage preference = findPreference(PREF_CLEAR_DATA);
          long usage = mSite.getTotalUsage();
-@@ -1498,6 +1505,10 @@ public class SingleWebsiteSettings extends BaseSiteSettingsFragment
+@@ -1461,6 +1468,10 @@ public class SingleWebsiteSettings extends BaseSiteSettingsFragment
                  switchPreference.setBackgroundColor(getContext().getColor(mHighlightColor));
              }
          }
@@ -335,12 +334,12 @@ diff --git a/components/content_settings/core/browser/content_settings_pref.cc b
 +      } else {
 +        settings_dictionary->RemoveWithoutPathExpansion(kLifetimeKey, nullptr);
        }
-       if (metadata.decided_by_related_website_sets()) {
+       if (metadata.autorevocation_bypassed_by_user()) {
          settings_dictionary->SetKey(
 diff --git a/components/content_settings/core/browser/content_settings_utils.cc b/components/content_settings/core/browser/content_settings_utils.cc
 --- a/components/content_settings/core/browser/content_settings_utils.cc
 +++ b/components/content_settings/core/browser/content_settings_utils.cc
-@@ -182,6 +182,42 @@ bool IsConstraintPersistent(const ContentSettingConstraints& constraints) {
+@@ -184,6 +184,42 @@ bool IsConstraintPersistent(const ContentSettingConstraints& constraints) {
    return constraints.session_model() == mojom::SessionModel::DURABLE;
  }
  
@@ -383,7 +382,7 @@ diff --git a/components/content_settings/core/browser/content_settings_utils.cc 
  bool CanTrackLastVisit(ContentSettingsType type) {
    DCHECK(WebsiteSettingsRegistry::GetInstance()->Get(type)) << type;
  
-@@ -252,10 +288,6 @@ const std::vector<ContentSettingsType>& GetTypesWithTemporaryGrants() {
+@@ -254,10 +290,6 @@ const std::vector<ContentSettingsType>& GetTypesWithTemporaryGrants() {
        ContentSettingsType::CAPTURED_SURFACE_CONTROL,
  #endif
        ContentSettingsType::KEYBOARD_LOCK,
@@ -394,7 +393,7 @@ diff --git a/components/content_settings/core/browser/content_settings_utils.cc 
        ContentSettingsType::SENSORS,
        ContentSettingsType::HAND_TRACKING,
        ContentSettingsType::SMART_CARD_DATA,
-@@ -272,10 +304,6 @@ const std::vector<ContentSettingsType>& GetTypesWithTemporaryGrantsInHcsm() {
+@@ -274,10 +306,6 @@ const std::vector<ContentSettingsType>& GetTypesWithTemporaryGrantsInHcsm() {
        ContentSettingsType::CAPTURED_SURFACE_CONTROL,
  #endif
        ContentSettingsType::KEYBOARD_LOCK,
@@ -408,7 +407,7 @@ diff --git a/components/content_settings/core/browser/content_settings_utils.cc 
 diff --git a/components/content_settings/core/browser/content_settings_utils.h b/components/content_settings/core/browser/content_settings_utils.h
 --- a/components/content_settings/core/browser/content_settings_utils.h
 +++ b/components/content_settings/core/browser/content_settings_utils.h
-@@ -78,6 +78,12 @@ bool IsConstraintPersistent(const ContentSettingConstraints& constraints);
+@@ -82,6 +82,12 @@ bool IsConstraintPersistent(const ContentSettingConstraints& constraints);
  // Returns whether the given type supports tracking last_visit timestamps.
  bool CanTrackLastVisit(ContentSettingsType type);
  
@@ -542,7 +541,7 @@ diff --git a/components/page_info/android/page_info_controller_android.cc b/comp
 diff --git a/components/page_info/page_info.cc b/components/page_info/page_info.cc
 --- a/components/page_info/page_info.cc
 +++ b/components/page_info/page_info.cc
-@@ -1339,6 +1339,8 @@ void PageInfo::PopulatePermissionInfo(PermissionInfo& permission_info,
+@@ -1319,6 +1319,8 @@ void PageInfo::PopulatePermissionInfo(PermissionInfo& permission_info,
    permission_info.is_one_time =
        (info.metadata.session_model() ==
         content_settings::mojom::SessionModel::ONE_TIME);
@@ -1253,33 +1252,37 @@ diff --git a/components/permissions/permission_request.cc b/components/permissio
  PermissionRequest::~PermissionRequest() {
    std::move(request_finished_callback_).Run();
  }
-@@ -518,7 +528,19 @@ PermissionRequest::GetGeolocationPromptType() const {
+@@ -518,12 +528,21 @@ PermissionRequest::GetGeolocationPromptType() const {
  }
  
  void PermissionRequest::PermissionGranted(const PromptOptions& prompt_options,
 -                                          bool is_one_time) {
 +                                          bool is_one_time,
 +                                          content_settings::mojom::LifetimeMode lifetime_option) {
+   const PermissionDecision overall_decision =
+       is_one_time ? PermissionDecision::kAllowThisTime
+                   : PermissionDecision::kAllow;
+   CHECK(!final_decision_.has_value());
+   final_decision_ = overall_decision;
 +  if (permission_decided_callback_withlifetime_) {
 +    std::move(permission_decided_callback_withlifetime_)
-+        .Run(PermissionPromptDecision{.overall_decision =
-+                                          is_one_time
-+                                              ? PermissionDecision::kAllowThisTime
-+                                              : PermissionDecision::kAllow,
++        .Run(PermissionPromptDecision{.overall_decision = overall_decision,
 +                                      .prompt_options = prompt_options,
 +                                      .is_final = true},
 +            /*request_data=*/*data_, lifetime_option);
 +    return;
 +  }
    std::move(permission_decided_callback_)
-       .Run(PermissionPromptDecision{.overall_decision =
-                                         is_one_time
-@@ -529,7 +551,16 @@ void PermissionRequest::PermissionGranted(const PromptOptions& prompt_options,
+       .Run(PermissionPromptDecision{.overall_decision = overall_decision,
+                                     .prompt_options = prompt_options,
+@@ -531,9 +550,18 @@ void PermissionRequest::PermissionGranted(const PromptOptions& prompt_options,
             /*request_data=*/*data_);
  }
  
 -void PermissionRequest::PermissionDenied() {
 +void PermissionRequest::PermissionDenied(content_settings::mojom::LifetimeMode lifetime_option) {
+   CHECK(!final_decision_.has_value());
+   final_decision_ = PermissionDecision::kDeny;
 +  if (permission_decided_callback_withlifetime_) {
 +    std::move(permission_decided_callback_withlifetime_)
 +        .Run(PermissionPromptDecision{.overall_decision =
@@ -1292,21 +1295,31 @@ diff --git a/components/permissions/permission_request.cc b/components/permissio
    std::move(permission_decided_callback_)
        .Run(PermissionPromptDecision{.overall_decision =
                                          PermissionDecision::kDeny,
-@@ -539,6 +570,14 @@ void PermissionRequest::PermissionDenied() {
- }
+@@ -544,13 +572,24 @@ void PermissionRequest::PermissionDenied() {
  
  void PermissionRequest::Cancelled(bool is_final_decision) {
-+  if (permission_decided_callback_withlifetime_) {
-+    permission_decided_callback_withlifetime_.Run(
+   PermissionDecidedCallback callback;
++  PermissionDecidedCallbackWithLifetime lifetime_callback;
+   if (is_final_decision) {
+     if (!final_decision_.has_value()) {
+       final_decision_ = PermissionDecision::kNone;
+     }
+     callback = std::move(permission_decided_callback_);
++    lifetime_callback = std::move(permission_decided_callback_withlifetime_);
+   } else {
+     callback = permission_decided_callback_;
++    lifetime_callback = permission_decided_callback_withlifetime_;
++  }
++  if (lifetime_callback) {
++    std::move(lifetime_callback).Run(
 +        PermissionPromptDecision{.overall_decision = PermissionDecision::kNone,
 +                                 .prompt_options = std::monostate(),
 +                                 .is_final = is_final_decision},
 +        /*request_data=*/*data_, content_settings::mojom::LifetimeMode::ALWAYS);
 +    return;
-+  }
-   if (permission_decided_callback_) {
-     permission_decided_callback_.Run(
-         PermissionPromptDecision{.overall_decision = PermissionDecision::kNone,
+   }
+   if (callback) {
+     std::move(callback).Run(
 diff --git a/components/permissions/permission_request.h b/components/permissions/permission_request.h
 --- a/components/permissions/permission_request.h
 +++ b/components/permissions/permission_request.h
@@ -1347,16 +1360,16 @@ diff --git a/components/permissions/permission_request.h b/components/permission
  
    // Called when the user has cancelled the permission request. This
    // corresponds to a denial, but is segregated in case the context needs to
-@@ -269,6 +279,9 @@ class PermissionRequest {
+@@ -279,6 +289,9 @@ class PermissionRequest {
    // Called once a decision is made about the permission.
    PermissionDecidedCallback permission_decided_callback_;
  
 +  // Called once a decision is made about the permission (with lifetime option).
 +  PermissionDecidedCallbackWithLifetime permission_decided_callback_withlifetime_;
 +
-   // Called when the request is finished to perform bookkeeping tasks.
-   base::OnceClosure request_finished_callback_;
- 
+   // Set once a final decision (`PermissionGranted()`, `PermissionDenied()`, or
+   // `Cancelled(/*is_final_decision=*/true)`) is made.
+   std::optional<PermissionDecision> final_decision_;
 diff --git a/components/permissions/permission_request_manager.cc b/components/permissions/permission_request_manager.cc
 --- a/components/permissions/permission_request_manager.cc
 +++ b/components/permissions/permission_request_manager.cc
@@ -1444,7 +1457,7 @@ diff --git a/components/permissions/permission_request_manager.cc b/components/p
    }
  
    NotifyRequestDecided(action);
-@@ -1659,32 +1673,33 @@ PermissionRequestManager::VisitDuplicateRequests(
+@@ -1689,32 +1703,33 @@ PermissionRequestManager::VisitDuplicateRequests(
  void PermissionRequestManager::PermissionGrantedIncludingDuplicates(
      PermissionRequest* request,
      const PromptOptions& prompt_options,
@@ -1488,7 +1501,7 @@ diff --git a/components/permissions/permission_request_manager.cc b/components/p
        request);
  }
  
-@@ -1980,7 +1995,7 @@ void PermissionRequestManager::LogWarningToConsole(const char* message) {
+@@ -2010,7 +2025,7 @@ void PermissionRequestManager::LogWarningToConsole(const char* message) {
  void PermissionRequestManager::DoAutoResponseForTesting() {
    switch (auto_response_for_test_) {
      case ACCEPT_ONCE:

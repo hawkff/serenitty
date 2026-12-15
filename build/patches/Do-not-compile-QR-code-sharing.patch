@@ -5,46 +5,49 @@ Subject: Do not compile QR code sharing
 License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 ---
  chrome/android/BUILD.gn                       |  1 -
- .../chrome/browser/ChromeTabbedActivity.java  |  6 +----
- .../ChromeContextMenuPopulator.java           | 12 ----------
+ .../chrome/browser/ChromeTabbedActivity.java  |  9 --------
+ .../ChromeContextMenuPopulator.java           | 13 -----------
  .../chrome/browser/ui/RootUiCoordinator.java  |  5 +---
  chrome/browser/prefs/browser_prefs.cc         |  2 +-
  chrome/browser/share/BUILD.gn                 |  1 -
  ...omeProvidedSharingOptionsProviderBase.java | 23 -------------------
  chrome/browser/share/android/java_sources.gni | 11 ---------
- 8 files changed, 3 insertions(+), 58 deletions(-)
+ 8 files changed, 2 insertions(+), 63 deletions(-)
 
 diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 --- a/chrome/android/BUILD.gn
 +++ b/chrome/android/BUILD.gn
-@@ -2745,7 +2745,6 @@ if (_is_default_toolchain) {
+@@ -2755,7 +2755,6 @@ if (_is_default_toolchain) {
+     sources = [
+       "../browser/share/android/java/src/org/chromium/chrome/browser/share/BitmapDownloadRequest.java",
        "../browser/share/android/java/src/org/chromium/chrome/browser/share/link_to_text/LinkToTextBridge.java",
-       "../browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/bitmap_generation/LongScreenshotsTabService.java",
-       "../browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/bitmap_generation/LongScreenshotsTabServiceFactory.java",
 -      "../browser/share/android/java/src/org/chromium/chrome/browser/share/qrcode/QRCodeGenerator.java",
        "../browser/share/android/java/src/org/chromium/chrome/browser/share/screenshot/EditorScreenshotTask.java",
        "../browser/share/android/java/src/org/chromium/chrome/browser/share/send_tab_to_self/NotificationManager.java",
-       "../browser/share/android/java/src/org/chromium/chrome/browser/share/send_tab_to_self/SendTabToSelfAndroidBridge.java",
+       "../browser/share/android/java/src/org/chromium/chrome/browser/share/send_tab_to_self/PageContextBridge.java",
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -262,7 +262,6 @@ import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+@@ -261,7 +261,6 @@ import org.chromium.chrome.browser.selection.ChromeSelectionDropdownMenuDelegate
+ import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
  import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
  import org.chromium.chrome.browser.share.ShareDelegate;
- import org.chromium.chrome.browser.share.ShareHelper;
 -import org.chromium.chrome.browser.share.qrcode.QrCodeCoordinator;
  import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
  import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfBackPressHandler;
- import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfGestureDetector;
-@@ -4591,10 +4590,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+ import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfMetricsRecorder;
+@@ -4655,14 +4654,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              return false;
          } else if (id == R.id.qr_code_menu_id) {
              assert currentTab != null;
 -            var windowAndroid = assertNonNull(getWindowAndroid());
 -            QrCodeCoordinator qrCodeCoordinator =
--                    new QrCodeCoordinator(this, currentTab.getUrl().getSpec(), windowAndroid);
+-                    new QrCodeCoordinator(
+-                            this,
+-                            currentTab.getUrl().getSpec(),
+-                            windowAndroid,
+-                            currentTab.getProfile());
 -            qrCodeCoordinator.show();
-+
              RecordUserAction.record("MobileMenuQRCode");
              return true;
          } else if (id == R.id.name_window_menu_id) {
@@ -59,7 +62,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
  import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
  import org.chromium.chrome.browser.tab.Tab;
  import org.chromium.chrome.browser.tab.TabContextMenuItemDelegate;
-@@ -1271,17 +1270,6 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -1307,18 +1306,6 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
              if (tab != null) {
                  TranslateBridge.translateTabWhenReady(tab);
              }
@@ -70,7 +73,8 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
 -                Activity activity = window.getActivity().get();
 -                if (activity != null) {
 -                    QrCodeCoordinator qrCodeCoordinator =
--                            new QrCodeCoordinator(activity, mParams.getPageUrl().getSpec(), window);
+-                            new QrCodeCoordinator(
+-                                    activity, mParams.getPageUrl().getSpec(), window, getProfile());
 -                    qrCodeCoordinator.show();
 -                }
 -            }
@@ -80,7 +84,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
-@@ -154,7 +154,6 @@ import org.chromium.chrome.browser.recent_tabs.RestoreTabsFeatureHelper;
+@@ -155,7 +155,6 @@ import org.chromium.chrome.browser.recent_tabs.RestoreTabsFeatureHelper;
  import org.chromium.chrome.browser.searchwidget.SearchActivityUtils;
  import org.chromium.chrome.browser.share.ShareDelegate;
  import org.chromium.chrome.browser.share.ShareDelegate.ShareOrigin;
@@ -88,7 +92,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordi
  import org.chromium.chrome.browser.share.scroll_capture.ScrollCaptureManager;
  import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
  import org.chromium.chrome.browser.signin.WebSigninRedirectCoordinator;
-@@ -936,9 +935,7 @@ public class RootUiCoordinator
+@@ -932,9 +931,7 @@ public class RootUiCoordinator
      }
  
      public void onAttachFragment(Fragment fragment) {
@@ -102,7 +106,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordi
 diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -2084,7 +2084,7 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+@@ -2124,7 +2124,7 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
    registry->RegisterBooleanPref(prefs::kChromeForTestingAllowed, true);
  #endif
  
@@ -160,7 +164,7 @@ diff --git a/chrome/browser/share/android/java/src/org/chromium/chrome/browser/s
 -                        (view) -> {
 -                            QrCodeCoordinator qrCodeCoordinator =
 -                                    new QrCodeCoordinator(
--                                            mActivity, mUrl, mShareParams.getWindow());
+-                                            mActivity, mUrl, mShareParams.getWindow(), mProfile);
 -                            qrCodeCoordinator.show();
 -                        })
 -                .build();
@@ -172,10 +176,10 @@ diff --git a/chrome/browser/share/android/java/src/org/chromium/chrome/browser/s
 diff --git a/chrome/browser/share/android/java_sources.gni b/chrome/browser/share/android/java_sources.gni
 --- a/chrome/browser/share/android/java_sources.gni
 +++ b/chrome/browser/share/android/java_sources.gni
-@@ -31,17 +31,6 @@ share_java_sources = [
-   "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/bitmap_generation/LongScreenshotsTabService.java",
-   "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/bitmap_generation/LongScreenshotsTabServiceFactory.java",
-   "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/bitmap_generation/ScreenshotBoundsManager.java",
+@@ -24,17 +24,6 @@ share_java_sources = [
+   "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/LongScreenshotsCoordinator.java",
+   "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/LongScreenshotsMediator.java",
+   "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/LongScreenshotsUtils.java",
 -  "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/qrcode/QRCodeGenerator.java",
 -  "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/qrcode/QrCodeCoordinator.java",
 -  "//chrome/browser/share/android/java/src/org/chromium/chrome/browser/share/qrcode/QrCodeDialog.java",
