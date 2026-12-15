@@ -823,7 +823,7 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  .../rust/phf_macros/v0_11/README.chromium     |   11 +
  third_party/rust/phf_shared/v0_11/BUILD.gn    |   72 +
  .../rust/phf_shared/v0_11/README.chromium     |   11 +
- .../rust/precomputed_hash/v0_1/BUILD.gn       |   66 +
+ .../rust/precomputed_hash/v0_1/BUILD.gn       |   64 +
  .../precomputed_hash/v0_1/README.chromium     |   10 +
  third_party/rust/rand/v0_8/BUILD.gn           |   95 +
  third_party/rust/rand/v0_8/README.chromium    |   12 +
@@ -848,7 +848,7 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  third_party/rust/thiserror/v1/README.chromium |   11 +
  third_party/rust/thiserror_impl/v1/BUILD.gn   |   80 +
  .../rust/thiserror_impl/v1/README.chromium    |   11 +
- 828 files changed, 137832 insertions(+), 18 deletions(-)
+ 828 files changed, 137830 insertions(+), 18 deletions(-)
  create mode 100644 third_party/rust/adblock/v0_13/BUILD.gn
  create mode 100644 third_party/rust/adblock/v0_13/README.chromium
  create mode 100644 third_party/rust/arrayvec/v0_7/BUILD.gn
@@ -142965,7 +142965,7 @@ diff --git a/third_party/rust/precomputed_hash/v0_1/BUILD.gn b/third_party/rust/
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/precomputed_hash/v0_1/BUILD.gn
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,64 @@
 +# Copyright 2023 The Chromium Authors
 +# Use of this source code is governed by a BSD-style license that can be
 +# found in the LICENSE file.
@@ -142980,10 +142980,8 @@ new file mode 100644
 +  crate_name = "precomputed_hash"
 +  epoch = "0.1"
 +  crate_type = "rlib"
-+  crate_root =
-+      "//third_party/rust/chromium_crates_io/vendor/precomputed-hash-v0_1/src/lib.rs"
-+  sources =
-+      [ "//third_party/rust/chromium_crates_io/vendor/precomputed-hash-v0_1/src/lib.rs" ]
++  crate_root = "//third_party/rust/chromium_crates_io/vendor/precomputed-hash-v0_1/src/lib.rs"
++  sources = [ "//third_party/rust/chromium_crates_io/vendor/precomputed-hash-v0_1/src/lib.rs" ]
 +  inputs = []
 +
 +  build_native_rust_unit_tests = false
