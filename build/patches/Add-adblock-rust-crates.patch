@@ -2,7 +2,7 @@ From: hawkff <109485367+hawkff@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 21:47:00 +0000
 Subject: Add adblock-rust crates
 
-Vendors the adblock crate 0.13.6 (network and cosmetic filtering with
+Vendors the adblock crate 0.13.7 (network and cosmetic filtering with
 CSS selector validation) and the crates it needs that are not in the
 tree yet: arrayvec, cssparser, cssparser-macros, derive_more,
 derive_more-impl, dtoa, dtoa-short, flatbuffers, idna, idna_adapter,
@@ -69,7 +69,7 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  .../flatbuffers/containers/flat_multimap.rs   |  144 +
  .../flatbuffers/containers/flat_serialize.rs  |  119 +
  .../src/flatbuffers/containers/flat_set.rs    |   68 +
- .../src/flatbuffers/containers/hash_index.rs  |  218 +
+ .../src/flatbuffers/containers/hash_index.rs  |  235 +
  .../src/flatbuffers/containers/hash_map.rs    |  102 +
  .../src/flatbuffers/containers/hash_set.rs    |   71 +
  .../src/flatbuffers/containers/mod.rs         |    9 +
@@ -95,25 +95,28 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  .../vendor/arrayvec-v0_7/.cargo_vcs_info.json |    6 +
  .../arrayvec-v0_7/.github/workflows/ci.yml    |   94 +
  .../vendor/arrayvec-v0_7/.gitignore           |   12 +
- .../vendor/arrayvec-v0_7/CHANGELOG.md         |  342 +
+ .../vendor/arrayvec-v0_7/CHANGELOG.md         |  362 +
  .../vendor/arrayvec-v0_7/Cargo.lock           |  110 +
- .../vendor/arrayvec-v0_7/Cargo.toml           |  112 +
- .../vendor/arrayvec-v0_7/Cargo.toml.orig      |   62 +
+ .../vendor/arrayvec-v0_7/Cargo.toml           |  120 +
+ .../vendor/arrayvec-v0_7/Cargo.toml.orig      |   69 +
  .../vendor/arrayvec-v0_7/LICENSE-APACHE       |  201 +
  .../vendor/arrayvec-v0_7/LICENSE-MIT          |   25 +
- .../vendor/arrayvec-v0_7/README.md            |   27 +
+ .../vendor/arrayvec-v0_7/README.md            |   22 +
  .../arrayvec-v0_7/benches/arraystring.rs      |   90 +
- .../vendor/arrayvec-v0_7/benches/extend.rs    |   78 +
- .../vendor/arrayvec-v0_7/src/array_string.rs  |  716 ++
- .../vendor/arrayvec-v0_7/src/arrayvec.rs      | 1388 ++++
+ .../vendor/arrayvec-v0_7/benches/clone.rs     |   43 +
+ .../vendor/arrayvec-v0_7/benches/extend.rs    |   82 +
+ .../vendor/arrayvec-v0_7/src/array_string.rs  |  713 ++
+ .../vendor/arrayvec-v0_7/src/arrayvec.rs      | 1426 ++++
  .../vendor/arrayvec-v0_7/src/arrayvec_impl.rs |   87 +
  .../vendor/arrayvec-v0_7/src/char.rs          |   92 +
  .../vendor/arrayvec-v0_7/src/errors.rs        |   49 +
  .../vendor/arrayvec-v0_7/src/lib.rs           |   70 +
  .../vendor/arrayvec-v0_7/src/utils.rs         |   11 +
  .../vendor/arrayvec-v0_7/tests/borsh.rs       |   73 +
+ .../arrayvec-v0_7/tests/codegen/clone_copy.rs |    8 +
+ .../arrayvec-v0_7/tests/codegen/justfile      |   51 +
  .../vendor/arrayvec-v0_7/tests/serde.rs       |   79 +
- .../vendor/arrayvec-v0_7/tests/tests.rs       |  802 ++
+ .../vendor/arrayvec-v0_7/tests/tests.rs       |  861 +++
  .../.cargo-checksum.json                      |    1 +
  .../.cargo_vcs_info.json                      |    6 +
  .../vendor/cssparser-macros-v0_6/Cargo.toml   |   34 +
@@ -611,17 +614,18 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  .../vendor/rand_core-v0_6/src/os.rs           |   85 +
  .../vendor/rustc-hash-v2/.cargo-checksum.json |    1 +
  .../vendor/rustc-hash-v2/.cargo_vcs_info.json |    6 +
+ .../.github/workflows/publish.yml             |   57 +
  .../rustc-hash-v2/.github/workflows/rust.yml  |   73 +
  .../vendor/rustc-hash-v2/.gitignore           |    3 +
- .../vendor/rustc-hash-v2/CHANGELOG.md         |   41 +
+ .../vendor/rustc-hash-v2/CHANGELOG.md         |   56 +
  .../vendor/rustc-hash-v2/CODE_OF_CONDUCT.md   |    3 +
- .../vendor/rustc-hash-v2/Cargo.lock           |   90 +
+ .../vendor/rustc-hash-v2/Cargo.lock           |  148 +
  .../vendor/rustc-hash-v2/Cargo.toml           |   50 +
  .../vendor/rustc-hash-v2/Cargo.toml.orig      |   20 +
  .../vendor/rustc-hash-v2/LICENSE-APACHE       |  176 +
  .../vendor/rustc-hash-v2/LICENSE-MIT          |   23 +
  .../vendor/rustc-hash-v2/README.md            |   42 +
- .../vendor/rustc-hash-v2/src/lib.rs           |  472 ++
+ .../vendor/rustc-hash-v2/src/lib.rs           |  494 ++
  .../vendor/rustc-hash-v2/src/random_state.rs  |  101 +
  .../vendor/rustc-hash-v2/src/seeded_state.rs  |   76 +
  .../rustc_version-v0_4/.cargo-checksum.json   |    1 +
@@ -819,12 +823,16 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  .../rust/phf_macros/v0_11/README.chromium     |   11 +
  third_party/rust/phf_shared/v0_11/BUILD.gn    |   72 +
  .../rust/phf_shared/v0_11/README.chromium     |   11 +
+ .../rust/precomputed_hash/v0_1/BUILD.gn       |   66 +
+ .../precomputed_hash/v0_1/README.chromium     |   10 +
  third_party/rust/rand/v0_8/BUILD.gn           |   95 +
  third_party/rust/rand/v0_8/README.chromium    |   12 +
  third_party/rust/rand_core/v0_6/BUILD.gn      |   72 +
  .../rust/rand_core/v0_6/README.chromium       |   12 +
  third_party/rust/regex/v1/BUILD.gn            |    1 -
  third_party/rust/regex/v1/README.chromium     |    4 +-
+ third_party/rust/rustc_hash/v2/BUILD.gn       |   74 +
+ .../rust/rustc_hash/v2/README.chromium        |   11 +
  third_party/rust/seahash/v4/BUILD.gn          |   74 +
  third_party/rust/seahash/v4/LICENSE           |   19 +
  third_party/rust/seahash/v4/README.chromium   |   11 +
@@ -840,7 +848,7 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  third_party/rust/thiserror/v1/README.chromium |   11 +
  third_party/rust/thiserror_impl/v1/BUILD.gn   |   80 +
  .../rust/thiserror_impl/v1/README.chromium    |   11 +
- 820 files changed, 137272 insertions(+), 18 deletions(-)
+ 828 files changed, 137832 insertions(+), 18 deletions(-)
  create mode 100644 third_party/rust/adblock/v0_13/BUILD.gn
  create mode 100644 third_party/rust/adblock/v0_13/README.chromium
  create mode 100644 third_party/rust/arrayvec/v0_7/BUILD.gn
@@ -919,6 +927,7 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/LICENSE-MIT
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/README.md
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/arraystring.rs
+ create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/clone.rs
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/extend.rs
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/src/array_string.rs
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/src/arrayvec.rs
@@ -928,6 +937,8 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/src/lib.rs
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/src/utils.rs
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/borsh.rs
+ create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/codegen/clone_copy.rs
+ create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/codegen/justfile
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/serde.rs
  create mode 100644 third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/tests.rs
  create mode 100644 third_party/rust/chromium_crates_io/vendor/cssparser-macros-v0_6/.cargo-checksum.json
@@ -1427,6 +1438,7 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  create mode 100644 third_party/rust/chromium_crates_io/vendor/rand_core-v0_6/src/os.rs
  create mode 100644 third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.cargo-checksum.json
  create mode 100644 third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.cargo_vcs_info.json
+ create mode 100644 third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.github/workflows/publish.yml
  create mode 100644 third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.github/workflows/rust.yml
  create mode 100644 third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.gitignore
  create mode 100644 third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/CHANGELOG.md
@@ -1635,10 +1647,14 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  create mode 100644 third_party/rust/phf_macros/v0_11/README.chromium
  create mode 100644 third_party/rust/phf_shared/v0_11/BUILD.gn
  create mode 100644 third_party/rust/phf_shared/v0_11/README.chromium
+ create mode 100644 third_party/rust/precomputed_hash/v0_1/BUILD.gn
+ create mode 100644 third_party/rust/precomputed_hash/v0_1/README.chromium
  create mode 100644 third_party/rust/rand/v0_8/BUILD.gn
  create mode 100644 third_party/rust/rand/v0_8/README.chromium
  create mode 100644 third_party/rust/rand_core/v0_6/BUILD.gn
  create mode 100644 third_party/rust/rand_core/v0_6/README.chromium
+ create mode 100644 third_party/rust/rustc_hash/v2/BUILD.gn
+ create mode 100644 third_party/rust/rustc_hash/v2/README.chromium
  create mode 100644 third_party/rust/seahash/v4/BUILD.gn
  create mode 100644 third_party/rust/seahash/v4/LICENSE
  create mode 100644 third_party/rust/seahash/v4/README.chromium
@@ -1726,7 +1742,7 @@ new file mode 100644
 +  cargo_pkg_name = "adblock"
 +  cargo_pkg_description = "Native Rust module for Adblock Plus syntax (e.g. EasyList, EasyPrivacy) filter parsing and matching."
 +  cargo_pkg_repository = "https://github.com/brave/adblock-rust/"
-+  cargo_pkg_version = "0.13.6"
++  cargo_pkg_version = "0.13.7"
 +
 +  allow_unsafe = true
 +
@@ -1796,8 +1812,8 @@ new file mode 100644
 @@ -0,0 +1,11 @@
 +Name: adblock
 +URL: https://crates.io/crates/adblock
-+Version: 0.13.6
-+Revision: 1108c61472dd5a29ae56388ee936048c4fe5a69f
++Version: 0.13.7
++Revision: fe960fbf5485b9f266e5a7f64973aadbd430c60c
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: MPL-2.0
 +License File: //third_party/rust/chromium_crates_io/vendor/adblock-v0_13/LICENSE
@@ -1855,7 +1871,7 @@ new file mode 100644
 +  cargo_pkg_name = "arrayvec"
 +  cargo_pkg_description = "A vector with fixed capacity, backed by an array (it can be stored on the stack too). Implements fixed capacity ArrayVec and ArrayString."
 +  cargo_pkg_repository = "https://github.com/bluss/arrayvec"
-+  cargo_pkg_version = "0.7.8"
++  cargo_pkg_version = "0.7.9"
 +
 +  allow_unsafe = true
 +
@@ -1906,8 +1922,8 @@ new file mode 100644
 @@ -0,0 +1,11 @@
 +Name: arrayvec
 +URL: https://crates.io/crates/arrayvec
-+Version: 0.7.8
-+Revision: 0cb664cf505844348538230479b0040b44f3faf1
++Version: 0.7.9
++Revision: f1a57539648565150cace9873f86240a7186aa0e
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Apache-2.0
 +License File: //third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/LICENSE-APACHE
@@ -1940,7 +1956,7 @@ diff --git a/third_party/rust/chromium_crates_io/Cargo.lock b/third_party/rust/c
  
 +[[package]]
 +name = "adblock"
-+version = "0.13.6"
++version = "0.13.7"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
 +dependencies = [
 + "arrayvec",
@@ -1971,7 +1987,7 @@ diff --git a/third_party/rust/chromium_crates_io/Cargo.lock b/third_party/rust/c
  
 +[[package]]
 +name = "arrayvec"
-+version = "0.7.8"
++version = "0.7.9"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
 +
  [[package]]
@@ -2255,7 +2271,7 @@ diff --git a/third_party/rust/chromium_crates_io/Cargo.lock b/third_party/rust/c
  
 +[[package]]
 +name = "rustc-hash"
-+version = "2.1.3"
++version = "2.1.4"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
 +
 +[[package]]
@@ -2371,7 +2387,7 @@ diff --git a/third_party/rust/chromium_crates_io/Cargo.toml b/third_party/rust/c
  xml = "1.4.0"
  
 +[dependencies.adblock]
-+version = "0.13.6"
++version = "0.13.7"
 +default-features = false
 +features = ["css-validation", "debug-info", "full-regex-handling", "single-thread"]
 +
@@ -2627,7 +2643,7 @@ new file mode 100644
 @@ -0,0 +1,6 @@
 +{
 +  "git": {
-+    "sha1": "1108c61472dd5a29ae56388ee936048c4fe5a69f"
++    "sha1": "fe960fbf5485b9f266e5a7f64973aadbd430c60c"
 +  },
 +  "path_in_vcs": ""
 +}
@@ -2649,7 +2665,7 @@ new file mode 100644
 +
 +[[package]]
 +name = "adblock"
-+version = "0.13.6"
++version = "0.13.7"
 +dependencies = [
 + "addr",
 + "arrayvec",
@@ -3031,9 +3047,9 @@ new file mode 100644
 +
 +[[package]]
 +name = "form_urlencoded"
-+version = "1.2.2"
++version = "1.2.3"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
++checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 +dependencies = [
 + "percent-encoding",
 +]
@@ -3598,9 +3614,9 @@ new file mode 100644
 +
 +[[package]]
 +name = "serde_json"
-+version = "1.0.154"
++version = "1.0.157"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
++checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 +dependencies = [
 + "itoa",
 + "memchr",
@@ -3748,9 +3764,9 @@ new file mode 100644
 +
 +[[package]]
 +name = "url"
-+version = "2.5.8"
++version = "2.5.9"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
++checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
 +dependencies = [
 + "form_urlencoded",
 + "idna",
@@ -4008,7 +4024,7 @@ new file mode 100644
 +[package]
 +edition = "2024"
 +name = "adblock"
-+version = "0.13.6"
++version = "0.13.7"
 +authors = [
 +    "Anton Lazarev <alazarev@brave.com>",
 +    "Andrius Aucinas",
@@ -4187,7 +4203,7 @@ new file mode 100644
 @@ -0,0 +1,108 @@
 +[package]
 +name = "adblock"
-+version = "0.13.6"
++version = "0.13.7"
 +authors = ["Anton Lazarev <alazarev@brave.com>", "Andrius Aucinas"]
 +edition = "2024"
 +
@@ -13742,7 +13758,7 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/adblock-v0_13/src/flatbu
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/adblock-v0_13/src/flatbuffers/containers/hash_index.rs
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,235 @@
 +/// An inner implementation of a HashMap-like container with open addressing.
 +/// Designed to be used in HashMap, HashSet, HashMultiMap.
 +/// The load factor is 25%-50%.
@@ -13894,16 +13910,15 @@ new file mode 100644
 +                || (self.indexes[slot] == key && !allow_duplicates)
 +        });
 +
-+        if HashKey::is_empty(&self.indexes[slot]) {
++        let slot = if HashKey::is_empty(&self.indexes[slot]) {
 +            self.indexes[slot] = key;
-+            self.values[slot] = value;
 +            self.size += 1;
-+            self.maybe_increase_capacity();
-+            (slot, &mut self.values[slot])
++            self.maybe_increase_capacity(slot)
 +        } else {
-+            self.values[slot] = value;
-+            (slot, &mut self.values[slot])
-+        }
++            slot
++        };
++        self.values[slot] = value;
++        (slot, &mut self.values[slot])
 +    }
 +
 +    fn capacity(&self) -> usize {
@@ -13921,10 +13936,10 @@ new file mode 100644
 +        new_value
 +    }
 +
-+    fn maybe_increase_capacity(&mut self) {
++    fn maybe_increase_capacity(&mut self, inserted_slot: usize) -> usize {
 +        if self.size * 2 <= self.capacity() {
 +            // Use 50% load factor.
-+            return;
++            return inserted_slot;
 +        }
 +
 +        let new_capacity = (self.capacity() * 2).next_power_of_two();
@@ -13933,15 +13948,20 @@ new file mode 100644
 +        self.indexes = vec![I::default(); new_capacity];
 +        self.values = vec![V::default(); new_capacity];
 +
-+        for (key, value) in old_indexes.into_iter().zip(old_values) {
++        let mut new_inserted_slot = inserted_slot;
++        for (old_slot, (key, value)) in old_indexes.into_iter().zip(old_values).enumerate() {
 +            if !HashKey::is_empty(&key) {
 +                let slot = find_slot(&key, new_capacity, |slot| -> bool {
 +                    HashKey::is_empty(&self.indexes[slot])
 +                });
 +                self.indexes[slot] = key;
 +                self.values[slot] = value;
++                if old_slot == inserted_slot {
++                    new_inserted_slot = slot;
++                }
 +            }
 +        }
++        new_inserted_slot
 +    }
 +
 +    pub fn consume(value: Self) -> (Vec<I>, Vec<V>) {
@@ -13952,6 +13972,19 @@ new file mode 100644
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
++
++    #[test]
++    fn get_or_insert_returns_the_value_after_growth() {
++        let mut builder = HashIndexBuilder::default();
++        for (key, value) in [("k0", 1), ("k1", 2), ("k2", 3)] {
++            *builder.get_or_insert(key, 0) = value;
++        }
++
++        assert_eq!(builder.capacity(), 8);
++        for (key, value) in [("k0", 1), ("k1", 2), ("k2", 3)] {
++            assert_eq!(*builder.get_or_insert(key, 0), value, "{key}");
++        }
++    }
 +
 +    #[test]
 +    fn test_get_hash() {
@@ -21909,7 +21942,7 @@ new file mode 100644
 @@ -0,0 +1,6 @@
 +{
 +  "git": {
-+    "sha1": "0cb664cf505844348538230479b0040b44f3faf1"
++    "sha1": "f1a57539648565150cace9873f86240a7186aa0e"
 +  },
 +  "path_in_vcs": ""
 +}
@@ -22034,9 +22067,29 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/CHANGELOG.
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/CHANGELOG.md
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,362 @@
 +Recent Changes (arrayvec)
 +=========================
++
++## 0.7.9
++
++- Fix UB in `IntoIter` slice, `Clone`, and `Debug` methods by
++  [@Snehal-Reddy](https://github.com/Snehal-Reddy)
++  [#332](https://github.com/bluss/arrayvec/pull/332)
++- Fix stacked borrows violation in `retain` panic path by
++  [@niklasf](https://github.com/niklasf)
++  [#326](https://github.com/bluss/arrayvec/pull/326)
++- Avoid `.clear()` in `ArrayVec` `Drop` if `T` doesn't need to drop by
++  [@barakugav](https://github.com/barakugav)
++  [#330](https://github.com/bluss/arrayvec/pull/330)
++- Optimize `ArrayVec::clone()` to behave like `Copy` when `T: Copy` by
++  [@barakugav](https://github.com/barakugav)
++  [#315](https://github.com/bluss/arrayvec/pull/315)
++- Simplify the code in optimized `extend` by
++  [@bluss](https://github.com/bluss)
++  [#316](https://github.com/bluss/arrayvec/pull/316)
++- Update README by [@atouchet](https://github.com/atouchet)
++  [#313](https://github.com/bluss/arrayvec/pull/313)
 +
 +## 0.7.8
 +
@@ -22386,7 +22439,7 @@ new file mode 100644
 +# It is not intended for manual editing.
 +[[package]]
 +name = "arrayvec"
-+version = "0.7.8"
++version = "0.7.9"
 +dependencies = [
 + "bencher",
 + "borsh",
@@ -22496,7 +22549,7 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/Cargo.toml
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/Cargo.toml
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,120 @@
 +# THIS FILE IS AUTOMATICALLY GENERATED BY CARGO
 +#
 +# When uploading crates to the registry Cargo will automatically
@@ -22512,7 +22565,7 @@ new file mode 100644
 +edition = "2018"
 +rust-version = "1.51"
 +name = "arrayvec"
-+version = "0.7.8"
++version = "0.7.9"
 +authors = ["bluss"]
 +build = false
 +autolib = false
@@ -22574,6 +22627,11 @@ new file mode 100644
 +harness = false
 +
 +[[bench]]
++name = "clone"
++path = "benches/clone.rs"
++harness = false
++
++[[bench]]
 +name = "extend"
 +path = "benches/extend.rs"
 +harness = false
@@ -22604,6 +22662,9 @@ new file mode 100644
 +
 +[build-dependencies]
 +
++[lints.clippy]
++while_let_on_iterator = "allow"
++
 +[profile.bench]
 +debug = 2
 +
@@ -22613,10 +22674,10 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/Cargo.toml
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/Cargo.toml.orig
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,69 @@
 +[package]
 +name = "arrayvec"
-+version = "0.7.8"
++version = "0.7.9"
 +authors = ["bluss"]
 +license = "MIT OR Apache-2.0"
 +edition = "2018"
@@ -22661,6 +22722,10 @@ new file mode 100644
 +name = "arraystring"
 +harness = false
 +
++[[bench]]
++name = "clone"
++harness = false
++
 +[features]
 +default = ["std"]
 +std = []
@@ -22676,6 +22741,9 @@ new file mode 100644
 +[package.metadata.release]
 +no-dev-version = true
 +tag-name = "{{version}}"
++
++[lints.clippy]
++while_let_on_iterator = "allow"
 diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/LICENSE-APACHE b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/LICENSE-APACHE
 new file mode 100644
 --- /dev/null
@@ -22916,34 +22984,29 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/README.md 
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/README.md
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,22 @@
++# arrayvec
 +
-+arrayvec
-+========
-+[![Crates.io: arrayvec](https://img.shields.io/crates/v/arrayvec.svg)](https://crates.io/crates/arrayvec)
++[![crates.io: arrayvec](https://img.shields.io/crates/v/arrayvec.svg)](https://crates.io/crates/arrayvec)
 +[![Documentation](https://docs.rs/arrayvec/badge.svg)](https://docs.rs/arrayvec)
-+[![Build Status](https://github.com/bluss/arrayvec/workflows/Continuous%20integration/badge.svg?branch=master)](https://github.com/bluss/arrayvec/actions)
-+
-+
-+
++[![Build Status](https://github.com/bluss/arrayvec/actions/workflows/ci.yml/badge.svg)](https://github.com/bluss/arrayvec/actions)
 +
 +[![License: Apache](https://img.shields.io/badge/License-Apache%202.0-red.svg)](LICENSE-APACHE)
 +OR
-+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
++[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE-MIT)
 +
 +A vector with fixed capacity.
 +
-+Please read the [`API documentation here`](https://docs.rs/arrayvec)
++Please read the [API documentation here](https://docs.rs/arrayvec).
 +
-+# License
++## License
 +
 +Dual-licensed to be compatible with the Rust project.
 +
 +Licensed under the Apache License, Version 2.0
-+http://www.apache.org/licenses/LICENSE-2.0 or the MIT license
-+http://opensource.org/licenses/MIT, at your
-+option. This file may not be copied, modified, or distributed
-+except according to those terms.
++https://www.apache.org/licenses/LICENSE-2.0 or the MIT license
++https://opensource.org/license/mit, at your option. This file may not be copied,
++modified, or distributed except according to those terms.
 diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/arraystring.rs b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/arraystring.rs
 new file mode 100644
 --- /dev/null
@@ -23039,76 +23102,128 @@ new file mode 100644
 +benchmark_group!(benches, try_push_c, try_push_alpha, try_push_string, push_c,
 +                 push_alpha, push_string);
 +benchmark_main!(benches);
-diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/extend.rs b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/extend.rs
+diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/clone.rs b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/clone.rs
 new file mode 100644
 --- /dev/null
-+++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/extend.rs
-@@ -0,0 +1,78 @@
++++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/clone.rs
+@@ -0,0 +1,43 @@
 +
 +extern crate arrayvec;
 +#[macro_use] extern crate bencher;
-+
-+use std::io::Write;
 +
 +use arrayvec::ArrayVec;
 +
 +use bencher::Bencher;
 +use bencher::black_box;
 +
++fn clone_x<const N: usize>(b: &mut Bencher) {
++    let mut v = ArrayVec::<u8, N>::new();
++    v.extend((0..N).map(|x| x as u8));
++    b.iter(|| {
++        black_box(v.clone())
++    });
++    b.bytes = v.len() as u64;
++}
++
++fn clone_8(b: &mut Bencher) {
++    clone_x::<8>(b);
++}
++fn clone_16(b: &mut Bencher) {
++    clone_x::<16>(b);
++}
++fn clone_32(b: &mut Bencher) {
++    clone_x::<32>(b);
++}
++fn clone_64(b: &mut Bencher) {
++    clone_x::<64>(b);
++}
++fn clone_512(b: &mut Bencher) {
++    clone_x::<512>(b);
++}
++
++benchmark_group!(benches,
++                 clone_8,
++                 clone_16,
++                 clone_32,
++                 clone_64,
++                 clone_512
++);
++
++benchmark_main!(benches);
+diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/extend.rs b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/extend.rs
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/benches/extend.rs
+@@ -0,0 +1,82 @@
++extern crate arrayvec;
++#[macro_use] extern crate bencher;
++
++use std::io::Write;
++use std::hint::black_box;
++
++const CAP: usize = 1024 * 5;
++
++use arrayvec::ArrayVec;
++use bencher::Bencher;
++
 +fn extend_with_constant(b: &mut Bencher) {
-+    let mut v = ArrayVec::<u8, 512>::new();
-+    let cap = v.capacity();
++    let mut v = ArrayVec::<u8, CAP>::new();
 +    b.iter(|| {
 +        v.clear();
-+        let constant = black_box(1);
-+        v.extend((0..cap).map(move |_| constant));
-+        v[511]
++        let constant = black_box(255u8);
++        v.extend((0..CAP).map(move |_| constant));
++        black_box(v.as_ptr());
++        black_box(v[CAP - 1])
 +    });
 +    b.bytes = v.capacity() as u64;
 +}
 +
 +fn extend_with_range(b: &mut Bencher) {
-+    let mut v = ArrayVec::<u8, 512>::new();
-+    let cap = v.capacity();
++    let mut v = ArrayVec::<u8, CAP>::new();
 +    b.iter(|| {
 +        v.clear();
-+        let range = 0..cap;
-+        v.extend(range.map(|x| black_box(x as _)));
-+        v[511]
++        let r = black_box((0..CAP).map(|x| x as u8));
++        v.extend(r);
++        black_box(v.as_ptr());
++        black_box(v[CAP - 1])
 +    });
 +    b.bytes = v.capacity() as u64;
 +}
 +
 +fn extend_with_slice(b: &mut Bencher) {
-+    let mut v = ArrayVec::<u8, 512>::new();
-+    let data = [1; 512];
++    let data = [1u8; CAP];
++    let mut v = ArrayVec::<u8, CAP>::new();
 +    b.iter(|| {
 +        v.clear();
-+        let iter = data.iter().map(|&x| x);
-+        v.extend(iter);
-+        v[511]
++        let data = black_box(&data[..]);
++        v.extend(data.iter().copied());
++        black_box(v.as_ptr());
++        black_box(v[CAP - 1])
 +    });
 +    b.bytes = v.capacity() as u64;
 +}
 +
 +fn extend_with_write(b: &mut Bencher) {
-+    let mut v = ArrayVec::<u8, 512>::new();
-+    let data = [1; 512];
++    let data = [1u8; CAP];
++    let mut v = ArrayVec::<u8, CAP>::new();
 +    b.iter(|| {
 +        v.clear();
-+        v.write(&data[..]).ok();
-+        v[511]
++        let data = black_box(&data[..]);
++        v.write(data).ok();
++        black_box(v[CAP - 1])
 +    });
 +    b.bytes = v.capacity() as u64;
 +}
 +
 +fn extend_from_slice(b: &mut Bencher) {
-+    let mut v = ArrayVec::<u8, 512>::new();
-+    let data = [1; 512];
++    let data = [1u8; CAP];
++    let mut v = ArrayVec::<u8, CAP>::new();
 +    b.iter(|| {
 +        v.clear();
-+        v.try_extend_from_slice(&data).ok();
-+        v[511]
++        let data = black_box(&data[..]);
++        v.try_extend_from_slice(data).ok();
++        black_box(v.as_ptr());
++        black_box(v[CAP - 1]);
 +    });
 +    b.bytes = v.capacity() as u64;
 +}
@@ -23126,7 +23241,7 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/src/array_
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/src/array_string.rs
-@@ -0,0 +1,716 @@
+@@ -0,0 +1,713 @@
 +use std::borrow::{Borrow, BorrowMut};
 +use std::cmp;
 +use std::convert::TryFrom;
@@ -23440,10 +23555,7 @@ new file mode 100644
 +    /// assert_eq!(s.pop(), None);
 +    /// ```
 +    pub fn pop(&mut self) -> Option<char> {
-+        let ch = match self.chars().rev().next() {
-+            Some(ch) => ch,
-+            None => return None,
-+        };
++        let ch = self.chars().next_back()?;
 +        let new_len = self.len() - ch.len_utf8();
 +        unsafe {
 +            self.set_len(new_len);
@@ -23815,7 +23927,7 @@ new file mode 100644
 +    fn try_from(f: fmt::Arguments<'a>) -> Result<Self, Self::Error> {
 +        use fmt::Write;
 +        let mut v = Self::new();
-+        v.write_fmt(f).map_err(|e| CapacityError::new(e))?;
++        v.write_fmt(f).map_err(CapacityError::new)?;
 +        Ok(v)
 +    }
 +}
@@ -23847,7 +23959,7 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/src/arrayv
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/src/arrayvec.rs
-@@ -0,0 +1,1388 @@
+@@ -0,0 +1,1426 @@
 +
 +use std::cmp;
 +use std::iter;
@@ -23898,7 +24010,9 @@ new file mode 100644
 +
 +impl<T, const CAP: usize> Drop for ArrayVec<T, CAP> {
 +    fn drop(&mut self) {
-+        self.clear();
++        if mem::needs_drop::<T>() {
++            self.clear();
++        }
 +
 +        // MaybeUninit inhibits array's drop
 +    }
@@ -24332,10 +24446,11 @@ new file mode 100644
 +        impl<T, const CAP: usize> Drop for BackshiftOnDrop<'_, T, CAP> {
 +            fn drop(&mut self) {
 +                if self.deleted_cnt > 0 {
++                    let ptr = self.v.as_mut_ptr();
 +                    unsafe {
 +                        ptr::copy(
-+                            self.v.as_ptr().add(self.processed_len),
-+                            self.v.as_mut_ptr().add(self.processed_len - self.deleted_cnt),
++                            ptr.add(self.processed_len),
++                            ptr.add(self.processed_len - self.deleted_cnt),
 +                            self.original_len - self.processed_len
 +                        );
 +                    }
@@ -24554,8 +24669,8 @@ new file mode 100644
 +    pub unsafe fn into_inner_unchecked(self) -> [T; CAP] {
 +        debug_assert_eq!(self.len(), self.capacity());
 +        let self_ = ManuallyDrop::new(self);
-+        let array = ptr::read(self_.as_ptr() as *const [T; CAP]);
-+        array
++        
++        ptr::read(self_.as_ptr() as *const [T; CAP])
 +    }
 +
 +    /// Returns the ArrayVec, replacing the original with a new empty ArrayVec.
@@ -24568,7 +24683,7 @@ new file mode 100644
 +    /// assert!(v.is_empty());
 +    /// ```
 +    pub fn take(&mut self) -> Self  {
-+        mem::replace(self, Self::new())
++        std::mem::take(self)
 +    }
 +
 +    /// Return a slice containing all elements of the vector.
@@ -24763,17 +24878,29 @@ new file mode 100644
 +/// By-value iterator for `ArrayVec`.
 +pub struct IntoIter<T, const CAP: usize> {
 +    index: usize,
++    // Invariant: `self.index <= self.v.len()` and only `self.index..self.v.len()` are initialized.
++    // Slots `0..self.index` have been moved out, so `self.v` must not be dereferenced as a slice.
 +    v: ArrayVec<T, CAP>,
 +}
 +impl<T, const CAP: usize> IntoIter<T, CAP> {
 +    /// Returns the remaining items of this iterator as a slice.
 +    pub fn as_slice(&self) -> &[T] {
-+        &self.v[self.index..]
++        let len = self.len();
++        // Safety: `self.index <= self.v.len() <= CAP` keeps `add(self.index)` in bounds of
++        // `self.v.xs`; `self.index..self.v.len()` are initialized and borrowed via `&self`.
++        unsafe {
++            slice::from_raw_parts(self.v.as_ptr().add(self.index), len)
++        }
 +    }
 +
 +    /// Returns the remaining items of this iterator as a mutable slice.
 +    pub fn as_mut_slice(&mut self) -> &mut [T] {
-+        &mut self.v[self.index..]
++        let len = self.len();
++        // Safety: `self.index <= self.v.len() <= CAP` keeps `add(self.index)` in bounds of
++        // `self.v.xs`; `self.index..self.v.len()` are initialized and exclusively borrowed via `&mut self`.
++        unsafe {
++            slice::from_raw_parts_mut(self.v.as_mut_ptr().add(self.index), len)
++        }
 +    }
 +}
 +
@@ -24781,7 +24908,7 @@ new file mode 100644
 +    type Item = T;
 +
 +    fn next(&mut self) -> Option<Self::Item> {
-+        if self.index == self.v.len() {
++        if self.len() == 0 {
 +            None
 +        } else {
 +            unsafe {
@@ -24793,14 +24920,14 @@ new file mode 100644
 +    }
 +
 +    fn size_hint(&self) -> (usize, Option<usize>) {
-+        let len = self.v.len() - self.index;
++        let len = self.len();
 +        (len, Some(len))
 +    }
 +}
 +
 +impl<T, const CAP: usize> DoubleEndedIterator for IntoIter<T, CAP> {
 +    fn next_back(&mut self) -> Option<Self::Item> {
-+        if self.index == self.v.len() {
++        if self.len() == 0 {
 +            None
 +        } else {
 +            unsafe {
@@ -24812,7 +24939,11 @@ new file mode 100644
 +    }
 +}
 +
-+impl<T, const CAP: usize> ExactSizeIterator for IntoIter<T, CAP> { }
++impl<T, const CAP: usize> ExactSizeIterator for IntoIter<T, CAP> {
++    fn len(&self) -> usize {
++        self.v.len() - self.index
++    }
++}
 +
 +impl<T, const CAP: usize> Drop for IntoIter<T, CAP> {
 +    fn drop(&mut self) {
@@ -24834,7 +24965,7 @@ new file mode 100644
 +{
 +    fn clone(&self) -> IntoIter<T, CAP> {
 +        let mut v = ArrayVec::new();
-+        v.extend_from_slice(&self.v[self.index..]);
++        v.extend_from_slice(self.as_slice());
 +        v.into_iter()
 +    }
 +}
@@ -24845,7 +24976,7 @@ new file mode 100644
 +{
 +    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
 +        f.debug_list()
-+            .entries(&self.v[self.index..])
++            .entries(self.as_slice())
 +            .finish()
 +    }
 +}
@@ -24914,19 +25045,20 @@ new file mode 100644
 +    }
 +}
 +
-+struct ScopeExitGuard<T, Data, F>
-+    where F: FnMut(&Data, &mut T)
-+{
-+    value: T,
-+    data: Data,
-+    f: F,
++/// Guard that writes a `usize` length back to a `LenUint` field on drop.
++///
++/// Used to keep the `ArrayVec` length consistent if a panic occurs during
++/// element-by-element writing: on panic the vector is left with the temporally
++/// correct initialized length.
++struct WritebackGuard<'a> {
++    target: &'a mut LenUint,
++    len: usize,
 +}
 +
-+impl<T, Data, F> Drop for ScopeExitGuard<T, Data, F>
-+    where F: FnMut(&Data, &mut T)
-+{
++impl Drop for WritebackGuard<'_> {
++    #[inline(always)]
 +    fn drop(&mut self) {
-+        (self.f)(&self.data, &mut self.value)
++        *self.target = self.len as LenUint;
 +    }
 +}
 +
@@ -24942,7 +25074,7 @@ new file mode 100644
 +    #[track_caller]
 +    fn extend<I: IntoIterator<Item=T>>(&mut self, iter: I) {
 +        unsafe {
-+            self.extend_from_iter::<_, true>(iter)
++            self.extend_from_iter::<_, true>(iter.into_iter())
 +        }
 +    }
 +}
@@ -24954,50 +25086,38 @@ new file mode 100644
 +    panic!("ArrayVec: capacity exceeded in extend/from_iter");
 +}
 +
++
 +impl<T, const CAP: usize> ArrayVec<T, CAP> {
-+    /// Extend the arrayvec from the iterable.
++    /// Extend the vector from the iterator.
++    ///
++    /// ***Panics*** if extending the vector exceeds its capacity.
 +    ///
 +    /// ## Safety
 +    ///
-+    /// Unsafe because if CHECK is false, the length of the input is not checked.
-+    /// The caller must ensure the length of the input fits in the capacity.
++    /// If CHECK is false, the iterator must yield at most `CAP - len()` elements.
 +    #[track_caller]
-+    pub(crate) unsafe fn extend_from_iter<I, const CHECK: bool>(&mut self, iterable: I)
-+        where I: IntoIterator<Item = T>
++    #[allow(clippy::explicit_counter_loop)]
++    unsafe fn extend_from_iter<I, const CHECK: bool>(&mut self, iter: I)
++        where I: Iterator<Item = T>
 +    {
-+        let take = self.capacity() - self.len();
 +        let len = self.len();
-+        let mut ptr = raw_ptr_add(self.as_mut_ptr(), len);
-+        let end_ptr = raw_ptr_add(ptr, take);
-+        // Keep the length in a separate variable, write it back on scope
-+        // exit. To help the compiler with alias analysis and stuff.
-+        // We update the length to handle panic in the iteration of the
-+        // user's iterator, without dropping any elements on the floor.
-+        let mut guard = ScopeExitGuard {
-+            value: &mut self.len,
-+            data: len,
-+            f: move |&len, self_len| {
-+                **self_len = len as LenUint;
++        let end = self.capacity();
++        let ptr = self.as_mut_ptr();
++
++        // WritebackGuard updates self.len on drop (both success and panic).
++        let mut guard = WritebackGuard { target: &mut self.len, len };
++
++        // Take elements from the input iterator and write them into
++        // the arrayvec, as long as there is capacity left.
++        let mut index = len;
++        for elt in iter {
++            if index == end && CHECK {
++                extend_panic();
 +            }
-+        };
-+        let mut iter = iterable.into_iter();
-+        loop {
-+            if let Some(elt) = iter.next() {
-+                if ptr == end_ptr && CHECK { extend_panic(); }
-+                debug_assert_ne!(ptr, end_ptr);
-+                if mem::size_of::<T>() != 0 {
-+                    ptr.write(elt);
-+                } else {
-+                    // The ZST element has logically been moved into the vector.
-+                    // There is no memory to write, but dropping `elt` here would
-+                    // drop it once now and once again when the vector is dropped.
-+                    mem::forget(elt);
-+                }
-+                ptr = raw_ptr_add(ptr, 1);
-+                guard.data += 1;
-+            } else {
-+                return; // success
-+            }
++            debug_assert_ne!(index, end);
++            ptr.add(index).write(elt);
++            guard.len += 1;
++            index += 1;
 +        }
 +    }
 +
@@ -25012,16 +25132,6 @@ new file mode 100644
 +            let slice = if take < slice.len() { &slice[..take] } else { slice };
 +            self.extend_from_iter::<_, false>(slice.iter().cloned());
 +        }
-+    }
-+}
-+
-+/// Rawptr add but uses arithmetic distance for ZST
-+unsafe fn raw_ptr_add<T>(ptr: *mut T, offset: usize) -> *mut T {
-+    if mem::size_of::<T>() == 0 {
-+        // Special case for ZST
-+        ptr.cast::<u8>().wrapping_add(offset).cast::<T>()
-+    } else {
-+        ptr.add(offset)
 +    }
 +}
 +
@@ -25043,7 +25153,47 @@ new file mode 100644
 +    where T: Clone
 +{
 +    fn clone(&self) -> Self {
-+        self.iter().cloned().collect()
++        let mut array = Self::new();
++
++        for i in 0..CAP {
++            if i < self.len() {
++                // Safety: known to not exceed capacity
++                unsafe {
++                    array.push_unchecked(self[i].clone());
++                }
++            } else {
++                // we are done copying all the elements.
++                // we continue to copy uninitialized elements past len up to CAP. This seems
++                // weird and counter intuitive, but when T is trivial (like i8/i32), copying the
++                // whole array is faster as the compiler doesnt have to loop up to len, and the
++                // generated code is branchless copy of the whole struct (like Copy).
++                //
++                // We only do it if:
++                // - T does not require drop, which we take as an indication that T::clone()
++                //   is not trivial and therefore the loop will not be optimized away by the
++                //   compiler.
++                // - size_of > 0, to avoid reading self.xs[i].as_ptr()
++                // - the total array is less or equal to 128 bytes. An arbitrary threshold to
++                //   avoid unnecessary copying of large arrays.
++                if mem::needs_drop::<T>()
++                    || mem::size_of::<T>() == 0
++                    || CAP > 128 / mem::size_of::<T>()
++                {
++                    break;
++                }
++
++                // Safety: copy as MaybeUninit<T>
++                unsafe {
++                    ptr::copy_nonoverlapping(&self.xs[i], &mut array.xs[i], 1);
++                }
++            };
++        }
++
++        // This assignment helps the compiler understand it can just copy the len instead
++        // of using the accumulated value.
++        // This is especially useful for T::clone() that can not panic.
++        array.len = self.len;
++        array
 +    }
 +
 +    fn clone_from(&mut self, rhs: &Self) {
@@ -25446,7 +25596,7 @@ new file mode 100644
 +    /// Create a new `CapacityError` from `element`.
 +    pub const fn new(element: T) -> CapacityError<T> {
 +        CapacityError {
-+            element: element,
++            element,
 +        }
 +    }
 +
@@ -25461,7 +25611,7 @@ new file mode 100644
 +    }
 +}
 +
-+const CAPERROR: &'static str = "insufficient capacity";
++const CAPERROR: &str = "insufficient capacity";
 +
 +#[cfg(feature="std")]
 +/// Requires `features="std"`.
@@ -25475,7 +25625,7 @@ new file mode 100644
 +
 +impl<T> fmt::Debug for CapacityError<T> {
 +    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-+        write!(f, "{}: {}", "CapacityError", CAPERROR)
++        write!(f, "{}: {}", stringify!(CapacityError), CAPERROR)
 +    }
 +}
 +
@@ -25648,6 +25798,75 @@ new file mode 100644
 +        assert_roundtrip(&string);
 +    }
 +}
+diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/codegen/clone_copy.rs b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/codegen/clone_copy.rs
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/codegen/clone_copy.rs
+@@ -0,0 +1,8 @@
++extern crate arrayvec;
++use arrayvec::ArrayVec;
++
++#[unsafe(no_mangle)]
++#[inline(never)]
++pub fn test_subject(array: &ArrayVec<u8, 8>) -> ArrayVec<u8, 8> {
++    array.clone()
++}
+diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/codegen/justfile b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/codegen/justfile
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/codegen/justfile
+@@ -0,0 +1,51 @@
++root := "../.."
++
++default: check
++
++build-deps:
++    cd {{root}} && cargo build --release
++
++# Compile and inspect the asm for .clone() testcase
++# Require that it's very short (should be like a short struct copy)
++check: build-deps
++    #!/usr/bin/env bash
++    set -euo pipefail
++
++    ROOT={{root}}
++    asm=$(rustc --edition 2024 -C opt-level=3 --crate-type lib \
++        clone_copy.rs -L "$ROOT/target/release/deps" \
++        --emit=asm -o -)
++
++    fail=
++
++    FUNC=test_subject
++    MAXBODY=20
++
++    # Sanity check
++    echo "$asm" | grep -q "$FUNC.*:" || { echo "FAIL: $FUNC label missing"; fail=1; }
++
++    # Assertions
++    echo "$asm" | grep -q -E 'memcpy|memmove' && { echo "FAIL: references memcpy"; fail=1; }
++    echo "$asm" | grep -q -E 'panic' && { echo "FAIL: references panic"; fail=1; }
++
++    # Extract the function body
++    body=$(echo "$asm" | sed -n "/$FUNC.*:$/,/\.cfi_endproc/p")
++    nlines=$(echo "$body" | wc -l | tr -d ' ')
++    if [ "$nlines" -gt "$MAXBODY" ]; then
++        echo "FAIL: body too long"
++        fail=1
++    fi
++
++
++    if [ "${fail:-0}" = 1 ]; then
++        echo "--- output (full) ---"
++        echo "$asm"
++        echo "--- end ---"
++        exit 1
++    else
++        echo "--- output (body) ---"
++        echo "$body"
++        echo "--- end ---"
++    fi
++
++    echo "PASS: function $FUNC"
 diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/serde.rs b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/serde.rs
 new file mode 100644
 --- /dev/null
@@ -25736,7 +25955,7 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/test
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/arrayvec-v0_7/tests/tests.rs
-@@ -0,0 +1,802 @@
+@@ -0,0 +1,861 @@
 +extern crate arrayvec;
 +#[macro_use] extern crate matches;
 +
@@ -25764,6 +25983,27 @@ new file mode 100644
 +
 +    let sum_len = vec.into_iter().map(|x| x.len()).fold(0, Add::add);
 +    assert_eq!(sum_len, 8);
++}
++
++#[test]
++fn test_clone_simple() {
++    let data = [1, 2, 3, 4, 5, 6, 7];
++    let mut vec = ArrayVec::from(data);
++    vec.pop();
++
++    let u = vec.clone();
++    assert_eq!(vec, u);
++    assert_eq!(&vec, &data[..data.len() - 1]);
++}
++
++#[test]
++fn test_clone_complex() {
++    let mut vec: ArrayVec<Vec<i32>,  3> = ArrayVec::new();
++
++    vec.push(vec![1, 2, 3, 4]);
++    vec.push(vec![10]);
++    let u = vec.clone();
++    assert_eq!(vec, u);
 +}
 +
 +#[test]
@@ -25833,6 +26073,33 @@ new file mode 100644
 +    assert_eq!(iter.next_back(), Some(2));
 +    assert_eq!(iter.size_hint(), (0, Some(0)));
 +    assert_eq!(iter.next_back(), None);
++}
++
++#[test]
++fn test_into_iter_slices() {
++    // Dropped moved-out prefix + one-past-the-end (`index == len == CAP`).
++    let mut iter = ArrayVec::from([Box::new(1), Box::new(2), Box::new(3)]).into_iter();
++    drop(iter.next().unwrap());
++    assert_eq!(iter.as_slice(), &[Box::new(2), Box::new(3)]);
++    *iter.as_mut_slice()[0] = 20;
++    assert_eq!(iter.clone().as_slice(), &[Box::new(20), Box::new(3)]);
++    assert_eq!(format!("{:?}", iter), "[20, 3]");
++    drop(iter.next().unwrap());
++    drop(iter.next().unwrap());
++    assert_eq!(iter.as_slice(), &[]);
++    assert_eq!(iter.as_mut_slice(), &[]);
++
++    // Live exclusive `&mut` in moved-out prefix must remain writable.
++    let (mut a, mut b) = (1, 2);
++    let mut iter = ArrayVec::from([&mut a, &mut b]).into_iter();
++    let first = iter.next().unwrap();
++    *first = 10;
++    assert_eq!(*iter.as_slice()[0], 2);
++    *iter.as_mut_slice()[0] = 20;
++    assert_eq!(format!("{:?}", iter), "[20]");
++    *first = 11;
++    drop(iter);
++    assert_eq!((a, b), (11, 20));
 +}
 +
 +#[test]
@@ -26125,6 +26392,17 @@ new file mode 100644
 +    assert_eq!(&v[..], &[0, 0, 2, 2]);
 +    v.retain(|_| false);
 +    assert_eq!(&v[..], &[]);
++}
++
++#[test]
++#[should_panic]
++fn test_retain_panic() {
++    let mut v = ArrayVec::from([1, 2, 3]);
++    v.retain(|elt| match *elt {
++        1 => false,
++        2 => panic!("after something has been deleted"),
++        _ => true,
++    });
 +}
 +
 +#[test]
@@ -120106,11 +120384,73 @@ new file mode 100644
 @@ -0,0 +1,6 @@
 +{
 +  "git": {
-+    "sha1": "c13e7ccca705e6255387a2ebc6dca142d6881621"
++    "sha1": "93e67625918674d0618cdccb664968eda1db6c48"
 +  },
 +  "path_in_vcs": ""
 +}
 \ No newline at end of file
+diff --git a/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.github/workflows/publish.yml b/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.github/workflows/publish.yml
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.github/workflows/publish.yml
+@@ -0,0 +1,57 @@
++name: Release-plz
++
++on:
++  push:
++    branches:
++      - main
++
++permissions: {}
++
++jobs:
++  # Release unpublished packages.
++  release-plz-release:
++    name: Release-plz release
++    if: ${{ github.repository_owner == 'rust-lang' }}
++    runs-on: ubuntu-latest
++    environment: publish
++    permissions:
++      contents: write
++      pull-requests: read
++      id-token: write
++    steps:
++      - &checkout
++        name: Checkout repository
++        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
++        with:
++          fetch-depth: 0
++          persist-credentials: false
++      - &install-rust
++        name: Install Rust toolchain
++        run: rustup update stable && rustup default stable
++      - name: Run release-plz
++        uses: release-plz/action@e8792575c7f2366cf6ff3ccc33ead9ace5b691c7 # v0.5.130
++        with:
++          command: release
++        env:
++          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++
++  # Create a PR with the new versions and changelog, preparing the next release.
++  release-plz-pr:
++    name: Release-plz PR
++    if: ${{ github.repository_owner == 'rust-lang' }}
++    runs-on: ubuntu-latest
++    permissions:
++      contents: write
++      pull-requests: write
++    concurrency:
++      group: release-plz-${{ github.ref }}
++      cancel-in-progress: false
++    steps:
++      - *checkout
++      - *install-rust
++      - name: Run release-plz
++        uses: release-plz/action@e8792575c7f2366cf6ff3ccc33ead9ace5b691c7 # v0.5.130
++        with:
++          command: release-pr
++        env:
++          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 diff --git a/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.github/workflows/rust.yml b/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/.github/workflows/rust.yml
 new file mode 100644
 --- /dev/null
@@ -120140,7 +120480,7 @@ new file mode 100644
 +    runs-on: ${{ matrix.os }}-latest
 +    timeout-minutes: 30
 +    steps:
-+      - uses: actions/checkout@v4
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 +      - run: rustup update stable && rustup default stable
 +      - run: cargo check
 +      - run: cargo test
@@ -120158,7 +120498,7 @@ new file mode 100644
 +    runs-on: ubuntu-latest
 +    timeout-minutes: 30
 +    steps:
-+      - uses: actions/checkout@v4
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 +      - name: install miri
 +        run: rustup toolchain add nightly --no-self-update --component miri && rustup default nightly
 +      - run: |
@@ -120170,14 +120510,14 @@ new file mode 100644
 +  fmt:
 +    runs-on: ubuntu-latest
 +    steps:
-+      - uses: actions/checkout@v4
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 +      - run: rustup update stable && rustup default stable
 +      - run: rustup component add rustfmt
 +      - run: cargo fmt --all --check
 +  docs:
 +    runs-on: ubuntu-latest
 +    steps:
-+      - uses: actions/checkout@v4
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 +      - run: rustup update stable && rustup default stable
 +      - run: cargo doc --workspace --document-private-items --no-deps
 +        env:
@@ -120185,7 +120525,7 @@ new file mode 100644
 +  clippy:
 +    runs-on: ubuntu-latest
 +    steps:
-+      - uses: actions/checkout@v4
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 +      - run: rustup update stable && rustup default stable
 +      - run: rustup component add clippy
 +      - run: cargo clippy --workspace --all-targets --no-deps
@@ -120201,7 +120541,22 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/CHANGELOG.
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/CHANGELOG.md
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,56 @@
++# Changelog
++
++All notable changes to this project will be documented in this file.
++
++The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
++and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
++
++## [Unreleased]
++
++## [2.1.4](https://github.com/rust-lang/rustc-hash/compare/v2.1.3...v2.1.4) - 2026-12-04
++
++- [Improve quality on 32 bit](https://github.com/rust-lang/rustc-hash/pull/85)
++- Fix tests on architectures without wide multiplication
++- Improve CI and publishing setup for better security
++
 +# 2.1.3
 +
 +- [Use derive_const to fix `feature = "nightly"` build](https://github.com/rust-lang/rustc-hash/pull/77)
@@ -120256,16 +120611,16 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/Cargo.lock
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/Cargo.lock
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,148 @@
 +# This file is automatically @generated by Cargo.
 +# It is not intended for manual editing.
-+version = 4
++version = 3
 +
 +[[package]]
 +name = "cfg-if"
-+version = "1.0.0"
++version = "1.0.5"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "baf1de4339761588bc0619e3cbc0120ee582ebb74b53b4efbf79117bd2da40fd"
++checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 +
 +[[package]]
 +name = "getrandom"
@@ -120281,15 +120636,36 @@ new file mode 100644
 +
 +[[package]]
 +name = "libc"
-+version = "0.2.186"
++version = "0.2.191"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66"
++checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 +
 +[[package]]
 +name = "ppv-lite86"
-+version = "0.2.17"
++version = "0.2.21"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "5b40af805b3121feab8a3c29f04d8ad262fa8e0561883e7653e024ae4479e6de"
++checksum = "85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9"
++dependencies = [
++ "zerocopy",
++]
++
++[[package]]
++name = "proc-macro2"
++version = "1.0.107"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
++dependencies = [
++ "unicode-ident",
++]
++
++[[package]]
++name = "quote"
++version = "1.0.47"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
++dependencies = [
++ "proc-macro2",
++]
 +
 +[[package]]
 +name = "r-efi"
@@ -120299,9 +120675,9 @@ new file mode 100644
 +
 +[[package]]
 +name = "rand"
-+version = "0.9.4"
++version = "0.9.5"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "44c5af06bb1b7d3216d91932aed5265164bf384dc89cd6ba05cf59a35f5f76ea"
++checksum = "b9ef1d0d795eb7d84685bca4f72f3649f064e6641543d3a8c415898726a57b41"
 +dependencies = [
 + "rand_chacha",
 + "rand_core",
@@ -120328,10 +120704,27 @@ new file mode 100644
 +
 +[[package]]
 +name = "rustc-hash"
-+version = "2.1.3"
++version = "2.1.4"
 +dependencies = [
 + "rand",
 +]
++
++[[package]]
++name = "syn"
++version = "2.0.119"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "unicode-ident",
++]
++
++[[package]]
++name = "unicode-ident"
++version = "1.0.27"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 +
 +[[package]]
 +name = "wasip2"
@@ -120347,6 +120740,26 @@ new file mode 100644
 +version = "0.57.1"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
 +checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
++
++[[package]]
++name = "zerocopy"
++version = "0.8.66"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cba8a86aee14fc8cc6c208af60854b3d4ab7185a9a369a12c648faa2716ff42a"
++dependencies = [
++ "zerocopy-derive",
++]
++
++[[package]]
++name = "zerocopy-derive"
++version = "0.8.66"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f89bca3b96ceb3cfcb4572790402f977442270d252b9a8504ebc258760c55f94"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn",
++]
 diff --git a/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/Cargo.toml b/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/Cargo.toml
 new file mode 100644
 --- /dev/null
@@ -120367,7 +120780,7 @@ new file mode 100644
 +edition = "2021"
 +rust-version = "1.77"
 +name = "rustc-hash"
-+version = "2.1.3"
++version = "2.1.4"
 +authors = ["The Rust Project Developers"]
 +build = false
 +autolib = false
@@ -120409,7 +120822,7 @@ new file mode 100644
 @@ -0,0 +1,20 @@
 +[package]
 +name = "rustc-hash"
-+version = "2.1.3"
++version = "2.1.4"
 +authors = ["The Rust Project Developers"]
 +description = "A speedy, non-cryptographic hashing algorithm used by rustc"
 +license = "Apache-2.0 OR MIT"
@@ -120689,7 +121102,7 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/src/lib.rs
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/src/lib.rs
-@@ -0,0 +1,472 @@
+@@ -0,0 +1,494 @@
 +//! A speedy, non-cryptographic hashing algorithm used by `rustc`.
 +//!
 +//! # Example
@@ -120862,15 +121275,16 @@ new file mode 100644
 +        // the bucket index from the bottom bits we want to move bits from the
 +        // top to the bottom. Ideally we'd rotate left by exactly the hash table
 +        // size, but as we don't know this we'll choose 26 bits, giving decent
-+        // entropy up until 2^26 table sizes. On 32-bit hosts we'll dial it
-+        // back down a bit to 15 bits.
++        // entropy up until 2^26 table sizes. On 32-bit hosts no single rotation
++        // covers both small tables and large ones, so we xor the hash with
++        // itself rotated by 15 bits, putting both top and bottom bits low.
 +
 +        #[cfg(target_pointer_width = "64")]
-+        const ROTATE: u32 = 26;
++        let hash = self.hash.rotate_left(26);
 +        #[cfg(target_pointer_width = "32")]
-+        const ROTATE: u32 = 15;
++        let hash = self.hash.rotate_left(15) ^ self.hash;
 +
-+        self.hash.rotate_left(ROTATE) as u64
++        hash as u64
 +
 +        // A bit reversal would be even better, except hashbrown also expects
 +        // good entropy in the top 7 bits and a bit reverse would fill those
@@ -120886,25 +121300,27 @@ new file mode 100644
 +const SEED2: u64 = 0x13198a2e03707344;
 +const PREVENT_TRIVIAL_ZERO_COLLAPSE: u64 = 0xa4093822299f31d0;
 +
++// The wide code path in multiply_mix is only fast if 64-bit to 128-bit widening
++// multiplication is supported by the architecture. Most 64-bit
++// architectures except SPARC64 and Wasm64 support it. However, the target
++// pointer width doesn't always indicate that we are dealing with a 64-bit
++// architecture, as there are ABIs that reduce the pointer width, especially
++// on AArch64 and x86-64. WebAssembly (regardless of pointer width) supports
++// 64-bit to 128-bit widening multiplication with the `wide-arithmetic`
++// proposal.
++const FAST_WIDE_MUL: bool = cfg!(any(
++    all(
++        target_pointer_width = "64",
++        not(any(target_arch = "sparc64", target_arch = "wasm64")),
++    ),
++    target_arch = "aarch64",
++    target_arch = "x86_64",
++    all(target_family = "wasm", target_feature = "wide-arithmetic"),
++));
++
 +#[inline]
 +fn multiply_mix(x: u64, y: u64) -> u64 {
-+    // The following code path is only fast if 64-bit to 128-bit widening
-+    // multiplication is supported by the architecture. Most 64-bit
-+    // architectures except SPARC64 and Wasm64 support it. However, the target
-+    // pointer width doesn't always indicate that we are dealing with a 64-bit
-+    // architecture, as there are ABIs that reduce the pointer width, especially
-+    // on AArch64 and x86-64. WebAssembly (regardless of pointer width) supports
-+    // 64-bit to 128-bit widening multiplication with the `wide-arithmetic`
-+    // proposal.
-+    if cfg!(any(
-+        all(
-+            target_pointer_width = "64",
-+            not(any(target_arch = "sparc64", target_arch = "wasm64")),
-+        ),
-+        target_arch = "aarch64",
-+        target_arch = "x86_64",
-+        all(target_family = "wasm", target_feature = "wide-arithmetic"),
-+    )) {
++    if FAST_WIDE_MUL {
 +        // We compute the full u64 x u64 -> u128 product, this is a single mul
 +        // instruction on x86-64, one mul plus one mulhi on ARM64.
 +        let full = (x as u128).wrapping_mul(y as u128);
@@ -121044,75 +121460,75 @@ new file mode 100644
 +    fn unsigned() {
 +        test_hash! {
 +            hash(0_u8) == 0,
-+            hash(1_u8) == if B32 { 3001993707 } else { 12157901119326311915 },
-+            hash(100_u8) == if B32 { 3844759569 } else { 16751747135202103309 },
-+            hash(u8::MAX) == if B32 { 999399879 } else { 1211781028898739645 },
++            hash(1_u8) == if B32 { 557427766 } else { 12157901119326311915 },
++            hash(100_u8) == if B32 { 621390405 } else { 16751747135202103309 },
++            hash(u8::MAX) == if B32 { 2015352548 } else { 1211781028898739645 },
 +
 +            hash(0_u16) == 0,
-+            hash(1_u16) == if B32 { 3001993707 } else { 12157901119326311915 },
-+            hash(100_u16) == if B32 { 3844759569 } else { 16751747135202103309 },
-+            hash(u16::MAX) == if B32 { 3440503042 } else { 16279819243059860173 },
++            hash(1_u16) == if B32 { 557427766 } else { 12157901119326311915 },
++            hash(100_u16) == if B32 { 621390405 } else { 16751747135202103309 },
++            hash(u16::MAX) == if B32 { 521433889 } else { 16279819243059860173 },
 +
 +            hash(0_u32) == 0,
-+            hash(1_u32) == if B32 { 3001993707 } else { 12157901119326311915 },
-+            hash(100_u32) == if B32 { 3844759569 } else { 16751747135202103309 },
-+            hash(u32::MAX) == if B32 { 1293006356 } else { 7729994835221066939 },
++            hash(1_u32) == if B32 { 557427766 } else { 12157901119326311915 },
++            hash(100_u32) == if B32 { 621390405 } else { 16751747135202103309 },
++            hash(u32::MAX) == if B32 { 557394999 } else { 7729994835221066939 },
 +
 +            hash(0_u64) == 0,
-+            hash(1_u64) == if B32 { 275023839 } else { 12157901119326311915 },
-+            hash(100_u64) == if B32 { 1732383522 } else { 16751747135202103309 },
-+            hash(u64::MAX) == if B32 { 1017982517 } else { 6288842954450348564 },
++            hash(1_u64) == if B32 { 534423318 } else { 12157901119326311915 },
++            hash(100_u64) == if B32 { 1090968998 } else { 16751747135202103309 },
++            hash(u64::MAX) == if B32 { 1623676783 } else { 6288842954450348564 },
 +
 +            hash(0_u128) == 0,
-+            hash(1_u128) == if B32 { 1860738631 } else { 13032756267696824044 },
-+            hash(100_u128) == if B32 { 1389515751 } else { 12003541609544029302 },
-+            hash(u128::MAX) == if B32 { 2156022013 } else { 11702830760530184999 },
++            hash(1_u128) == if B32 { 1382433686 } else { 13032756267696824044 },
++            hash(100_u128) == if B32 { 4112315971 } else { 12003541609544029302 },
++            hash(u128::MAX) == if B32 { 293161465 } else { 11702830760530184999 },
 +
 +            hash(0_usize) == 0,
-+            hash(1_usize) == if B32 { 3001993707 } else { 12157901119326311915 },
-+            hash(100_usize) == if B32 { 3844759569 } else { 16751747135202103309 },
-+            hash(usize::MAX) == if B32 { 1293006356 } else { 6288842954450348564 },
++            hash(1_usize) == if B32 { 557427766 } else { 12157901119326311915 },
++            hash(100_usize) == if B32 { 621390405 } else { 16751747135202103309 },
++            hash(usize::MAX) == if B32 { 557394999 } else { 6288842954450348564 },
 +        }
 +    }
 +
 +    #[test]
 +    fn signed() {
 +        test_hash! {
-+            hash(i8::MIN) == if B32 { 2000713177 } else { 6684841074112525780 },
++            hash(i8::MIN) == if B32 { 2633145177 } else { 6684841074112525780 },
 +            hash(0_i8) == 0,
-+            hash(1_i8) == if B32 { 3001993707 } else { 12157901119326311915 },
-+            hash(100_i8) == if B32 { 3844759569 } else { 16751747135202103309 },
-+            hash(i8::MAX) == if B32 { 3293686765 } else { 12973684028562874344 },
++            hash(1_i8) == if B32 { 557427766 } else { 12157901119326311915 },
++            hash(100_i8) == if B32 { 621390405 } else { 16751747135202103309 },
++            hash(i8::MAX) == if B32 { 2475303758 } else { 12973684028562874344 },
 +
-+            hash(i16::MIN) == if B32 { 1073764727 } else { 14218860181193086044 },
++            hash(i16::MIN) == if B32 { 4075739511 } else { 14218860181193086044 },
 +            hash(0_i16) == 0,
-+            hash(1_i16) == if B32 { 3001993707 } else { 12157901119326311915 },
-+            hash(100_i16) == if B32 { 3844759569 } else { 16751747135202103309 },
-+            hash(i16::MAX) == if B32 { 2366738315 } else { 2060959061933882993 },
++            hash(1_i16) == if B32 { 557427766 } else { 12157901119326311915 },
++            hash(100_i16) == if B32 { 621390405 } else { 16751747135202103309 },
++            hash(i16::MAX) == if B32 { 2449905064 } else { 2060959061933882993 },
 +
-+            hash(i32::MIN) == if B32 { 16384 } else { 9943947977240134995 },
++            hash(i32::MIN) == if B32 { 2147500032 } else { 9943947977240134995 },
 +            hash(0_i32) == 0,
-+            hash(1_i32) == if B32 { 3001993707 } else { 12157901119326311915 },
-+            hash(100_i32) == if B32 { 3844759569 } else { 16751747135202103309 },
-+            hash(i32::MAX) == if B32 { 1293022740 } else { 16232790931690483559 },
++            hash(1_i32) == if B32 { 557427766 } else { 12157901119326311915 },
++            hash(100_i32) == if B32 { 621390405 } else { 16751747135202103309 },
++            hash(i32::MAX) == if B32 { 2704895031 } else { 16232790931690483559 },
 +
-+            hash(i64::MIN) == if B32 { 16384 } else { 33554432 },
++            hash(i64::MIN) == if B32 { 2147500032 } else { 33554432 },
 +            hash(0_i64) == 0,
-+            hash(1_i64) == if B32 { 275023839 } else { 12157901119326311915 },
-+            hash(100_i64) == if B32 { 1732383522 } else { 16751747135202103309 },
-+            hash(i64::MAX) == if B32 { 1017998901 } else { 6288842954483902996 },
++            hash(1_i64) == if B32 { 534423318 } else { 12157901119326311915 },
++            hash(100_i64) == if B32 { 1090968998 } else { 16751747135202103309 },
++            hash(i64::MAX) == if B32 { 3771144047 } else { 6288842954483902996 },
 +
-+            hash(i128::MIN) == if B32 { 16384 } else { 33554432 },
++            hash(i128::MIN) == if B32 { 2147500032 } else { 33554432 },
 +            hash(0_i128) == 0,
-+            hash(1_i128) == if B32 { 1860738631 } else { 13032756267696824044 },
-+            hash(100_i128) == if B32 { 1389515751 } else { 12003541609544029302 },
-+            hash(i128::MAX) == if B32 { 2156005629 } else { 11702830760496630567 },
++            hash(1_i128) == if B32 { 1382433686 } else { 13032756267696824044 },
++            hash(100_i128) == if B32 { 4112315971 } else { 12003541609544029302 },
++            hash(i128::MAX) == if B32 { 2440628729 } else { 11702830760496630567 },
 +
-+            hash(isize::MIN) == if B32 { 16384 } else { 33554432 },
++            hash(isize::MIN) == if B32 { 2147500032 } else { 33554432 },
 +            hash(0_isize) == 0,
-+            hash(1_isize) == if B32 { 3001993707 } else { 12157901119326311915 },
-+            hash(100_isize) == if B32 { 3844759569 } else { 16751747135202103309 },
-+            hash(isize::MAX) == if B32 { 1293022740 } else { 6288842954483902996 },
++            hash(1_isize) == if B32 { 557427766 } else { 12157901119326311915 },
++            hash(100_isize) == if B32 { 621390405 } else { 16751747135202103309 },
++            hash(isize::MAX) == if B32 { 2704895031 } else { 6288842954483902996 },
 +        }
 +    }
 +
@@ -121126,14 +121542,33 @@ new file mode 100644
 +
 +    #[test]
 +    fn bytes() {
-+        test_hash! {
-+            hash(HashBytes(&[])) == if B32 { 2673204745 } else { 17606491139363777937 },
-+            hash(HashBytes(&[0])) == if B32 { 2948228584 } else { 5448590020104574886 },
-+            hash(HashBytes(&[0, 0, 0, 0, 0, 0])) == if B32 { 3223252423 } else { 16766921560080789783 },
-+            hash(HashBytes(&[1])) == if B32 { 2943445104 } else { 5922447956811044110 },
-+            hash(HashBytes(&[2])) == if B32 { 1055423297 } else { 5229781508510959783 },
-+            hash(HashBytes(b"uwu")) == if B32 { 2699662140 } else { 7168164714682931527 },
-+            hash(HashBytes(b"These are some bytes for testing rustc_hash.")) == if B32 { 2303640537 } else { 2349210501944688211 },
++        // hash_bytes switches on FAST_WIDE_MUL, not on the pointer width (sparc64,
++        // wasm64, x32 differ), so its output is checked on its own.
++        let cases: [(&'static [u8], u64, u64); 7] = [
++            (&[], 13552182361643986041, 6398219332485446074),
++            (&[0], 13552182361643986040, 6398219332485446075),
++            (
++                &[0, 0, 0, 0, 0, 0],
++                13552182361643986047,
++                6398219332485446076,
++            ),
++            (&[1], 10580924555875936714, 4607226525311460241),
++            (&[2], 6965475327902951178, 1379587498573403527),
++            (b"uwu", 17880280339105047313, 16238018358461043465),
++            (
++                b"These are some bytes for testing rustc_hash.",
++                3973471250924914435,
++                2391387098213800332,
++            ),
++        ];
++
++        for (bytes, wide, narrow) in cases {
++            let expected = if crate::FAST_WIDE_MUL { wide } else { narrow };
++            assert_eq!(crate::hash_bytes(bytes), expected);
++            assert_eq!(
++                FxBuildHasher.hash_one(HashBytes(bytes)),
++                FxBuildHasher.hash_one(expected)
++            );
 +        }
 +    }
 +
@@ -142526,6 +142961,92 @@ new file mode 100644
 +Security Critical: yes
 +
 +Description: Support code shared by PHF libraries
+diff --git a/third_party/rust/precomputed_hash/v0_1/BUILD.gn b/third_party/rust/precomputed_hash/v0_1/BUILD.gn
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/precomputed_hash/v0_1/BUILD.gn
+@@ -0,0 +1,66 @@
++# Copyright 2023 The Chromium Authors
++# Use of this source code is governed by a BSD-style license that can be
++# found in the LICENSE file.
++
++# @generated from third_party/rust/chromium_crates_io/BUILD.gn.hbs by
++# tools/crates/gnrt.
++# Do not edit!
++
++import("//build/rust/cargo_crate.gni")
++
++cargo_crate("lib") {
++  crate_name = "precomputed_hash"
++  epoch = "0.1"
++  crate_type = "rlib"
++  crate_root =
++      "//third_party/rust/chromium_crates_io/vendor/precomputed-hash-v0_1/src/lib.rs"
++  sources =
++      [ "//third_party/rust/chromium_crates_io/vendor/precomputed-hash-v0_1/src/lib.rs" ]
++  inputs = []
++
++  build_native_rust_unit_tests = false
++  edition = "2015"
++  cargo_pkg_authors = "Emilio Cobos Álvarez <emilio@crisal.io>"
++  cargo_pkg_name = "precomputed-hash"
++  cargo_pkg_description =
++      "A library intending to be a base dependency to expose a precomputed hash"
++  cargo_pkg_repository = "https://github.com/emilio/precomputed-hash"
++  cargo_pkg_version = "0.1.1"
++
++  allow_unsafe = false
++
++  # Only for usage from third-party crates. Add the crate to
++  # //third_party/rust/chromium_crates_io/Cargo.toml to use
++  # it from first-party code.
++  visibility = [ "//third_party/rust/*" ]
++
++  #####################################################################
++  # Tweaking which GN `config`s apply to this target.
++
++  # Config changes that apply to all `//third_party/rust` crates.
++  _configs_to_remove = [
++    # We don't need code coverage data for any `chromium_crates_io` crates.
++    "//build/config/coverage:default_coverage",
++
++    # This is third-party code, so remove `chromium_code` config.  We are not
++    # at the same time adding `//build/config/compiler:no_chromium_code`,
++    # because 1) we don't want to pull how warnings are handled by that config
++    # and 2) that config doesn't have any non-warnings-related stuff.
++    "//build/config/compiler:chromium_code",
++  ]
++  _configs_to_add = []
++
++  # Changing (if needed) which configs apply to this specific crate (based on
++  # `extra_kv.configs_to_remove` and `extra_kv.configs_to_add` from
++  # `gnrt_config.toml`).
++  _configs_to_remove += []
++  _configs_to_add += []
++
++  # Applying config changes.
++  library_configs -= _configs_to_remove
++  library_configs += _configs_to_add
++  executable_configs -= _configs_to_remove
++  executable_configs += _configs_to_add
++  proc_macro_configs -= _configs_to_remove
++  proc_macro_configs += _configs_to_add
++}
+diff --git a/third_party/rust/precomputed_hash/v0_1/README.chromium b/third_party/rust/precomputed_hash/v0_1/README.chromium
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/precomputed_hash/v0_1/README.chromium
+@@ -0,0 +1,10 @@
++Name: precomputed-hash
++URL: https://crates.io/crates/precomputed-hash
++Version: 0.1.1
++Update Mechanism: Manual (https://crbug.com/449898466)
++License: MIT
++License File: //third_party/rust/chromium_crates_io/vendor/precomputed-hash-v0_1/LICENSE
++Shipped: yes
++Security Critical: yes
++
++Description: A library intending to be a base dependency to expose a precomputed hash
 diff --git a/third_party/rust/rand/v0_8/BUILD.gn b/third_party/rust/rand/v0_8/BUILD.gn
 new file mode 100644
 --- /dev/null
@@ -142762,6 +143283,101 @@ diff --git a/third_party/rust/regex/v1/README.chromium b/third_party/rust/regex/
  
  Description: An implementation of regular expressions for Rust. This implementation uses
  finite automata and guarantees linear time matching on all inputs.
+diff --git a/third_party/rust/rustc_hash/v2/BUILD.gn b/third_party/rust/rustc_hash/v2/BUILD.gn
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/rustc_hash/v2/BUILD.gn
+@@ -0,0 +1,74 @@
++# Copyright 2023 The Chromium Authors
++# Use of this source code is governed by a BSD-style license that can be
++# found in the LICENSE file.
++
++# @generated from third_party/rust/chromium_crates_io/BUILD.gn.hbs by
++# tools/crates/gnrt.
++# Do not edit!
++
++import("//build/rust/cargo_crate.gni")
++
++cargo_crate("lib") {
++  crate_name = "rustc_hash"
++  epoch = "2"
++  crate_type = "rlib"
++  crate_root =
++      "//third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/src/lib.rs"
++  sources = [
++    "//third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/src/lib.rs",
++    "//third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/src/random_state.rs",
++    "//third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/src/seeded_state.rs",
++  ]
++  inputs = []
++
++  build_native_rust_unit_tests = false
++  edition = "2021"
++  cargo_pkg_authors = "The Rust Project Developers"
++  cargo_pkg_name = "rustc-hash"
++  cargo_pkg_description =
++      "A speedy, non-cryptographic hashing algorithm used by rustc"
++  cargo_pkg_repository = "https://github.com/rust-lang/rustc-hash"
++  cargo_pkg_version = "2.1.4"
++
++  allow_unsafe = false
++
++  features = [
++    "default",
++    "std",
++  ]
++
++  # Only for usage from third-party crates. Add the crate to
++  # //third_party/rust/chromium_crates_io/Cargo.toml to use
++  # it from first-party code.
++  visibility = [ "//third_party/rust/*" ]
++
++  #####################################################################
++  # Tweaking which GN `config`s apply to this target.
++
++  # Config changes that apply to all `//third_party/rust` crates.
++  _configs_to_remove = [
++    # We don't need code coverage data for any `chromium_crates_io` crates.
++    "//build/config/coverage:default_coverage",
++
++    # This is third-party code, so remove `chromium_code` config.  We are not
++    # at the same time adding `//build/config/compiler:no_chromium_code`,
++    # because 1) we don't want to pull how warnings are handled by that config
++    # and 2) that config doesn't have any non-warnings-related stuff.
++    "//build/config/compiler:chromium_code",
++  ]
++  _configs_to_add = []
++
++  # Changing (if needed) which configs apply to this specific crate (based on
++  # `extra_kv.configs_to_remove` and `extra_kv.configs_to_add` from
++  # `gnrt_config.toml`).
++  _configs_to_remove += []
++  _configs_to_add += []
++
++  # Applying config changes.
++  library_configs -= _configs_to_remove
++  library_configs += _configs_to_add
++  executable_configs -= _configs_to_remove
++  executable_configs += _configs_to_add
++  proc_macro_configs -= _configs_to_remove
++  proc_macro_configs += _configs_to_add
++}
+diff --git a/third_party/rust/rustc_hash/v2/README.chromium b/third_party/rust/rustc_hash/v2/README.chromium
+new file mode 100644
+--- /dev/null
++++ b/third_party/rust/rustc_hash/v2/README.chromium
+@@ -0,0 +1,11 @@
++Name: rustc-hash
++URL: https://crates.io/crates/rustc-hash
++Version: 2.1.4
++Revision: 93e67625918674d0618cdccb664968eda1db6c48
++Update Mechanism: Manual (https://crbug.com/449898466)
++License: Apache-2.0
++License File: //third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/LICENSE-APACHE
++Shipped: yes
++Security Critical: yes
++
++Description: A speedy, non-cryptographic hashing algorithm used by rustc
 diff --git a/third_party/rust/seahash/v4/BUILD.gn b/third_party/rust/seahash/v4/BUILD.gn
 new file mode 100644
 --- /dev/null

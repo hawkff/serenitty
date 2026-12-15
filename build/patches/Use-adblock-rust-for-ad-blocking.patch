@@ -105,8 +105,8 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../subscription/url_keyword_extractor.cc     |  66 --
  .../core/subscription/url_keyword_extractor.h |  59 --
  components/adblock/rust/engine_set/BUILD.gn   |  19 +
- .../adblock/rust/engine_set/engine_set.rs     | 789 ++++++++++++++++++
- 70 files changed, 1545 insertions(+), 4967 deletions(-)
+ .../adblock/rust/engine_set/engine_set.rs     | 812 ++++++++++++++++++
+ 70 files changed, 1568 insertions(+), 4967 deletions(-)
  delete mode 100644 components/adblock/core/converter/converter_main.cc
  delete mode 100644 components/adblock/core/converter/parser/content_filter.cc
  delete mode 100644 components/adblock/core/converter/parser/content_filter.h
@@ -7023,7 +7023,7 @@ diff --git a/components/adblock/rust/engine_set/engine_set.rs b/components/adblo
 new file mode 100644
 --- /dev/null
 +++ b/components/adblock/rust/engine_set/engine_set.rs
-@@ -0,0 +1,789 @@
+@@ -0,0 +1,812 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
 +//! All filter lists of one filtering configuration as adblock-rust engines.
@@ -7038,6 +7038,7 @@ new file mode 100644
 +//! - generic hiding rules (`##selector` without a domain) are kept as one
 +//!   sorted selector list, used for every page that does not exclude them.
 +
++use std::borrow::Cow;
 +use std::collections::{BTreeSet, HashSet};
 +
 +use adblock::filters::cosmetic::{CosmeticFilterMask, CosmeticFilterOperator};
@@ -7139,7 +7140,8 @@ new file mode 100644
 +
 +use ffi::{CosmeticResources, RequestMatch, SpecialRules};
 +
-+const SERIALIZATION_MAGIC: &[u8; 5] = b"SRAB2";
++// Rebuild indexes created before the adblock 0.13.7 hash table fix.
++const SERIALIZATION_MAGIC: &[u8; 5] = b"SRAB3";
 +
 +pub struct EngineSetBuilder {
 +    main: FilterSet,
@@ -7290,12 +7292,12 @@ new file mode 100644
 +
 +    /// Copies the parts of a network rule that need a split-out engine.
 +    /// Returns the rule the main engine keeps, if any.
-+    fn split_network_rule(&mut self, line: &str) -> Option<String> {
++    fn split_network_rule<'a>(&mut self, line: &'a str) -> Option<Cow<'a, str>> {
 +        let Some((pattern, mut options)) = split_options(line) else {
-+            return Some(line.to_string());
++            return Some(Cow::Borrowed(line));
 +        };
 +        let exception = pattern.starts_with("@@");
-+        let mut main_rule = line.to_string();
++        let mut main_rule = Cow::Borrowed(line);
 +        let mut keep_in_main = true;
 +
 +        if has_option(&options, &["popup"]) {
@@ -7313,7 +7315,7 @@ new file mode 100644
 +            // requests of that type, and an exception still goes on to the
 +            // split-out engines below (`$document,popup`).
 +            keep_in_main = has_option(&options, TYPE_OPTIONS);
-+            main_rule = format!("{}${}", pattern, options.join(","));
++            main_rule = Cow::Owned(format!("{}${}", pattern, options.join(",")));
 +        }
 +        if !exception {
 +            return keep_in_main.then_some(main_rule);
@@ -7514,6 +7516,7 @@ new file mode 100644
 +        let mut hide_selectors: Vec<String> = resources.hide_selectors.into_iter().collect();
 +        if include_generic && !resources.generichide {
 +            let exceptions: &HashSet<String> = &resources.exceptions;
++            hide_selectors.reserve(self.generic_selectors.len());
 +            hide_selectors.extend(
 +                self.generic_selectors.iter().filter(|s| !exceptions.contains(*s)).cloned(),
 +            );
@@ -7685,6 +7688,26 @@ new file mode 100644
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
++
++    #[test]
++    fn borrow_unchanged_network_rules() {
++        let mut builder = new_engine_set_builder();
++        for rule in ["||ads.example^", "||img.example^$image", "@@||site.example^$document"] {
++            assert!(matches!(builder.split_network_rule(rule), Some(Cow::Borrowed(s)) if s == rule));
++        }
++        assert_eq!(
++            builder.split_network_rule("||ads.example^$popup,script").as_deref(),
++            Some("||ads.example^$script")
++        );
++        assert!(builder.split_network_rule("||ads.example^$popup").is_none());
++    }
++
++    #[test]
++    fn reject_old_engine_indexes() {
++        let mut data = build_engine_set(new_engine_set_builder(), "[]").serialize();
++        data[..5].copy_from_slice(b"SRAB2");
++        assert!(!deserialize_engine_set(&data, "[]").is_valid());
++    }
 +
 +    #[test]
 +    fn conditions() {
