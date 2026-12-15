@@ -4,28 +4,50 @@ Subject: Add search engine
 
 Add a Google search engine that forces languages to English,
 disable from all its searches RLZ and field experiments querystring parameters.
-Add DuckDuckGo Lite
+Add DuckDuckGo Lite.
+Exclude Yandex from the built-in regional search choices.
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
+ .../regional_capabilities_utils_unittest.cc   |  10 +++++
  .../search_engine_choice/default_favicon.png  | Bin 0 -> 903 bytes
  components/search_engines/BUILD.gn            |   3 ++
  components/search_engines/cromite/BUILD.gn    |  12 ++++++
- .../cromite/cromite_prepopulated_engines.json |  37 ++++++++++++++++++
+ .../cromite/cromite_prepopulated_engines.json |  37 +++++++++++++++++
  .../search_engine_choice_utils.cc             |   5 +--
  .../search_engines/search_engine_type.h       |   5 +++
  .../template_url_prepopulate_data.cc          |   9 ++++-
  .../template_url_prepopulate_data.h           |   4 +-
  .../template_url_prepopulate_data_resolver.cc |  17 +++++---
  tools/json_to_struct/json_to_struct.gni       |   9 +++++
- tools/json_to_struct/json_to_struct.py        |  27 ++++++++++---
+ tools/json_to_struct/json_to_struct.py        |  38 +++++++++++++++---
  tools/json_to_struct/struct_generator.py      |  12 ++++--
  tools/variations/fieldtrial_to_struct.py      |   1 +
- 13 files changed, 119 insertions(+), 22 deletions(-)
+ 14 files changed, 140 insertions(+), 22 deletions(-)
  create mode 100644 components/resources/default_100_percent/search_engine_choice/default_favicon.png
  create mode 100644 components/search_engines/cromite/BUILD.gn
  create mode 100644 components/search_engines/cromite/cromite_prepopulated_engines.json
 
+diff --git a/components/regional_capabilities/regional_capabilities_utils_unittest.cc b/components/regional_capabilities/regional_capabilities_utils_unittest.cc
+--- a/components/regional_capabilities/regional_capabilities_utils_unittest.cc
++++ b/components/regional_capabilities/regional_capabilities_utils_unittest.cc
+@@ -112,6 +112,16 @@ TEST(RegionalCapabilitiesUtilsTest,
+       regional_capabilities::GetAllPrepopulatedEngines()));
+ }
+ 
++TEST(RegionalCapabilitiesUtilsTest, RegionalListsExcludeYandex) {
++  for (const auto& [country, settings] :
++       TemplateURLPrepopulateData::kRegionalSettings) {
++    EXPECT_FALSE(settings->search_engines.empty()) << country.CountryCode();
++    for (const PrepopulatedEngine* engine : settings->search_engines) {
++      EXPECT_NE(SEARCH_ENGINE_YANDEX, engine->type) << country.CountryCode();
++    }
++  }
++}
++
+ TEST(RegionalCapabilitiesUtilsTest, GetPrepopulatedEngines) {
+   sync_preferences::TestingPrefServiceSyncable pref_service;
+   regional_capabilities::prefs::RegisterProfilePrefs(pref_service.registry());
 diff --git a/components/resources/default_100_percent/search_engine_choice/default_favicon.png b/components/resources/default_100_percent/search_engine_choice/default_favicon.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..6533419f2d6b40f7735054dec62c51ddf1ee1201
@@ -400,7 +422,25 @@ diff --git a/tools/json_to_struct/json_to_struct.py b/tools/json_to_struct/json_
    description_filename = os.path.normpath(args[0])
    root, ext = os.path.splitext(description_filename)
    shortroot = opts.output if opts.output else os.path.split(root)[1]
-@@ -392,4 +405,6 @@ if __name__ == '__main__':
+@@ -384,6 +397,17 @@ if __name__ == '__main__':
+ 
+   schema = _Load(opts.schema)
+   description = _Load(description_filename)
++  if opts.namespace == 'TemplateURLPrepopulateData':
++    if os.path.basename(root) == 'regional_settings':
++      for country, settings in description['elements'].items():
++        engines = settings['search_engines']
++        engines[:] = [engine for engine in engines
++                      if engine.partition('_')[0] != '&yandex']
++        if not engines:
++          raise ValueError(f'No search engines left for {country}')
++    elif os.path.basename(root) == 'prepopulated_engines':
++      # Refresh built-in choices in existing profiles without changing IDs.
++      description['int_variables']['kCurrentDataVersion'] += 1
+   GenerateStruct(
+     basepath,
+     output_root,
+@@ -392,4 +416,6 @@ if __name__ == '__main__':
      description,
      description_filename,
      opts.schema,
