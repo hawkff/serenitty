@@ -36,6 +36,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../renderer/core/html/canvas/text_metrics.h  |   2 +
  .../core/svg/svg_text_content_element.cc      |  30 +++-
  .../canvas2d/base_rendering_context_2d.cc     |  38 ++++-
+ .../canvas_rendering_context_2d_api_test.cc   |  31 ++++
  third_party/blink/renderer/platform/BUILD.gn  |   5 +-
  .../platform/exported/web_runtime_features.cc |   8 ++
  .../platform/graphics/image_data_buffer.cc    |   8 ++
@@ -46,7 +47,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  third_party/ungoogled/BUILD.gn                |  10 ++
  third_party/ungoogled/ungoogled_switches.cc   |  15 ++
  third_party/ungoogled/ungoogled_switches.h    |  17 +++
- 25 files changed, 351 insertions(+), 22 deletions(-)
+ 26 files changed, 382 insertions(+), 22 deletions(-)
  create mode 100755 cromite_flags/chrome/browser/about_flags_cc/Multiple-fingerprinting-mitigations.inc
  create mode 100644 third_party/ungoogled/BUILD.gn
  create mode 100644 third_party/ungoogled/ungoogled_switches.cc
@@ -449,6 +450,47 @@ diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_c
  }
  
  ShapedText* BaseRenderingContext2D::shapeText(const String& text) {
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d_api_test.cc b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d_api_test.cc
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d_api_test.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d_api_test.cc
+@@ -383,6 +383,37 @@ TEST_F(CanvasRenderingContext2DAPITest, CreateImageDataMinInt) {
+   }
+ }
+ 
++TEST_F(CanvasRenderingContext2DAPITest, ImageDataNoisePreservesPadding) {
++  ScopedFingerprintingCanvasImageDataNoiseForTest noise(true);
++  CreateContext();
++  const int width = CanvasElement().width();
++  const int height = CanvasElement().height();
++  Context2D()->fillRect(0, 0, width, height);
++  const auto check = [&](int sx, int sy) {
++    DummyExceptionStateForTesting exception_state;
++    ImageData* data = Context2D()->getImageData(sx, sy, 8, 8, exception_state);
++    ASSERT_FALSE(exception_state.HadException());
++    ASSERT_TRUE(data);
++    const auto pixels = data->GetSkPixmap();
++    for (int y = 0; y < 8; ++y) {
++      for (int x = 0; x < 8; ++x) {
++        if (sx + x < 0 || sx + x >= width || sy + y < 0 || sy + y >= height) {
++          EXPECT_EQ(0u, *pixels.addr32(x, y));
++        } else {
++          EXPECT_EQ(255u, SkColorGetA(pixels.getColor(x, y)));
++        }
++      }
++    }
++  };
++  // The noise samples different pixels on each read.
++  for (int i = 0; i < 20; ++i) {
++    check(-3, -2);
++    check(width - 3, height - 4);
++  }
++  check(width, height);
++  check(4, 4);
++}
++
+ TEST_F(CanvasRenderingContext2DAPITest, GetImageDataTooBig) {
+   CreateContext();
+   DummyExceptionStateForTesting exception_state;
 diff --git a/third_party/blink/renderer/platform/BUILD.gn b/third_party/blink/renderer/platform/BUILD.gn
 --- a/third_party/blink/renderer/platform/BUILD.gn
 +++ b/third_party/blink/renderer/platform/BUILD.gn
