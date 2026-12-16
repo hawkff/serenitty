@@ -8,11 +8,11 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  chrome/android/chrome_java_resources.gni      |   2 +-
  .../android/java/res/xml/main_preferences.xml |   4 +-
- .../res/xml/privacy_preferences_cromite.xml   | 184 ++++++++++++++++++
+ .../res/xml/privacy_preferences_cromite.xml   | 192 ++++++++++++++++++
  .../privacy/settings/PrivacySettings.java     |  23 +--
  .../chrome/browser/settings/MainSettings.java |   2 +
  .../Cromite-settings-ui.grdp                  |  15 ++
- 6 files changed, 210 insertions(+), 20 deletions(-)
+ 6 files changed, 218 insertions(+), 20 deletions(-)
  create mode 100644 chrome/android/java/res/xml/privacy_preferences_cromite.xml
  create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Cromite-settings-ui.grdp
 
@@ -52,7 +52,7 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences_cromite.xml b/chrom
 new file mode 100644
 --- /dev/null
 +++ b/chrome/android/java/res/xml/privacy_preferences_cromite.xml
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,192 @@
 +<?xml version="1.0" encoding="utf-8"?><!--
 +Copyright 2022 The Chromium Authors
 +Use of this source code is governed by a BSD-style license that can be
@@ -89,6 +89,10 @@ new file mode 100644
 +
 +    <PreferenceCategory
 +        android:title="@string/data_exposed_to_website_section_title"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:key="content_settings"
++        android:title="@string/prefs_site_settings"
++        android:fragment="org.chromium.components.browser_ui.site_settings.SiteSettings" />
 +    <org.chromium.components.browser_ui.settings.ChromeBasePreference
 +        android:key="third_party_cookies"
 +        android:title="@string/third_party_cookies_link_row_label"
@@ -164,6 +168,10 @@ new file mode 100644
 +    <PreferenceCategory
 +        android:key="security_section"
 +        android:title="@string/security_section_title"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:key="safety_hub"
++        android:title="@string/prefs_safety_check"
++        android:fragment="org.chromium.chrome.browser.safety_hub.SafetyHubFragment" />
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
 +        android:key="https_first_mode_legacy"
 +        android:title="@string/settings_https_first_mode_title"
