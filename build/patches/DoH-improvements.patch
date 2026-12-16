@@ -6,7 +6,8 @@ Use secure DNS with Quad9 (https://dns.quad9.net/dns-query) by default.
 The default is stored as the same settings the page writes when Quad9 is
 chosen, so the page and its summary show Quad9 as the selected provider;
 other providers, a custom server, or turning secure DNS off can still be
-chosen.
+chosen. List Control D's free and community presets alongside the other
+providers in alphabetical order, with Custom first.
 
 Always enforce DoH even with inconsistent system DNS configuration
 
@@ -16,12 +17,14 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  chrome/browser/net/secure_dns_config.cc               |  2 +-
  chrome/browser/net/secure_dns_util.cc                 |  2 +-
  chrome/browser/net/stub_resolver_config_reader.cc     |  3 +++
+ .../privacy/secure_dns/SecureDnsBridge.java           | 33 +++++++++++++++++++++-
+ .../secure_dns/SecureDnsProviderPreference.java       |  7 ++---
  chrome/browser/privacy/secure_dns_bridge.cc           |  2 +-
  net/dns/dns_client.cc                                 |  4 +++-
  net/dns/host_resolver_manager.cc                      |  1 +
  net/dns/public/doh_provider_entry.cc                  | 11 ++++-------
  net/dns/public/doh_provider_entry.h                   |  4 ++--
- 9 files changed, 23 insertions(+), 14 deletions(-)
+ 11 files changed, 58 insertions(+), 19 deletions(-)
 
 diff --git a/chrome/browser/net/default_dns_over_https_config_source.cc b/chrome/browser/net/default_dns_over_https_config_source.cc
 --- a/chrome/browser/net/default_dns_over_https_config_source.cc
@@ -94,6 +97,86 @@ diff --git a/chrome/browser/net/stub_resolver_config_reader.cc b/chrome/browser/
    if (parental_controls_testing_override_.has_value())
      return parental_controls_testing_override_.value();
  
+diff --git a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java
+--- a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java
++++ b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java
+@@ -40,6 +40,36 @@ class SecureDnsBridge {
+         }
+     }
+ 
++    private static Entry controlD(String label, String path) {
++        return new Entry(
++                "Control D (" + label + ")",
++                "https://freedns.controld.com/" + path,
++                "https://controld.com/privacy");
++    }
++
++    // https://docs.controld.com/docs/free-dns
++    private static final List<Entry> CONTROL_D_PROVIDERS =
++            List.of(
++                    controlD("Unfiltered", "p0"),
++                    controlD("Malware", "p1"),
++                    controlD("Ads & Tracking", "p2"),
++                    controlD("Social", "p3"),
++                    controlD("Family Friendly", "family"),
++                    controlD("Uncensored", "uncensored"),
++                    controlD("OISD Full", "x-oisd"),
++                    controlD("OISD Basic", "x-oisd-basic"),
++                    controlD("StevenBlack Unified", "x-stevenblack"),
++                    controlD("1Hosts Lite", "x-1hosts-lite"),
++                    controlD("1Hosts Pro", "x-1hosts-pro"),
++                    controlD("1Hosts Xtra", "x-1hosts-xtra"),
++                    controlD("HaGeZi Light", "x-hagezi-light"),
++                    controlD("HaGeZi Normal", "x-hagezi-normal"),
++                    controlD("HaGeZi Pro", "x-hagezi-pro"),
++                    controlD("HaGeZi Pro Plus", "x-hagezi-proplus"),
++                    controlD("HaGeZi Ultimate", "x-hagezi-ultimate"),
++                    controlD("HaGeZi TIF", "x-hagezi-tif"),
++                    controlD("AdGuard", "x-adguard"));
++
+     /**
+      * @return The current Secure DNS mode (off, automatic, or secure).
+      */
+@@ -69,10 +99,11 @@ class SecureDnsBridge {
+      */
+     static List<Entry> getProviders() {
+         String[][] values = SecureDnsBridgeJni.get().getProviders();
+-        ArrayList<Entry> entries = new ArrayList<>(values.length);
++        ArrayList<Entry> entries = new ArrayList<>(values.length + CONTROL_D_PROVIDERS.size());
+         for (String[] v : values) {
+             entries.add(new Entry(v[0], v[1], v[2]));
+         }
++        entries.addAll(CONTROL_D_PROVIDERS);
+         return entries;
+     }
+ 
+diff --git a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java
+--- a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java
++++ b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java
+@@ -33,7 +33,7 @@ import org.chromium.components.browser_ui.widget.RadioButtonWithDescription;
+ import org.chromium.components.browser_ui.widget.RadioButtonWithDescriptionLayout;
+ 
+ import java.util.ArrayList;
+-import java.util.Collections;
++import java.util.Comparator;
+ import java.util.List;
+ 
+ /**
+@@ -142,12 +142,11 @@ class SecureDnsProviderPreference extends ContainedRadioButtonGroupPreference
+     private static List<Entry> makeOptions(Context context) {
+         List<Entry> entries = SecureDnsBridge.getProviders();
+ 
+-        // The Spinner's options consist of an entry called "Custom", followed
+-        // by the providers in random order.
++        // Keep Custom first and each provider's presets together.
+         List<Entry> options = new ArrayList<>(entries.size() + 1);
+         String customEntryName = context.getString(R.string.settings_custom);
+         options.add(new Entry(customEntryName, "", ""));
+-        Collections.shuffle(entries);
++        entries.sort(Comparator.comparing(entry -> entry.name, String.CASE_INSENSITIVE_ORDER));
+         options.addAll(entries);
+ 
+         return options;
 diff --git a/chrome/browser/privacy/secure_dns_bridge.cc b/chrome/browser/privacy/secure_dns_bridge.cc
 --- a/chrome/browser/privacy/secure_dns_bridge.cc
 +++ b/chrome/browser/privacy/secure_dns_bridge.cc
