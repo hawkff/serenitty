@@ -25,19 +25,19 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 
 ---
  .../factories/subscription_service_factory.cc |   4 +-
- components/adblock/core/subscription/BUILD.gn |   2 +
+ components/adblock/core/subscription/BUILD.gn |   3 +
  .../core/subscription/adblock_rust_engine.cc  |   8 +-
  .../core/subscription/adblock_rust_engine.h   |   8 +-
  ...filtering_configuration_maintainer_impl.cc | 180 +++++++++++++++++-
- .../filtering_configuration_maintainer_impl.h |   8 +-
+ .../filtering_configuration_maintainer_impl.h |  17 +-
  .../subscription_persistent_storage_impl.cc   |   6 +-
- 7 files changed, 199 insertions(+), 17 deletions(-)
+ 7 files changed, 209 insertions(+), 17 deletions(-)
 
 diff --git a/components/adblock/content/browser/factories/subscription_service_factory.cc b/components/adblock/content/browser/factories/subscription_service_factory.cc
 --- a/components/adblock/content/browser/factories/subscription_service_factory.cc
 +++ b/components/adblock/content/browser/factories/subscription_service_factory.cc
-@@ -153,7 +153,9 @@ MakeFilterConfigurationMaintainer(
-       std::make_unique<PreloadedSubscriptionProviderImpl>(),
+@@ -140,7 +140,9 @@ MakeFilterConfigurationMaintainer(
+       configuration, std::move(storage), std::move(downloader),
        MakeTaskScheduler(),
        const_cast<ConversionExecutors*>(conversion_executors),
 -      persistent_metadata, observer, std::string());
@@ -50,19 +50,20 @@ diff --git a/components/adblock/content/browser/factories/subscription_service_f
 diff --git a/components/adblock/core/subscription/BUILD.gn b/components/adblock/core/subscription/BUILD.gn
 --- a/components/adblock/core/subscription/BUILD.gn
 +++ b/components/adblock/core/subscription/BUILD.gn
-@@ -65,6 +65,8 @@ source_set("subscription") {
+@@ -56,6 +56,9 @@ source_set("subscription") {
+     "//components/adblock/core/resources:adblock_resources",
      "//components/adblock/rust:resolver",
-     "//components/adblock/rust:rust_lib",
      "//components/cromite:static_files_url",
 +    "//components/version_info",
 +    "//crypto",
-     "//net",
++    "//net",
    ]
  
+   public_deps = [
 diff --git a/components/adblock/core/subscription/adblock_rust_engine.cc b/components/adblock/core/subscription/adblock_rust_engine.cc
 --- a/components/adblock/core/subscription/adblock_rust_engine.cc
 +++ b/components/adblock/core/subscription/adblock_rust_engine.cc
-@@ -61,13 +61,17 @@ bool IsThirdParty(const GURL& url, const GURL& document_url) {
+@@ -60,13 +60,17 @@ bool IsThirdParty(const GURL& url, const GURL& document_url) {
  // static
  scoped_refptr<AdblockRustEngine> AdblockRustEngine::Build(
      const std::vector<FilterList>& lists,
@@ -137,7 +138,7 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
  
  // TODO(mpawlowski): Remove in DPD-1154. This class should not need to know
  // anything about particular subscriptions, it should be generic.
-@@ -41,18 +50,165 @@ std::string CreateDomainAllowlistingFilter(const std::string& domain) {
+@@ -40,18 +49,165 @@ std::string CreateDomainAllowlistingFilter(const std::string& domain) {
    return "@@||" + base::ToLowerASCII(domain) +
           "^$document,domain=" + base::ToLowerASCII(domain);
  }
@@ -307,7 +308,7 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
  }
  
  }  // namespace
-@@ -88,7 +244,8 @@ FilteringConfigurationMaintainerImpl::FilteringConfigurationMaintainerImpl(
+@@ -84,7 +240,8 @@ FilteringConfigurationMaintainerImpl::FilteringConfigurationMaintainerImpl(
      ConversionExecutors* conversion_executor,
      SubscriptionPersistentMetadata* persistent_metadata,
      SubscriptionUpdatedCallback subscription_updated_callback,
@@ -317,7 +318,7 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
      : configuration_(std::move(configuration)),
        storage_(std::move(storage)),
        downloader_(std::move(downloader)),
-@@ -99,7 +256,8 @@ FilteringConfigurationMaintainerImpl::FilteringConfigurationMaintainerImpl(
+@@ -92,7 +249,8 @@ FilteringConfigurationMaintainerImpl::FilteringConfigurationMaintainerImpl(
        conversion_executor_(conversion_executor),
        persistent_metadata_(persistent_metadata),
        subscription_updated_callback_(std::move(subscription_updated_callback)),
@@ -327,7 +328,7 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
    DCHECK(configuration_->IsEnabled())
        << "Disabled configurations should not be maintained";
    configuration_->AddObserver(this);
-@@ -518,6 +676,7 @@ void FilteringConfigurationMaintainerImpl::SetCustomFilters() {
+@@ -465,6 +623,7 @@ void FilteringConfigurationMaintainerImpl::SetCustomFilters() {
    custom_filters_ = filters.empty()
                         ? nullptr
                         : conversion_executor_->ConvertCustomFilters(filters);
@@ -335,9 +336,9 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
    // The first build after loading the lists includes the custom filters.
    if (engine_ || engine_build_in_progress_) {
      // Navigations wait for the engine with the new filters, so that a reload
-@@ -552,9 +711,12 @@ void FilteringConfigurationMaintainerImpl::RebuildEngine() {
-       preloaded_subscription_provider_->GetCurrentPreloadedSubscriptions(),
-       std::back_inserter(subscriptions));
+@@ -496,9 +655,12 @@ void FilteringConfigurationMaintainerImpl::RebuildEngine() {
+     subscriptions.push_back(custom_filters_);
+   }
    base::ThreadPool::PostTaskAndReplyWithResult(
 -      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 -      base::BindOnce(&BuildEngine, std::move(subscriptions),
@@ -362,7 +363,7 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
  #include "base/functional/callback.h"
  #include "base/functional/callback_forward.h"
  #include "base/memory/raw_ptr.h"
-@@ -53,7 +54,8 @@ class FilteringConfigurationMaintainerImpl
+@@ -48,7 +49,8 @@ class FilteringConfigurationMaintainerImpl
        ConversionExecutors* conversion_executor,
        SubscriptionPersistentMetadata* persistent_metadata,
        SubscriptionUpdatedCallback subscription_updated_callback,
@@ -372,25 +373,30 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
    ~FilteringConfigurationMaintainerImpl() override;
  
    std::unique_ptr<SubscriptionCollection> GetSubscriptionCollection()
-@@ -129,10 +131,14 @@ class FilteringConfigurationMaintainerImpl
+@@ -118,6 +120,19 @@ class FilteringConfigurationMaintainerImpl
    std::set<scoped_refptr<OngoingInstallation>> ongoing_installations_;
    std::vector<scoped_refptr<InstalledSubscription>> current_state_;
    scoped_refptr<InstalledSubscription> custom_filters_;
 +  // `custom_filters_` include temporary filters, which stay off the disk.
 +  bool custom_filters_temporary_ = false;
-   // The custom filters changed after the build in progress or the last
-   // published one started; IsInitialized() is false until a build has them.
-   bool custom_filters_pending_ = false;
-   const std::string scriptlet_resources_json_;
++  // The custom filters changed after the build in progress or the last
++  // published one started; IsInitialized() is false until a build has them.
++  bool custom_filters_pending_ = false;
++  const std::string scriptlet_resources_json_;
 +  // The last engine built, serialized, with the key of its inputs.
 +  const base::FilePath engine_cache_path_;
-   // Null until the first build has finished.
-   scoped_refptr<AdblockRustEngine> engine_;
-   bool engine_build_in_progress_ = false;
++  // Null until the first build has finished.
++  scoped_refptr<AdblockRustEngine> engine_;
++  bool engine_build_in_progress_ = false;
++  bool engine_rebuild_needed_ = false;
++  base::OneShotTimer engine_rebuild_timer_;
+   std::vector<base::OnceClosure> initialized_callbacks_;
+   base::WeakPtrFactory<FilteringConfigurationMaintainerImpl> weak_ptr_factory_{
+       this};
 diff --git a/components/adblock/core/subscription/subscription_persistent_storage_impl.cc b/components/adblock/core/subscription/subscription_persistent_storage_impl.cc
 --- a/components/adblock/core/subscription/subscription_persistent_storage_impl.cc
 +++ b/components/adblock/core/subscription/subscription_persistent_storage_impl.cc
-@@ -221,7 +221,10 @@ void SubscriptionPersistentStorageImpl::SubscriptionStored(
+@@ -219,13 +219,15 @@ void SubscriptionPersistentStorageImpl::SubscriptionStored(
    }
  
    const auto url = UrlFromFlatbufferData(*storage_result.first);
@@ -401,9 +407,7 @@ diff --git a/components/adblock/core/subscription/subscription_persistent_storag
 +      persistent_metadata_->GetLastInstallationTime(url);
    auto installed_subscription = base::MakeRefCounted<InstalledSubscriptionImpl>(
        std::move(storage_result.first),
-       persistent_metadata_->IsAutoInstalled(url)
-@@ -229,7 +232,6 @@ void SubscriptionPersistentStorageImpl::SubscriptionStored(
-           : Subscription::InstallationState::Installed,
+       Subscription::InstallationState::Installed,
        last_installation_time);
    persistent_metadata_->IncrementDownloadSuccessCount(url);
 -  persistent_metadata_->SetLastInstallationTime(url);

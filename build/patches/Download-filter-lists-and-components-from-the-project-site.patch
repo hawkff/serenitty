@@ -29,38 +29,39 @@ check, every five hours.
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
- components/adblock/core/subscription/BUILD.gn          |  1 +
- .../adblock/core/subscription/subscription_config.cc   |  6 ++++--
- components/component_updater/BUILD.gn                  |  1 +
- .../component_updater_url_constants.cc                 |  4 +++-
- components/cromite/BUILD.gn                            |  3 +++
- components/cromite/static_files_url.h                  | 10 ++++++++++
- 6 files changed, 22 insertions(+), 3 deletions(-)
+ components/adblock/core/subscription/BUILD.gn |  1 -
+ .../core/subscription/subscription_config.cc  | 28 ++++++++++++++++---
+ components/component_updater/BUILD.gn         |  1 +
+ .../component_updater_url_constants.cc        |  4 ++-
+ components/cromite/BUILD.gn                   |  3 ++
+ components/cromite/static_files_url.h         | 10 +++++++
+ 6 files changed, 41 insertions(+), 6 deletions(-)
  create mode 100644 components/cromite/BUILD.gn
  create mode 100644 components/cromite/static_files_url.h
 
 diff --git a/components/adblock/core/subscription/BUILD.gn b/components/adblock/core/subscription/BUILD.gn
 --- a/components/adblock/core/subscription/BUILD.gn
 +++ b/components/adblock/core/subscription/BUILD.gn
-@@ -68,6 +68,7 @@ source_set("subscription") {
-     "//components/adblock/core/common:utils",
-     "//components/adblock/core/converter",
+@@ -56,7 +56,6 @@ source_set("subscription") {
      "//components/adblock/core/resources:adblock_resources",
-+    "//components/cromite:static_files_url",
+     "//components/adblock/rust:resolver",
+     "//components/cromite:static_files_url",
+-    "//net",
    ]
  
    public_deps = [
 diff --git a/components/adblock/core/subscription/subscription_config.cc b/components/adblock/core/subscription/subscription_config.cc
 --- a/components/adblock/core/subscription/subscription_config.cc
 +++ b/components/adblock/core/subscription/subscription_config.cc
-@@ -25,13 +25,15 @@
+@@ -25,6 +25,7 @@
  #include "base/strings/string_util.h"
  #include "components/adblock/core/common/adblock_constants.h"
  #include "components/adblock/core/resources/grit/adblock_resources.h"
 +#include "components/cromite/static_files_url.h"
  #include "net/base/url_util.h"
+ #include "url/url_constants.h"
  
- namespace {
+@@ -32,7 +33,8 @@ namespace {
  int g_port_for_testing = 0;
  
  std::string GetHost() {
@@ -70,13 +71,35 @@ diff --git a/components/adblock/core/subscription/subscription_config.cc b/compo
    if (!g_port_for_testing) {
      return url.spec();
    }
-@@ -287,7 +289,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
+@@ -371,9 +373,27 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
+        {"tr"},
         SubscriptionUiVisibility::Visible,
-        SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
-        SubscriptionPrivilegedFilterStatus::AllowedAndChecked},
--      {GURL("https://raw.githubusercontent.com/uazo/cromite/master/tools/filters/experimental-cromite-filters.txt"),
+        SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
+-       ProjectCopyUrl("turkish-filters.txt"),
+-       EasylistDownloadsUrl("turkish-filters.txt")},
+-      {ProjectCopyUrl("fanboy-notifications.txt"),
++       SubscriptionPrivilegedFilterStatus::Forbidden},
++      {AcceptableAdsUrl(),
++       "Acceptable Ads",                      // Always disable
++       {},
++       SubscriptionUiVisibility::Invisible,
++       SubscriptionFirstRunBehavior::Ignore,  // in bromite
++       SubscriptionPrivilegedFilterStatus::Forbidden},
++      {AntiCVUrl(),
++       "ABP filters",
++       {},
++       SubscriptionUiVisibility::Visible,
++       SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
++       SubscriptionPrivilegedFilterStatus::AllowedAndChecked},
 +      {GURL(GetHost() + "experimental-cromite-filters.txt"),
-        "Cromite experimental filters",
++       "Cromite experimental filters",
++       {},
++       SubscriptionUiVisibility::Visible,
++       SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
++       SubscriptionPrivilegedFilterStatus::AllowedAndChecked},
++      {GURL(GetHost() + ""
++                        "fanboy-notifications.txt"),
+        "Fanboy's Notifications Blocking List",
         {},
         SubscriptionUiVisibility::Visible,
 diff --git a/components/component_updater/BUILD.gn b/components/component_updater/BUILD.gn

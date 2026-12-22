@@ -23,13 +23,13 @@ List downloads send no cookies and store none.
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 
 ---
- .../core/net/adblock_resource_request.h       |  10 +
- .../core/net/adblock_resource_request_impl.cc |  32 +-
- .../core/net/adblock_resource_request_impl.h  |   8 +
- .../core/subscription/subscription_config.cc  | 296 ++++++++++++++----
- .../core/subscription/subscription_config.h   |  18 +-
+ .../core/net/adblock_resource_request.h       |  10 ++
+ .../core/net/adblock_resource_request_impl.cc |  32 ++++-
+ .../core/net/adblock_resource_request_impl.h  |   8 ++
+ .../core/subscription/subscription_config.cc  | 113 +++++++++---------
+ .../core/subscription/subscription_config.h   |  38 ++++--
  .../subscription_downloader_impl.cc           |   4 +
- 6 files changed, 300 insertions(+), 68 deletions(-)
+ 6 files changed, 139 insertions(+), 66 deletions(-)
 
 diff --git a/components/adblock/core/net/adblock_resource_request.h b/components/adblock/core/net/adblock_resource_request.h
 --- a/components/adblock/core/net/adblock_resource_request.h
@@ -168,44 +168,41 @@ diff --git a/components/adblock/core/subscription/subscription_config.cc b/compo
  #include "base/strings/string_split.h"
  #include "base/strings/string_util.h"
  #include "components/adblock/core/common/adblock_constants.h"
-@@ -42,6 +44,36 @@ std::string GetHost() {
-   replacements.SetPortStr(port_str);
-   return url.ReplaceComponents(replacements).spec();
+@@ -55,25 +57,6 @@ GURL ProjectCopyUrl(std::string_view file) {
+   return GURL(base::StrCat({GetHost(), file}));
  }
-+
-+// A list published on eyeo's download server.
-+GURL EasylistDownloadsUrl(std::string_view file) {
-+  return GURL(
-+      base::StrCat({"https://easylist-downloads.adblockplus.org/", file}));
-+}
-+
-+// The copy of a list on the project site.
-+GURL ProjectCopyUrl(std::string_view file) {
-+  return GURL(base::StrCat({GetHost(), file}));
-+}
-+
-+// An optional HaGeZi list, with the jsDelivr mirror named by its publisher as
-+// the fallback.
-+adblock::KnownSubscriptionInfo HageziList(std::string_view file,
-+                                          std::string title) {
-+  return {GURL(base::StrCat(
-+              {"https://raw.githubusercontent.com/hagezi/dns-blocklists/main/"
-+               "adblock/",
-+               file})),
-+          std::move(title),
-+          {},
-+          adblock::SubscriptionUiVisibility::Visible,
-+          adblock::SubscriptionFirstRunBehavior::Ignore,
-+          adblock::SubscriptionPrivilegedFilterStatus::Forbidden,
-+          GURL(base::StrCat(
-+              {"https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/"
-+               "adblock/",
-+               file}))};
-+}
- }  // namespace
  
- namespace adblock {
-@@ -62,7 +94,8 @@ const GURL& AntiCVUrl() {
+-// A list on easylist.to, the EasyList authors' own site.
+-GURL EasylistToUrl(std::string_view path) {
+-  return GURL(base::StrCat({"https://easylist.to/", path}));
+-}
+-
+-// One of uBlock Origin's own lists, from the CDN uBlock Origin itself uses
+-// first, with its second CDN as the fallback. The .min.txt files have every
+-// !#include expanded.
+-adblock::KnownSubscriptionInfo UBlockOriginList(std::string_view file,
+-                                                std::string title) {
+-  return {GURL(base::StrCat(
+-              {"https://ublockorigin.github.io/uAssetsCDN/filters/", file})),
+-          std::move(title),
+-          {},
+-          adblock::SubscriptionUiVisibility::Visible,
+-          adblock::SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
+-          GURL(base::StrCat({"https://ublockorigin.pages.dev/filters/", file}))};
+-}
+-
+ // An optional HaGeZi list, with the jsDelivr mirror named by its publisher as
+ // the fallback.
+ adblock::KnownSubscriptionInfo HageziList(std::string_view file,
+@@ -86,6 +69,7 @@ adblock::KnownSubscriptionInfo HageziList(std::string_view file,
+           {},
+           adblock::SubscriptionUiVisibility::Visible,
+           adblock::SubscriptionFirstRunBehavior::Ignore,
++          adblock::SubscriptionPrivilegedFilterStatus::Forbidden,
+           GURL(base::StrCat(
+               {"https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/"
+                "adblock/",
+@@ -106,7 +90,8 @@ const GURL& AntiCVUrl() {
  }
  
  const GURL& DefaultSubscriptionUrl() {
@@ -215,299 +212,271 @@ diff --git a/components/adblock/core/subscription/subscription_config.cc b/compo
    return *kEasylistUrl;
  }
  
-@@ -88,13 +121,17 @@ KnownSubscriptionInfo::KnownSubscriptionInfo(
+@@ -126,6 +111,7 @@ KnownSubscriptionInfo::KnownSubscriptionInfo(
      std::vector<std::string> languages_param,
      SubscriptionUiVisibility ui_visibility_param,
      SubscriptionFirstRunBehavior first_run_param,
--    SubscriptionPrivilegedFilterStatus privileged_status_param)
 +    SubscriptionPrivilegedFilterStatus privileged_status_param,
-+    GURL fallback_url_param,
-+    GURL download_url_param)
+     GURL fallback_url_param,
+     GURL download_url_param)
      : url(url_param),
-       title(title_param),
+@@ -133,6 +119,7 @@ KnownSubscriptionInfo::KnownSubscriptionInfo(
        languages(languages_param),
        ui_visibility(ui_visibility_param),
        first_run(first_run_param),
--      privileged_status(privileged_status_param) {}
 +      privileged_status(privileged_status_param),
-+      fallback_url(fallback_url_param),
-+      download_url(download_url_param) {}
+       fallback_url(fallback_url_param),
+       download_url(download_url_param) {}
  
- const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
-   // The current list of subscriptions can be downloaded from:
-@@ -113,170 +150,227 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
+@@ -153,49 +140,23 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"en"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "badblock_lite.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylist.txt"),
+        ProjectCopyUrl("easylist.txt"),
+-       EasylistToUrl("easylist/easylist.txt")},
+-      {ProjectCopyUrl("easyprivacy.txt"),
+-       "EasyPrivacy",
+-       {},
+-       SubscriptionUiVisibility::Visible,
+-       SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
+-       ProjectCopyUrl("easyprivacy.txt"),
+-       EasylistToUrl("easylist/easyprivacy.txt")},
+-      {GURL("https://malware-filter.gitlab.io/malware-filter/"
+-            "urlhaus-filter-agh-online.txt"),
+-       "Online Malicious URL Blocklist",
+-       {},
+-       SubscriptionUiVisibility::Visible,
+-       SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
+-       GURL("https://curbengh.github.io/malware-filter/"
+-            "urlhaus-filter-agh-online.txt")},
+-      {GURL("https://pgl.yoyo.org/adservers/"
+-            "serverlist.php?hostformat=adblockplus&showintro=1&"
+-            "mimetype=plaintext"),
+-       "Peter Lowe's Ad and tracking server list",
+-       {},
+-       SubscriptionUiVisibility::Visible,
+-       SubscriptionFirstRunBehavior::SubscribeAtFirstRun},
+-      {GURL("https://secure.fanboy.co.nz/fanboy-cookiemonster_ubo.txt"),
+-       "EasyList Cookie Notices",
+-       {},
+-       SubscriptionUiVisibility::Visible,
+-       SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
+-       GURL("https://ublockorigin.github.io/uAssetsCDN/thirdparties/"
+-            "easylist-cookies.txt")},
 +       EasylistDownloadsUrl("easylist.txt")},
-+      {ProjectCopyUrl("badblock_lite.txt"),
+       {ProjectCopyUrl("badblock_lite.txt"),
         "Celenity/BadBlock Lite",
         {"en"},
         SubscriptionUiVisibility::Visible,
-        SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "badmojr-1Hosts-master-Lite-adblock.txt"),
+-       SubscriptionFirstRunBehavior::Ignore,
++       SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("badblock_lite.txt"),
-+       GURL("https://badblock.celenity.dev/abp/badblock_lite.txt")},
-+      {ProjectCopyUrl("badmojr-1Hosts-master-Lite-adblock.txt"),
+        ProjectCopyUrl("badblock_lite.txt"),
+        GURL("https://badblock.celenity.dev/abp/badblock_lite.txt")},
+       {ProjectCopyUrl("badmojr-1Hosts-master-Lite-adblock.txt"),
         "badmojr/1Hosts",
         {"en"},
         SubscriptionUiVisibility::Visible,
-        SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "abpindo.txt"),
+-       SubscriptionFirstRunBehavior::Ignore,
++       SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("badmojr-1Hosts-master-Lite-adblock.txt"),
-+       GURL("https://raw.githubusercontent.com/badmojr/1Hosts/master/Lite/"
-+            "adblock.txt")},
-+      {ProjectCopyUrl("abpindo.txt"),
-        "ABPindo",
+        ProjectCopyUrl("badmojr-1Hosts-master-Lite-adblock.txt"),
+        GURL("https://raw.githubusercontent.com/badmojr/1Hosts/master/Lite/"
+             "adblock.txt")},
+@@ -204,6 +165,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"id", "ms"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "abpvn.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("abpindo.txt"),
-+       EasylistDownloadsUrl("abpindo.txt")},
-+      {ProjectCopyUrl("abpvn.txt"),
-        "ABPVN List",
+        ProjectCopyUrl("abpindo.txt"),
+        EasylistDownloadsUrl("abpindo.txt")},
+       {ProjectCopyUrl("abpvn.txt"),
+@@ -211,6 +173,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"vi"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "bulgarian_list.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("abpvn.txt"),
-+       EasylistDownloadsUrl("abpvn.txt")},
-+      {ProjectCopyUrl("bulgarian_list.txt"),
-        "Bulgarian list",
+        ProjectCopyUrl("abpvn.txt"),
+        EasylistDownloadsUrl("abpvn.txt")},
+       {ProjectCopyUrl("bulgarian_list.txt"),
+@@ -218,6 +181,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"bg"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "dandelion_sprouts_nordic_filters.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("bulgarian_list.txt"),
-+       EasylistDownloadsUrl("bulgarian_list.txt")},
-+      {ProjectCopyUrl("dandelion_sprouts_nordic_filters.txt"),
-        "Dandelion Sprout's Nordic Filters",
+        ProjectCopyUrl("bulgarian_list.txt"),
+        EasylistDownloadsUrl("bulgarian_list.txt")},
+       {ProjectCopyUrl("dandelion_sprouts_nordic_filters.txt"),
+@@ -225,6 +189,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"no", "nb", "nn", "da", "is", "fo", "kl"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistchina.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("dandelion_sprouts_nordic_filters.txt"),
-+       EasylistDownloadsUrl("dandelion_sprouts_nordic_filters.txt")},
-+      {ProjectCopyUrl("easylistchina.txt"),
-        "EasyList China",
+        ProjectCopyUrl("dandelion_sprouts_nordic_filters.txt"),
+        EasylistDownloadsUrl("dandelion_sprouts_nordic_filters.txt")},
+       {ProjectCopyUrl("easylistchina.txt"),
+@@ -232,6 +197,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"zh"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistczechslovak.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistchina.txt"),
-+       EasylistDownloadsUrl("easylistchina.txt")},
-+      {ProjectCopyUrl("easylistczechslovak.txt"),
-        "EasyList Czech and Slovak",
+        ProjectCopyUrl("easylistchina.txt"),
+        EasylistDownloadsUrl("easylistchina.txt")},
+       {ProjectCopyUrl("easylistczechslovak.txt"),
+@@ -239,6 +205,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"cs", "sk"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistdutch.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistczechslovak.txt"),
-+       EasylistDownloadsUrl("easylistczechslovak.txt")},
-+      {ProjectCopyUrl("easylistdutch.txt"),
-        "EasyList Dutch",
+        ProjectCopyUrl("easylistczechslovak.txt"),
+        EasylistDownloadsUrl("easylistczechslovak.txt")},
+       {ProjectCopyUrl("easylistdutch.txt"),
+@@ -246,6 +213,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"nl"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistgermany.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistdutch.txt"),
-+       EasylistDownloadsUrl("easylistdutch.txt")},
-+      {ProjectCopyUrl("easylistgermany.txt"),
-        "EasyList Germany",
+        ProjectCopyUrl("easylistdutch.txt"),
+        EasylistDownloadsUrl("easylistdutch.txt")},
+       {ProjectCopyUrl("easylistgermany.txt"),
+@@ -253,6 +221,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"de"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "israellist.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistgermany.txt"),
-+       EasylistDownloadsUrl("easylistgermany.txt")},
-+      {ProjectCopyUrl("israellist.txt"),
-        "EasyList Hebrew",
+        ProjectCopyUrl("easylistgermany.txt"),
+        EasylistDownloadsUrl("easylistgermany.txt")},
+       {ProjectCopyUrl("israellist.txt"),
+@@ -260,6 +229,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"he"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "hufilter.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("israellist.txt"),
-+       EasylistDownloadsUrl("israellist.txt")},
-+      {ProjectCopyUrl("hufilter.txt"),
-        "EasyList Hungarian",
+        ProjectCopyUrl("israellist.txt"),
+        EasylistDownloadsUrl("israellist.txt")},
+       {ProjectCopyUrl("hufilter.txt"),
+@@ -267,6 +237,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"hu"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistitaly.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("hufilter.txt"),
-+       EasylistDownloadsUrl("hufilter.txt")},
-+      {ProjectCopyUrl("easylistitaly.txt"),
-        "EasyList Italy",
+        ProjectCopyUrl("hufilter.txt"),
+        EasylistDownloadsUrl("hufilter.txt")},
+       {ProjectCopyUrl("easylistitaly.txt"),
+@@ -274,6 +245,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"it"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistlithuania.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistitaly.txt"),
-+       EasylistDownloadsUrl("easylistitaly.txt")},
-+      {ProjectCopyUrl("easylistlithuania.txt"),
-        "EasyList Lithuania",
+        ProjectCopyUrl("easylistitaly.txt"),
+        EasylistDownloadsUrl("easylistitaly.txt")},
+       {ProjectCopyUrl("easylistlithuania.txt"),
+@@ -281,6 +253,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"lt"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistpolish.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistlithuania.txt"),
-+       EasylistDownloadsUrl("easylistlithuania.txt")},
-+      {ProjectCopyUrl("easylistpolish.txt"),
-        "EasyList Polish",
+        ProjectCopyUrl("easylistlithuania.txt"),
+        EasylistDownloadsUrl("easylistlithuania.txt")},
+       {ProjectCopyUrl("easylistpolish.txt"),
+@@ -288,6 +261,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"pl"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistportuguese.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistpolish.txt"),
-+       EasylistDownloadsUrl("easylistpolish.txt")},
-+      {ProjectCopyUrl("easylistportuguese.txt"),
-        "EasyList Portuguese",
+        ProjectCopyUrl("easylistpolish.txt"),
+        EasylistDownloadsUrl("easylistpolish.txt")},
+       {ProjectCopyUrl("easylistportuguese.txt"),
+@@ -295,6 +269,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"pt"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easylistspanish.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistportuguese.txt"),
-+       EasylistDownloadsUrl("easylistportuguese.txt")},
-+      {ProjectCopyUrl("easylistspanish.txt"),
-        "EasyList Spanish",
+        ProjectCopyUrl("easylistportuguese.txt"),
+        EasylistDownloadsUrl("easylistportuguese.txt")},
+       {ProjectCopyUrl("easylistspanish.txt"),
+@@ -302,6 +277,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"es"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "global-filters.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("easylistspanish.txt"),
-+       EasylistDownloadsUrl("easylistspanish.txt")},
-+      {ProjectCopyUrl("global-filters.txt"),
-        "Global Filters",
+        ProjectCopyUrl("easylistspanish.txt"),
+        EasylistDownloadsUrl("easylistspanish.txt")},
+       {ProjectCopyUrl("global-filters.txt"),
+@@ -309,6 +285,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"th", "el", "sl", "hr", "sr", "bs", "fil"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "indianlist.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("global-filters.txt"),
-+       EasylistDownloadsUrl("global-filters.txt")},
-+      {ProjectCopyUrl("indianlist.txt"),
-        "IndianList",
-        {"bn", "gu", "hi", "pa", "as", "mr", "ml", "te", "kn", "or", "ne", "si",
+        ProjectCopyUrl("global-filters.txt"),
+        EasylistDownloadsUrl("global-filters.txt")},
+       {ProjectCopyUrl("indianlist.txt"),
+@@ -317,6 +294,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
          "ta", "mai"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "japanese-filters.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("indianlist.txt"),
-+       EasylistDownloadsUrl("indianlist.txt")},
-+      {ProjectCopyUrl("japanese-filters.txt"),
-        "Japanese Filters",
+        ProjectCopyUrl("indianlist.txt"),
+        EasylistDownloadsUrl("indianlist.txt")},
+       {ProjectCopyUrl("japanese-filters.txt"),
+@@ -324,6 +302,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"ja"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "koreanlist.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("japanese-filters.txt"),
-+       EasylistDownloadsUrl("japanese-filters.txt")},
-+      {ProjectCopyUrl("koreanlist.txt"),
-        "KoreanList",
+        ProjectCopyUrl("japanese-filters.txt"),
+        EasylistDownloadsUrl("japanese-filters.txt")},
+       {ProjectCopyUrl("koreanlist.txt"),
+@@ -331,6 +310,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"ko"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "latvianlist.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("koreanlist.txt"),
-+       EasylistDownloadsUrl("koreanlist.txt")},
-+      {ProjectCopyUrl("latvianlist.txt"),
-        "Latvian List",
+        ProjectCopyUrl("koreanlist.txt"),
+        EasylistDownloadsUrl("koreanlist.txt")},
+       {ProjectCopyUrl("latvianlist.txt"),
+@@ -338,6 +318,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"lv"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "liste_ar.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("latvianlist.txt"),
-+       EasylistDownloadsUrl("latvianlist.txt")},
-+      {ProjectCopyUrl("liste_ar.txt"),
-        "Liste AR",
+        ProjectCopyUrl("latvianlist.txt"),
+        EasylistDownloadsUrl("latvianlist.txt")},
+       {ProjectCopyUrl("liste_ar.txt"),
+@@ -345,6 +326,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"ar"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "liste_fr.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("liste_ar.txt"),
-+       EasylistDownloadsUrl("liste_ar.txt")},
-+      {ProjectCopyUrl("liste_fr.txt"),
-        "Liste FR",
+        ProjectCopyUrl("liste_ar.txt"),
+        EasylistDownloadsUrl("liste_ar.txt")},
+       {ProjectCopyUrl("liste_fr.txt"),
+@@ -352,6 +334,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"ar", "fr"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "rolist.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("liste_fr.txt"),
-+       EasylistDownloadsUrl("liste_fr.txt")},
-+      {ProjectCopyUrl("rolist.txt"),
-        "ROList",
+        ProjectCopyUrl("liste_fr.txt"),
+        EasylistDownloadsUrl("liste_fr.txt")},
+       {ProjectCopyUrl("rolist.txt"),
+@@ -359,6 +342,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"ro"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "ruadlist.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("rolist.txt"),
-+       EasylistDownloadsUrl("rolist.txt")},
-+      {ProjectCopyUrl("ruadlist.txt"),
-        "RuAdList",
+        ProjectCopyUrl("rolist.txt"),
+        EasylistDownloadsUrl("rolist.txt")},
+       {ProjectCopyUrl("ruadlist.txt"),
+@@ -366,6 +350,7 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"ru", "uk", "uz", "kk"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "turkish-filters.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("ruadlist.txt"),
-+       EasylistDownloadsUrl("ruadlist.txt")},
-+      {ProjectCopyUrl("turkish-filters.txt"),
-        "Turkish Filters",
+        ProjectCopyUrl("ruadlist.txt"),
+        EasylistDownloadsUrl("ruadlist.txt")},
+       {ProjectCopyUrl("turkish-filters.txt"),
+@@ -373,7 +358,9 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         {"tr"},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeIfLocaleMatch,
@@ -518,7 +487,7 @@ diff --git a/components/adblock/core/subscription/subscription_config.cc b/compo
        {AcceptableAdsUrl(),
         "Acceptable Ads",                      // Always disable
         {},
-@@ -295,25 +389,79 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
+@@ -392,19 +379,28 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::SubscribeAtFirstRun,
         SubscriptionPrivilegedFilterStatus::AllowedAndChecked},
@@ -529,149 +498,116 @@ diff --git a/components/adblock/core/subscription/subscription_config.cc b/compo
         {},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::Ignore,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "easyprivacy.txt"),
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("fanboy-notifications.txt"),
-+       EasylistDownloadsUrl("fanboy-notifications.txt")},
+        ProjectCopyUrl("fanboy-notifications.txt"),
+        EasylistDownloadsUrl("fanboy-notifications.txt")},
 +      {ProjectCopyUrl("easyprivacy.txt"),
-        "EasyPrivacy",
-        {},
-        SubscriptionUiVisibility::Visible,
-        SubscriptionFirstRunBehavior::Ignore,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
--      {GURL(GetHost() + "fanboy-social.txt"),
++       "EasyPrivacy",
++       {},
++       SubscriptionUiVisibility::Visible,
++       SubscriptionFirstRunBehavior::Ignore,
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
 +       ProjectCopyUrl("easyprivacy.txt"),
 +       EasylistDownloadsUrl("easyprivacy.txt")},
-+      {ProjectCopyUrl("fanboy-social.txt"),
+       {ProjectCopyUrl("fanboy-social.txt"),
         "Fanboy's Social Blocking List",
         {},
         SubscriptionUiVisibility::Visible,
         SubscriptionFirstRunBehavior::Ignore,
--       SubscriptionPrivilegedFilterStatus::Forbidden},
 +       SubscriptionPrivilegedFilterStatus::Forbidden,
-+       ProjectCopyUrl("fanboy-social.txt"),
-+       EasylistDownloadsUrl("fanboy-social.txt")},
-+      HageziList("light.txt", "HaGeZi Multi Light"),
-+      HageziList("multi.txt", "HaGeZi Multi Normal"),
-+      HageziList("pro.txt", "HaGeZi Multi Pro"),
-+      HageziList("pro.mini.txt", "HaGeZi Multi Pro mini"),
-+      HageziList("pro.plus.txt", "HaGeZi Multi Pro++"),
-+      HageziList("pro.plus.mini.txt", "HaGeZi Multi Pro++ mini"),
-+      HageziList("ultimate.txt", "HaGeZi Multi Ultimate"),
-+      HageziList("ultimate.mini.txt", "HaGeZi Multi Ultimate mini"),
-+      HageziList("tif.txt", "HaGeZi Threat Intelligence Feeds"),
-+      HageziList("tif.medium.txt", "HaGeZi Threat Intelligence Feeds medium"),
-+      HageziList("tif.mini.txt", "HaGeZi Threat Intelligence Feeds mini"),
-+      HageziList("fake.txt", "HaGeZi Fake"),
-+      HageziList("popupads.txt", "HaGeZi Pop-Up Ads"),
-+      HageziList("hoster.txt", "HaGeZi Badware Hoster"),
-+      HageziList("dyndns.txt", "HaGeZi DynDNS"),
-+      HageziList("spam-tlds-adblock.txt", "HaGeZi Most Abused TLDs"),
-+      HageziList("spam-tlds-adblock-aggressive.txt",
-+                 "HaGeZi Most Abused TLDs aggressive"),
-+      HageziList("spam-tlds-adblock-allow.txt",
-+                 "HaGeZi Most Abused TLDs allowlist"),
-+      HageziList("urlshortener.txt", "HaGeZi URL Shortener"),
-+      HageziList("whitelist-urlshortener.txt",
-+                 "HaGeZi URL Shortener allowlist"),
-+      HageziList("blocklist-referral-native.txt", "HaGeZi Referral blocklist"),
-+      HageziList("whitelist-referral.txt", "HaGeZi Referral allowlist"),
-+      HageziList("doh.txt", "HaGeZi Encrypted DNS"),
-+      HageziList("doh.top.txt", "HaGeZi Encrypted DNS top sites"),
-+      HageziList("doh-vpn-proxy-bypass.txt",
-+                 "HaGeZi Encrypted DNS, VPN, Tor and Proxy"),
-+      HageziList("anti.piracy.txt", "HaGeZi Anti-Piracy"),
-+      HageziList("gambling.txt", "HaGeZi Gambling"),
-+      HageziList("gambling.medium.txt", "HaGeZi Gambling medium"),
-+      HageziList("gambling.mini.txt", "HaGeZi Gambling mini"),
-+      HageziList("nsfw.txt", "HaGeZi NSFW"),
-+      HageziList("social.txt", "HaGeZi Social Networks"),
-+      HageziList("nosafesearch.txt", "HaGeZi SafeSearch not supported"),
-+      HageziList("native.amazon.txt", "HaGeZi Amazon Tracker"),
-+      HageziList("native.apple.txt", "HaGeZi Apple Tracker"),
-+      HageziList("native.huawei.txt", "HaGeZi Huawei Tracker"),
-+      HageziList("native.lgwebos.txt", "HaGeZi LG webOS Tracker"),
-+      HageziList("native.oppo-realme.txt", "HaGeZi OPPO and Realme Tracker"),
-+      HageziList("native.roku.txt", "HaGeZi Roku Tracker"),
-+      HageziList("native.samsung.txt", "HaGeZi Samsung Tracker"),
-+      HageziList("native.tiktok.txt", "HaGeZi TikTok Tracker"),
-+      HageziList("native.tiktok.extended.txt",
-+                 "HaGeZi TikTok Tracker extended"),
-+      HageziList("native.vivo.txt", "HaGeZi Vivo Tracker"),
-+      HageziList("native.winoffice.txt", "HaGeZi Microsoft Tracker"),
-+      HageziList("native.xiaomi.txt", "HaGeZi Xiaomi Tracker"),
-       {CustomFiltersUrl(),
-        "User filters",
-        {},
-@@ -369,6 +517,24 @@ bool config::AllowPrivilegedFilters(const GURL& url) {
-   return false;
+        ProjectCopyUrl("fanboy-social.txt"),
+        EasylistDownloadsUrl("fanboy-social.txt")},
+       HageziList("light.txt", "HaGeZi Multi Light"),
+@@ -520,6 +516,13 @@ GURL config::GetDownloadUrl(const GURL& url) {
+   return GURL();
  }
  
-+GURL config::GetFallbackUrl(const GURL& url) {
-+  for (const auto& cur : GetKnownSubscriptions()) {
-+    if (cur.url == url) {
-+      return cur.fallback_url;
-+    }
-+  }
-+  return GURL();
++const std::vector<PreloadedSubscriptionInfo>&
++config::GetPreloadedSubscriptionConfiguration() {
++  static const std::vector<PreloadedSubscriptionInfo> preloaded_subscriptions =
++      {};
++  return preloaded_subscriptions;
 +}
 +
-+GURL config::GetDownloadUrl(const GURL& url) {
-+  for (const auto& cur : GetKnownSubscriptions()) {
-+    if (cur.url == url) {
-+      return cur.download_url;
-+    }
-+  }
-+  return GURL();
-+}
-+
- const std::vector<PreloadedSubscriptionInfo>&
- config::GetPreloadedSubscriptionConfiguration() {
-   static const std::vector<PreloadedSubscriptionInfo> preloaded_subscriptions =
+ void SetFilterListServerPortForTesting(int port_for_testing) {
+   g_port_for_testing = port_for_testing;
+ }
 diff --git a/components/adblock/core/subscription/subscription_config.h b/components/adblock/core/subscription/subscription_config.h
 --- a/components/adblock/core/subscription/subscription_config.h
 +++ b/components/adblock/core/subscription/subscription_config.h
-@@ -62,7 +62,9 @@ struct KnownSubscriptionInfo {
+@@ -58,6 +58,7 @@ struct KnownSubscriptionInfo {
                          std::vector<std::string> languages,
                          SubscriptionUiVisibility ui_visibility,
                          SubscriptionFirstRunBehavior first_run,
--                        SubscriptionPrivilegedFilterStatus privileged_status);
 +                        SubscriptionPrivilegedFilterStatus privileged_status,
-+                        GURL fallback_url = GURL(),
-+                        GURL download_url = GURL());
+                         GURL fallback_url = GURL(),
+                         GURL download_url = GURL());
    ~KnownSubscriptionInfo();
-   KnownSubscriptionInfo(const KnownSubscriptionInfo&);
-   KnownSubscriptionInfo(KnownSubscriptionInfo&&);
-@@ -77,6 +79,12 @@ struct KnownSubscriptionInfo {
+@@ -72,6 +73,8 @@ struct KnownSubscriptionInfo {
+   SubscriptionUiVisibility ui_visibility = SubscriptionUiVisibility::Visible;
+   SubscriptionFirstRunBehavior first_run =
        SubscriptionFirstRunBehavior::Ignore;
-   SubscriptionPrivilegedFilterStatus privileged_status =
-       SubscriptionPrivilegedFilterStatus::Forbidden;
-+  // Address tried in turn with the download address when a list that was never
-+  // downloaded cannot be fetched. Empty when there is none.
-+  GURL fallback_url;
-+  // Address the list is downloaded from, when it is not |url|. |url| stays the
-+  // list's identity in the configuration and in the installed data.
-+  GURL download_url;
++  SubscriptionPrivilegedFilterStatus privileged_status =
++      SubscriptionPrivilegedFilterStatus::Forbidden;
+   // Address tried in turn with the download address when a list that was never
+   // downloaded cannot be fetched. Empty when there is none.
+   GURL fallback_url;
+@@ -80,6 +83,27 @@ struct KnownSubscriptionInfo {
+   GURL download_url;
  };
  
- // Describes an available preloaded subscription that will be used to provide
-@@ -111,6 +119,14 @@ const std::vector<KnownSubscriptionInfo>& GetKnownSubscriptions();
- // privileged filters.
- bool AllowPrivilegedFilters(const GURL& url);
++// Describes an available preloaded subscription that will be used to provide
++// some level of ad-filtering while a desired subscription is being downloaded
++// from the Internet.
++// Preloaded subscriptions are bundled with the browser and stored in the
++// ResourceBundle. They might be out-of-date and have reduced quality, but they
++// allow some level of ad-filtering immediately upon first start.
++struct PreloadedSubscriptionInfo {
++  // Wildcard-aware pattern that matches subscription URL. Examples:
++  // "*easylist.txt" (will match URLs like
++  // https://easylist-downloads.adblockplus.org/easylist.txt or
++  // https://easylist-downloads.adblockplus.org/easylistchina+easylist.txt).
++  // This preloaded subscription will be used as a substitute for a
++  // subscription with a URL that matches |url_pattern|.
++  std::string_view url_pattern;
++
++  // Resource ID containing the binary flatbuffer data that defines this
++  // preloaded subscription. Examples:
++  // IDR_ADBLOCK_FLATBUFFER_EASYLIST
++  int flatbuffer_resource_id;
++};
++
+ namespace config {
  
-+// Returns the fallback address of the known subscription at |url|, or an
-+// empty GURL.
-+GURL GetFallbackUrl(const GURL& url);
+ // Returns the list of all known subscriptions. This list is static
+@@ -90,15 +114,6 @@ const std::vector<KnownSubscriptionInfo>& GetKnownSubscriptions();
+ // Returns the lists a new profile got while eyeo's engine filtered.
+ std::vector<GURL> GetEyeoEngineDefaultLists();
+ 
+-// adblock-rust permission bit that lets the rules of a list run trusted
+-// scriptlets.
+-inline constexpr uint8_t kTrustedScriptletPermission = 1;
+-
+-// Returns the scriptlet permissions of the list at |url|: the trusted bit for
+-// uBlock Origin's own lists from the addresses uBlock Origin itself uses,
+-// none for any other list.
+-uint8_t GetScriptletPermissions(const GURL& url);
+-
+ // Returns the fallback address of the known subscription at |url|, or an
+ // empty GURL.
+ GURL GetFallbackUrl(const GURL& url);
+@@ -107,6 +122,11 @@ GURL GetFallbackUrl(const GURL& url);
+ // it is not |url|, or an empty GURL.
+ GURL GetDownloadUrl(const GURL& url);
+ 
++// Returns the configuration of available preloaded subscriptions. Used by
++// PreloadedSubscriptionProvider.
++const std::vector<PreloadedSubscriptionInfo>&
++GetPreloadedSubscriptionConfiguration();
 +
-+// Returns the address the known subscription at |url| is downloaded from when
-+// it is not |url|, or an empty GURL.
-+GURL GetDownloadUrl(const GURL& url);
-+
- // Returns the configuration of available preloaded subscriptions. Used by
- // PreloadedSubscriptionProvider.
- const std::vector<PreloadedSubscriptionInfo>&
+ // Check if |filter_list| is a combined easylist english plus locale specific
+ // easylist (f.e. "abpindo+easylist.txt") and if so find and return a mapping to
+ // a vector of standalone filter list paths (f.e. {"abpindo.txt",
 diff --git a/components/adblock/core/subscription/subscription_downloader_impl.cc b/components/adblock/core/subscription/subscription_downloader_impl.cc
 --- a/components/adblock/core/subscription/subscription_downloader_impl.cc
 +++ b/components/adblock/core/subscription/subscription_downloader_impl.cc

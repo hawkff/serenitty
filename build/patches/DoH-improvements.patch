@@ -6,25 +6,38 @@ Use secure DNS with Quad9 (https://dns.quad9.net/dns-query) by default.
 The default is stored as the same settings the page writes when Quad9 is
 chosen, so the page and its summary show Quad9 as the selected provider;
 other providers, a custom server, or turning secure DNS off can still be
-chosen. List Control D's free and community presets alongside the other
-providers in alphabetical order, with Custom first.
+chosen.
+
+The Secure DNS page groups the providers by what they block: malware, ads and
+trackers, adult content, or nothing. It shows one provider for each group and
+the one in use; a row shows the others, with Control D's free and community
+presets. Under the switch the page names the provider in use and says whether
+it answers. The option "Use your current service provider" is gone, because
+it selected Quad9 here. Turning the switch off keeps the chosen provider.
 
 Always enforce DoH even with inconsistent system DNS configuration
 
 License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 ---
- .../net/default_dns_over_https_config_source.cc       |  8 +++++++-
- chrome/browser/net/secure_dns_config.cc               |  2 +-
- chrome/browser/net/secure_dns_util.cc                 |  2 +-
- chrome/browser/net/stub_resolver_config_reader.cc     |  3 +++
- .../privacy/secure_dns/SecureDnsBridge.java           | 33 +++++++++++++++++++++-
- .../secure_dns/SecureDnsProviderPreference.java       |  7 ++---
- chrome/browser/privacy/secure_dns_bridge.cc           |  2 +-
- net/dns/dns_client.cc                                 |  4 +++-
- net/dns/host_resolver_manager.cc                      |  1 +
- net/dns/public/doh_provider_entry.cc                  | 11 ++++-------
- net/dns/public/doh_provider_entry.h                   |  4 ++--
- 11 files changed, 58 insertions(+), 19 deletions(-)
+ .../default_dns_over_https_config_source.cc   |   8 +-
+ chrome/browser/net/secure_dns_config.cc       |   2 +-
+ chrome/browser/net/secure_dns_util.cc         |   2 +-
+ .../net/stub_resolver_config_reader.cc        |   3 +
+ chrome/browser/privacy/BUILD.gn               |   2 +
+ .../res/layout/secure_dns_radio_button.xml    |  11 +
+ .../java/res/xml/secure_dns_settings.xml      |  11 +-
+ .../secure_dns/SecureDnsProviders.java        | 128 ++++++++++
+ .../privacy/secure_dns/SecureDnsSettings.java | 238 +++++++++++++-----
+ chrome/browser/privacy/secure_dns_bridge.cc   |   2 +-
+ .../DoH-improvements.grdp                     | 111 ++++++++
+ net/dns/dns_client.cc                         |   4 +-
+ net/dns/host_resolver_manager.cc              |   1 +
+ net/dns/public/doh_provider_entry.cc          |  11 +-
+ net/dns/public/doh_provider_entry.h           |   4 +-
+ 15 files changed, 463 insertions(+), 75 deletions(-)
+ create mode 100644 chrome/browser/privacy/java/res/layout/secure_dns_radio_button.xml
+ create mode 100644 chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviders.java
+ create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/DoH-improvements.grdp
 
 diff --git a/chrome/browser/net/default_dns_over_https_config_source.cc b/chrome/browser/net/default_dns_over_https_config_source.cc
 --- a/chrome/browser/net/default_dns_over_https_config_source.cc
@@ -73,7 +86,7 @@ diff --git a/chrome/browser/net/secure_dns_util.cc b/chrome/browser/net/secure_d
 diff --git a/chrome/browser/net/stub_resolver_config_reader.cc b/chrome/browser/net/stub_resolver_config_reader.cc
 --- a/chrome/browser/net/stub_resolver_config_reader.cc
 +++ b/chrome/browser/net/stub_resolver_config_reader.cc
-@@ -57,6 +57,7 @@ namespace {
+@@ -56,6 +56,7 @@ namespace {
  
  #if BUILDFLAG(IS_WIN)
  bool ShouldDisableDohForWindowsParentalControls() {
@@ -81,7 +94,7 @@ diff --git a/chrome/browser/net/stub_resolver_config_reader.cc b/chrome/browser/
    return GetWinParentalControls().web_filter;
  }
  
-@@ -246,6 +247,7 @@ void StubResolverConfigReader::UpdateNetworkService(bool record_metrics) {
+@@ -243,6 +244,7 @@ void StubResolverConfigReader::UpdateNetworkService(bool record_metrics) {
  }
  
  bool StubResolverConfigReader::ShouldDisableDohForManaged() {
@@ -89,7 +102,7 @@ diff --git a/chrome/browser/net/stub_resolver_config_reader.cc b/chrome/browser/
  // This function ignores cloud policies which are loaded on a per-profile basis.
  #if BUILDFLAG(IS_ANDROID)
    // Check for MDM/management/owner apps. android_has_owner_ is true if either a
-@@ -274,6 +276,7 @@ bool StubResolverConfigReader::ShouldDisableDohForManaged() {
+@@ -271,6 +273,7 @@ bool StubResolverConfigReader::ShouldDisableDohForManaged() {
  }
  
  bool StubResolverConfigReader::ShouldDisableDohForParentalControls() {
@@ -97,90 +110,519 @@ diff --git a/chrome/browser/net/stub_resolver_config_reader.cc b/chrome/browser/
    if (parental_controls_testing_override_.has_value())
      return parental_controls_testing_override_.value();
  
-diff --git a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java
---- a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java
-+++ b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java
-@@ -40,6 +40,36 @@ class SecureDnsBridge {
-         }
-     }
+diff --git a/chrome/browser/privacy/BUILD.gn b/chrome/browser/privacy/BUILD.gn
+--- a/chrome/browser/privacy/BUILD.gn
++++ b/chrome/browser/privacy/BUILD.gn
+@@ -20,6 +20,7 @@ if (is_android) {
+     sources = [
+       "java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsBridge.java",
+       "java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java",
++      "java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviders.java",
+       "java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsSettings.java",
+     ]
+     deps = [
+@@ -82,6 +83,7 @@ if (is_android) {
+     sources = [
+       "java/res/layout/secure_dns_provider_preference.xml",
+       "java/res/layout/secure_dns_provider_spinner_item.xml",
++      "java/res/layout/secure_dns_radio_button.xml",
+       "java/res/xml/secure_dns_settings.xml",
+     ]
+     deps = [
+diff --git a/chrome/browser/privacy/java/res/layout/secure_dns_radio_button.xml b/chrome/browser/privacy/java/res/layout/secure_dns_radio_button.xml
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/privacy/java/res/layout/secure_dns_radio_button.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: GPL-3.0-only -->
++<!-- The row handles the tap; CheckBoxPreference finds the button by its ID. -->
++<RadioButton
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@android:id/checkbox"
++    android:layout_width="wrap_content"
++    android:layout_height="wrap_content"
++    android:background="@null"
++    android:clickable="false"
++    android:focusable="false" />
+diff --git a/chrome/browser/privacy/java/res/xml/secure_dns_settings.xml b/chrome/browser/privacy/java/res/xml/secure_dns_settings.xml
+--- a/chrome/browser/privacy/java/res/xml/secure_dns_settings.xml
++++ b/chrome/browser/privacy/java/res/xml/secure_dns_settings.xml
+@@ -15,8 +15,13 @@ found in the LICENSE file.
+         android:title="@string/settings_secure_dns_title"
+         android:summary="@string/settings_secure_dns_description" />
  
-+    private static Entry controlD(String label, String path) {
-+        return new Entry(
-+                "Control D (" + label + ")",
-+                "https://freedns.controld.com/" + path,
-+                "https://controld.com/privacy");
+-    <org.chromium.chrome.browser.privacy.secure_dns.SecureDnsProviderPreference
+-        android:key="secure_dns_provider"
+-        app:allowDividerBelow="false" />
++    <Preference
++        android:key="secure_dns_status"
++        android:persistent="false" />
++
++    <Preference
++        android:key="secure_dns_privacy_policy"
++        android:persistent="false"
++        android:title="@string/secure_dns_privacy_policy" />
+ 
+ </PreferenceScreen>
+diff --git a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviders.java b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviders.java
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviders.java
+@@ -0,0 +1,128 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++package org.chromium.chrome.browser.privacy.secure_dns;
++
++import android.content.Context;
++import android.net.Uri;
++
++import androidx.annotation.StringRes;
++
++import org.chromium.build.annotations.NullMarked;
++
++import java.util.ArrayList;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++
++/** The DNS providers on the Secure DNS page, grouped by what they block. */
++@NullMarked
++class SecureDnsProviders {
++    enum Group {
++        MALWARE(R.string.secure_dns_group_malware),
++        ADS(R.string.secure_dns_group_ads),
++        FAMILY(R.string.secure_dns_group_family),
++        NOTHING(R.string.secure_dns_group_nothing),
++        OTHER(R.string.secure_dns_group_other);
++
++        final @StringRes int title;
++
++        Group(@StringRes int title) {
++            this.title = title;
++        }
 +    }
 +
-+    // https://docs.controld.com/docs/free-dns
-+    private static final List<Entry> CONTROL_D_PROVIDERS =
-+            List.of(
-+                    controlD("Unfiltered", "p0"),
-+                    controlD("Malware", "p1"),
-+                    controlD("Ads & Tracking", "p2"),
-+                    controlD("Social", "p3"),
-+                    controlD("Family Friendly", "family"),
-+                    controlD("Uncensored", "uncensored"),
-+                    controlD("OISD Full", "x-oisd"),
-+                    controlD("OISD Basic", "x-oisd-basic"),
-+                    controlD("StevenBlack Unified", "x-stevenblack"),
-+                    controlD("1Hosts Lite", "x-1hosts-lite"),
-+                    controlD("1Hosts Pro", "x-1hosts-pro"),
-+                    controlD("1Hosts Xtra", "x-1hosts-xtra"),
-+                    controlD("HaGeZi Light", "x-hagezi-light"),
-+                    controlD("HaGeZi Normal", "x-hagezi-normal"),
-+                    controlD("HaGeZi Pro", "x-hagezi-pro"),
-+                    controlD("HaGeZi Pro Plus", "x-hagezi-proplus"),
-+                    controlD("HaGeZi Ultimate", "x-hagezi-ultimate"),
-+                    controlD("HaGeZi TIF", "x-hagezi-tif"),
-+                    controlD("AdGuard", "x-adguard"));
++    /** The first provider of a group is the one the page shows before the others. */
++    record Provider(
++            Group group, String name, String title, String summary, String config, String privacy) {}
 +
-     /**
-      * @return The current Secure DNS mode (off, automatic, or secure).
-      */
-@@ -69,10 +99,11 @@ class SecureDnsBridge {
-      */
-     static List<Entry> getProviders() {
-         String[][] values = SecureDnsBridgeJni.get().getProviders();
--        ArrayList<Entry> entries = new ArrayList<>(values.length);
-+        ArrayList<Entry> entries = new ArrayList<>(values.length + CONTROL_D_PROVIDERS.size());
-         for (String[] v : values) {
-             entries.add(new Entry(v[0], v[1], v[2]));
-         }
-+        entries.addAll(CONTROL_D_PROVIDERS);
-         return entries;
-     }
++    /**
++     * A provider of the page. {@code id} is the host of a provider built into Chromium, or the path
++     * of a free Control D resolver (https://docs.controld.com/docs/free-dns) if it has a title.
++     */
++    private record Row(Group group, String id, String title, @StringRes int summary) {}
++
++    private static final List<Row> ROWS =
++            List.of(
++                    new Row(Group.MALWARE, "dns.quad9.net", "", R.string.secure_dns_quad9),
++                    new Row(Group.MALWARE, "protective.joindns4.eu", "", R.string.secure_dns_dns4eu),
++                    new Row(Group.MALWARE, "p1", "Malware", R.string.secure_dns_malware),
++                    new Row(Group.MALWARE, "x-hagezi-tif", "HaGeZi TIF", R.string.secure_dns_tif),
++                    new Row(Group.ADS, "p2", "Ads & Tracking", R.string.secure_dns_ads),
++                    new Row(Group.ADS, "x-adguard", "AdGuard", R.string.secure_dns_adguard),
++                    new Row(Group.ADS, "x-oisd-basic", "OISD Basic", R.string.secure_dns_small),
++                    new Row(Group.ADS, "x-oisd", "OISD Full", R.string.secure_dns_careful),
++                    new Row(Group.ADS, "x-1hosts-lite", "1Hosts Lite", R.string.secure_dns_careful),
++                    new Row(Group.ADS, "x-1hosts-pro", "1Hosts Pro", R.string.secure_dns_strict),
++                    new Row(Group.ADS, "x-1hosts-xtra", "1Hosts Xtra", R.string.secure_dns_strictest),
++                    new Row(Group.ADS, "x-hagezi-light", "HaGeZi Light", R.string.secure_dns_small),
++                    new Row(Group.ADS, "x-hagezi-normal", "HaGeZi Normal", R.string.secure_dns_careful),
++                    new Row(Group.ADS, "x-hagezi-pro", "HaGeZi Pro", R.string.secure_dns_balanced),
++                    new Row(Group.ADS, "x-hagezi-proplus", "HaGeZi Pro Plus", R.string.secure_dns_strict),
++                    new Row(
++                            Group.ADS,
++                            "x-hagezi-ultimate",
++                            "HaGeZi Ultimate",
++                            R.string.secure_dns_strictest),
++                    new Row(
++                            Group.ADS,
++                            "x-stevenblack",
++                            "StevenBlack Unified",
++                            R.string.secure_dns_stevenblack),
++                    new Row(
++                            Group.FAMILY,
++                            "doh.cleanbrowsing.org",
++                            "",
++                            R.string.secure_dns_cleanbrowsing),
++                    new Row(Group.FAMILY, "family", "Family Friendly", R.string.secure_dns_family),
++                    new Row(Group.FAMILY, "p3", "Social", R.string.secure_dns_social),
++                    new Row(
++                            Group.NOTHING,
++                            "chrome.cloudflare-dns.com",
++                            "",
++                            R.string.secure_dns_company_us),
++                    new Row(Group.NOTHING, "dns.google", "", R.string.secure_dns_company_us),
++                    new Row(
++                            Group.NOTHING,
++                            "chromium.dns.nextdns.io",
++                            "",
++                            R.string.secure_dns_company_us),
++                    new Row(Group.NOTHING, "doh.opendns.com", "", R.string.secure_dns_opendns),
++                    new Row(Group.NOTHING, "doh.dns.sb", "", R.string.secure_dns_company_de),
++                    new Row(Group.NOTHING, "odvr.nic.cz", "", R.string.secure_dns_cznic),
++                    new Row(Group.NOTHING, "public.dns.iij.jp", "", R.string.secure_dns_iij),
++                    new Row(Group.NOTHING, "p0", "Unfiltered", R.string.secure_dns_company_ca),
++                    new Row(Group.NOTHING, "uncensored", "Uncensored", R.string.secure_dns_uncensored));
++
++    static List<Provider> getAll(Context context) {
++        Map<String, SecureDnsBridge.Entry> builtIn = new LinkedHashMap<>();
++        for (SecureDnsBridge.Entry entry : SecureDnsBridge.getProviders()) {
++            builtIn.put(String.valueOf(Uri.parse(entry.config).getHost()), entry);
++        }
++        List<Provider> providers = new ArrayList<>();
++        for (Row row : ROWS) {
++            String summary = context.getString(row.summary());
++            if (!row.title().isEmpty()) {
++                providers.add(
++                        new Provider(
++                                row.group(),
++                                "Control D (" + row.title() + ")",
++                                row.title(),
++                                summary + " · Control D",
++                                "https://freedns.controld.com/" + row.id(),
++                                "https://controld.com/privacy"));
++                continue;
++            }
++            SecureDnsBridge.Entry entry = builtIn.remove(row.id());
++            if (entry != null) providers.add(fromEntry(row.group(), entry, summary));
++        }
++        // Providers that a new Chromium version adds, until they get a row above.
++        for (SecureDnsBridge.Entry entry : builtIn.values()) {
++            providers.add(fromEntry(Group.OTHER, entry, ""));
++        }
++        return providers;
++    }
++
++    private static Provider fromEntry(Group group, SecureDnsBridge.Entry entry, String summary) {
++        return new Provider(group, entry.name, entry.name, summary, entry.config, entry.privacy);
++    }
++}
+diff --git a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsSettings.java b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsSettings.java
+--- a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsSettings.java
++++ b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsSettings.java
+@@ -5,17 +5,26 @@
+ package org.chromium.chrome.browser.privacy.secure_dns;
  
-diff --git a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java
---- a/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java
-+++ b/chrome/browser/privacy/java/src/org/chromium/chrome/browser/privacy/secure_dns/SecureDnsProviderPreference.java
-@@ -33,7 +33,7 @@ import org.chromium.components.browser_ui.widget.RadioButtonWithDescription;
- import org.chromium.components.browser_ui.widget.RadioButtonWithDescriptionLayout;
+ import android.content.Context;
++import android.content.Intent;
++import android.net.Uri;
+ import android.os.Bundle;
++import android.text.InputType;
  
- import java.util.ArrayList;
--import java.util.Collections;
-+import java.util.Comparator;
++import androidx.annotation.StringRes;
++import androidx.preference.CheckBoxPreference;
++import androidx.preference.EditTextPreference;
+ import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++import androidx.preference.PreferenceScreen;
+ 
++import org.chromium.base.ThreadUtils;
+ import org.chromium.base.supplier.MonotonicObservableSupplier;
+ import org.chromium.base.supplier.ObservableSuppliers;
+ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.net.SecureDnsManagementMode;
+-import org.chromium.chrome.browser.privacy.secure_dns.SecureDnsProviderPreference.State;
++import org.chromium.chrome.browser.privacy.secure_dns.SecureDnsProviders.Provider;
+ import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
+ import org.chromium.chrome.browser.settings.ChromeManagedPreferenceDelegate;
+ import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
+@@ -23,20 +32,30 @@ import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
+ import org.chromium.components.browser_ui.settings.SettingsUtils;
+ import org.chromium.net.SecureDnsMode;
+ 
++import java.util.ArrayList;
  import java.util.List;
  
  /**
-@@ -142,12 +142,11 @@ class SecureDnsProviderPreference extends ContainedRadioButtonGroupPreference
-     private static List<Entry> makeOptions(Context context) {
-         List<Entry> entries = SecureDnsBridge.getProviders();
+  * Fragment to manage Secure DNS preference. It consists of a toggle switch and, if the switch is
+- * enabled, a SecureDnsControl.
++ * enabled, the state of the provider in use and the providers to choose from.
+  */
+ @NullMarked
+ public class SecureDnsSettings extends ChromeBaseSettingsFragment {
+     // Must match keys in secure_dns_settings.xml.
+     private static final String PREF_SECURE_DNS_SWITCH = "secure_dns_switch";
+-    private static final String PREF_SECURE_DNS_PROVIDER = "secure_dns_provider";
++    private static final String PREF_STATUS = "secure_dns_status";
++    private static final String PREF_PRIVACY_POLICY = "secure_dns_privacy_policy";
++    private static final String PREF_CUSTOM_SERVER = "secure_dns_custom_server";
++    private static final String STATE_SHOWS_ALL = "shows_all";
  
--        // The Spinner's options consist of an entry called "Custom", followed
--        // by the providers in random order.
-+        // Keep Custom first and each provider's presets together.
-         List<Entry> options = new ArrayList<>(entries.size() + 1);
-         String customEntryName = context.getString(R.string.settings_custom);
-         options.add(new Entry(customEntryName, "", ""));
--        Collections.shuffle(entries);
-+        entries.sort(Comparator.comparing(entry -> entry.name, String.CASE_INSENSITIVE_ORDER));
-         options.addAll(entries);
+     private ChromeSwitchPreference mSecureDnsSwitch;
+-    private SecureDnsProviderPreference mSecureDnsProviderPreference;
++    private Preference mStatus;
++    private Preference mPrivacyPolicy;
++    private Preference mShowAll;
++    private EditTextPreference mCustomServer;
++    private List<Provider> mProviders;
++    private final List<PreferenceCategory> mGroups = new ArrayList<>();
++    private boolean mShowsAll;
+     private final SettableMonotonicObservableSupplier<String> mPageTitle =
+             ObservableSuppliers.createMonotonic();
  
-         return options;
+@@ -51,15 +70,8 @@ public class SecureDnsSettings extends ChromeBaseSettingsFragment {
+             return context.getString(R.string.settings_automatic_mode_summary);
+         } else {
+             String config = SecureDnsBridge.getConfig();
+-            List<SecureDnsBridge.Entry> providers = SecureDnsBridge.getProviders();
+-            String serverName = config;
+-            for (int i = 0; i < providers.size(); i++) {
+-                SecureDnsBridge.Entry entry = providers.get(i);
+-                if (entry.config.equals(config)) {
+-                    serverName = entry.name;
+-                    break;
+-                }
+-            }
++            Provider provider = findProvider(SecureDnsProviders.getAll(context), config);
++            String serverName = provider != null ? provider.name() : config;
+             return String.format("%s - %s", context.getString(R.string.text_on), serverName);
+         }
+     }
+@@ -81,9 +93,11 @@ public class SecureDnsSettings extends ChromeBaseSettingsFragment {
+                 });
+         mSecureDnsSwitch.setOnPreferenceChangeListener(
+                 (preference, enabled) -> {
+-                    storePreferenceState(
+-                            (boolean) enabled, mSecureDnsProviderPreference.getState());
+-                    loadPreferenceState();
++                    // The provider is kept, so turning the switch on again restores it.
++                    SecureDnsBridge.setMode(
++                            (boolean) enabled ? SecureDnsMode.SECURE : SecureDnsMode.OFF);
++                    update();
++                    if ((boolean) enabled) checkProvider();
+                     return true;
+                 });
+ 
+@@ -104,24 +118,82 @@ public class SecureDnsSettings extends ChromeBaseSettingsFragment {
+             }
+         }
+ 
+-        mSecureDnsProviderPreference =
+-                (SecureDnsProviderPreference)
+-                        findPreference(PREF_SECURE_DNS_PROVIDER);
+-        mSecureDnsProviderPreference.setOnPreferenceChangeListener(
+-                (preference, value) -> {
+-                    State controlState = (State) value;
+-                    boolean valid =
+-                            storePreferenceState(mSecureDnsSwitch.isChecked(), controlState);
+-                    if (valid != controlState.valid) {
+-                        mSecureDnsProviderPreference.setState(controlState.withValid(valid));
+-                        // Cancel the change to controlState.
+-                        return false;
+-                    }
++        mStatus = findPreference(PREF_STATUS);
++        mStatus.setOnPreferenceClickListener(
++                preference -> {
++                    checkProvider();
++                    return true;
++                });
++        mPrivacyPolicy = findPreference(PREF_PRIVACY_POLICY);
++        mShowsAll = savedInstanceState != null && savedInstanceState.getBoolean(STATE_SHOWS_ALL);
++        addProviders();
++        update();
++    }
++
++    private void addProviders() {
++        Context context = requireContext();
++        mProviders = SecureDnsProviders.getAll(context);
++        for (SecureDnsProviders.Group group : SecureDnsProviders.Group.values()) {
++            PreferenceCategory category = addCategory(group.title);
++            for (Provider provider : mProviders) {
++                if (provider.group() != group) continue;
++                CheckBoxPreference row = new CheckBoxPreference(context);
++                row.setKey(provider.config());
++                row.setPersistent(false);
++                row.setWidgetLayoutResource(R.layout.secure_dns_radio_button);
++                row.setTitle(provider.title());
++                row.setSummary(provider.summary());
++                row.setOnPreferenceChangeListener(
++                        (preference, checked) -> {
++                            // A tap on the provider in use does not turn it off.
++                            if ((boolean) checked) useProvider(provider.config());
++                            return false;
++                        });
++                category.addPreference(row);
++            }
++            mGroups.add(category);
++        }
++
++        mShowAll = new Preference(context);
++        mShowAll.setTitle(getString(R.string.secure_dns_show_all, mProviders.size()));
++        mShowAll.setOnPreferenceClickListener(
++                preference -> {
++                    mShowsAll = true;
++                    update();
+                     return true;
+                 });
++        getPreferenceScreen().addPreference(mShowAll);
+ 
+-        // Update preference views and state.
+-        loadPreferenceState();
++        mCustomServer = new EditTextPreference(context);
++        mCustomServer.setKey(PREF_CUSTOM_SERVER);
++        mCustomServer.setPersistent(false);
++        mCustomServer.setTitle(R.string.secure_dns_custom_server);
++        mCustomServer.setDialogTitle(R.string.secure_dns_custom_server);
++        mCustomServer.setDialogMessage(R.string.secure_dns_custom_server_hint);
++        mCustomServer.setOnBindEditTextListener(
++                editText -> {
++                    editText.setInputType(
++                            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
++                    editText.setHint(R.string.settings_secure_dns_custom_placeholder);
++                    editText.setSelection(editText.length());
++                });
++        mCustomServer.setOnPreferenceChangeListener(
++                (preference, address) -> {
++                    String config = ((String) address).trim();
++                    if (!config.isEmpty() && !useProvider(config)) {
++                        mCustomServer.setSummary(R.string.settings_secure_dns_custom_format_error);
++                    }
++                    // update() already shows the new address.
++                    return false;
++                });
++        addCategory(R.string.secure_dns_group_custom).addPreference(mCustomServer);
++    }
++
++    private PreferenceCategory addCategory(@StringRes int title) {
++        PreferenceCategory category = new PreferenceCategory(requireContext());
++        category.setTitle(title);
++        getPreferenceScreen().addPreference(category);
++        return category;
+     }
+ 
+     @Override
+@@ -129,47 +201,97 @@ public class SecureDnsSettings extends ChromeBaseSettingsFragment {
+         return mPageTitle;
+     }
+ 
+-    /**
+-     * @param enabled Whether the toggle switch is enabled
+-     * @param controlState The state from SecureDnsControl.
+-     * @return True if the state was successfully stored.
+-     */
+-    private boolean storePreferenceState(boolean enabled, State controlState) {
+-        if (!enabled) {
+-            SecureDnsBridge.setMode(SecureDnsMode.OFF);
+-            SecureDnsBridge.setConfig("");
+-        } else if (!controlState.secure) {
+-            SecureDnsBridge.setMode(SecureDnsMode.AUTOMATIC);
+-            SecureDnsBridge.setConfig("");
+-        } else {
+-            if (controlState.config.isEmpty() || !SecureDnsBridge.setConfig(controlState.config)) {
+-                return false;
+-            }
+-            SecureDnsBridge.setMode(SecureDnsMode.SECURE);
+-        }
++    /** Returns false, and changes nothing, if {@code config} is not a valid DoH configuration. */
++    private boolean useProvider(String config) {
++        if (!SecureDnsBridge.setConfig(config)) return false;
++        SecureDnsBridge.setMode(SecureDnsMode.SECURE);
++        update();
++        checkProvider();
+         return true;
+     }
+ 
+-    private void loadPreferenceState() {
+-        @SecureDnsMode int mode = SecureDnsBridge.getMode();
+-        boolean enabled = mode != SecureDnsMode.OFF;
++    /** Shows whether the provider in use answers. Without an answer no page loads. */
++    private void checkProvider() {
++        String config = SecureDnsBridge.getConfig();
++        mStatus.setSummary(R.string.secure_dns_checking);
++        // probeConfig() blocks, so it needs a thread of its own; see SecureDnsProviderPreference.
++        new Thread(
++                        () -> {
++                            boolean works = SecureDnsBridge.probeConfig(config);
++                            ThreadUtils.postOnUiThread(
++                                    () -> {
++                                        if (!config.equals(SecureDnsBridge.getConfig())) return;
++                                        mStatus.setSummary(
++                                                works
++                                                        ? R.string.secure_dns_works
++                                                        : R.string.secure_dns_unreachable);
++                                    });
++                        })
++                .start();
++    }
++
++    private void update() {
++        boolean enabled = SecureDnsBridge.getMode() != SecureDnsMode.OFF;
+         boolean enforced =
+                 SecureDnsBridge.isModeManaged()
+                         || SecureDnsBridge.getManagementMode()
+                                 != SecureDnsManagementMode.NO_OVERRIDE;
++        String config = SecureDnsBridge.getConfig();
++        PreferenceScreen screen = getPreferenceScreen();
++        for (int i = 0; i < screen.getPreferenceCount(); i++) {
++            Preference preference = screen.getPreference(i);
++            if (preference == mSecureDnsSwitch) continue;
++            preference.setVisible(enabled);
++            preference.setEnabled(!enforced);
++        }
+         mSecureDnsSwitch.setChecked(enabled);
+-        mSecureDnsProviderPreference.setEnabled(enabled && !enforced);
+ 
+-        boolean secure = mode == SecureDnsMode.SECURE;
+-        String config = SecureDnsBridge.getConfig();
+-        boolean valid = true; // States loaded from storage are presumed valid.
+-        mSecureDnsProviderPreference.setState(new State(secure, config, valid));
++        for (PreferenceCategory group : mGroups) {
++            for (int i = 0; i < group.getPreferenceCount(); i++) {
++                CheckBoxPreference row = (CheckBoxPreference) group.getPreference(i);
++                boolean inUse = config.equals(row.getKey());
++                row.setChecked(inUse);
++                row.setVisible(mShowsAll || inUse || i == 0);
++            }
++            if (group.getPreferenceCount() == 0) group.setVisible(false);
++        }
++        if (mShowsAll) mShowAll.setVisible(false);
++
++        Provider provider = findProvider(mProviders, config);
++        mStatus.setTitle(
++                provider != null ? provider.name() : getString(R.string.secure_dns_custom_server));
++        if (provider != null) {
++            Uri privacyPolicy = Uri.parse(provider.privacy());
++            mPrivacyPolicy.setSummary(privacyPolicy.getHost());
++            mPrivacyPolicy.setIntent(
++                    new Intent(Intent.ACTION_VIEW, privacyPolicy)
++                            .setPackage(requireContext().getPackageName()));
++        } else {
++            mPrivacyPolicy.setVisible(false);
++        }
++        mCustomServer.setText(provider != null ? "" : config);
++        mCustomServer.setSummary(
++                provider != null ? getString(R.string.secure_dns_custom_server_summary) : config);
++    }
++
++    private static @Nullable Provider findProvider(List<Provider> providers, String config) {
++        for (Provider provider : providers) {
++            if (provider.config().equals(config)) return provider;
++        }
++        return null;
++    }
++
++    @Override
++    public void onSaveInstanceState(Bundle outState) {
++        super.onSaveInstanceState(outState);
++        outState.putBoolean(STATE_SHOWS_ALL, mShowsAll);
+     }
+ 
+     @Override
+     public void onStart() {
+         super.onStart();
+-        loadPreferenceState();
++        update();
++        if (mSecureDnsSwitch.isChecked()) checkProvider();
+     }
+ 
+     @Override
 diff --git a/chrome/browser/privacy/secure_dns_bridge.cc b/chrome/browser/privacy/secure_dns_bridge.cc
 --- a/chrome/browser/privacy/secure_dns_bridge.cc
 +++ b/chrome/browser/privacy/secure_dns_bridge.cc
-@@ -109,7 +109,7 @@ static ScopedJavaLocalRef<jobjectArray> JNI_SecureDnsBridge_GetProviders(
+@@ -104,7 +104,7 @@ static ScopedJavaLocalRef<jobjectArray> JNI_SecureDnsBridge_GetProviders(
        providers, std::back_inserter(ret),
        [](const net::DohProviderEntry* entry) -> std::vector<std::u16string> {
          net::DnsOverHttpsConfig config({entry->doh_server_config});
@@ -189,6 +631,122 @@ diff --git a/chrome/browser/privacy/secure_dns_bridge.cc b/chrome/browser/privac
                  base::UTF8ToUTF16(config.ToString()),
                  base::UTF8ToUTF16(entry->privacy_policy)};
        });
+diff --git a/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/DoH-improvements.grdp b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/DoH-improvements.grdp
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/DoH-improvements.grdp
+@@ -0,0 +1,111 @@
++<?xml version="1.0" encoding="utf-8"?>
++<grit-part>
++    <message name="IDS_SECURE_DNS_PRIVACY_POLICY" desc="Title of a row that opens the privacy policy of the DNS provider in use.">
++        Privacy policy
++    </message>
++    <message name="IDS_SECURE_DNS_CHECKING" desc="Shown under the name of the DNS provider in use while the browser tests it.">
++        Checking…
++    </message>
++    <message name="IDS_SECURE_DNS_WORKS" desc="Shown under the name of the DNS provider in use when it answers.">
++        In use and working
++    </message>
++    <message name="IDS_SECURE_DNS_UNREACHABLE" desc="Shown under the name of the DNS provider in use when it does not answer.">
++        Can’t be reached. Pages won’t load until it answers or you choose another provider. Tap to check again.
++    </message>
++    <message name="IDS_SECURE_DNS_GROUP_MALWARE" desc="Heading above DNS providers that block malware.">
++        Blocks malware
++    </message>
++    <message name="IDS_SECURE_DNS_GROUP_ADS" desc="Heading above DNS providers that block ads and trackers.">
++        Blocks ads and trackers
++    </message>
++    <message name="IDS_SECURE_DNS_GROUP_FAMILY" desc="Heading above DNS providers that block adult content or social networks.">
++        Family filters
++    </message>
++    <message name="IDS_SECURE_DNS_GROUP_NOTHING" desc="Heading above DNS providers that do not block ads or adult content.">
++        No filter
++    </message>
++    <message name="IDS_SECURE_DNS_GROUP_OTHER" desc="Heading above DNS providers that are not in another group.">
++        Other providers
++    </message>
++    <message name="IDS_SECURE_DNS_GROUP_CUSTOM" desc="Heading above the row for a DNS server the user enters.">
++        Your own server
++    </message>
++    <message name="IDS_SECURE_DNS_SHOW_ALL" desc="Row that shows the DNS providers that are hidden at first.">
++        Show all <ph name="COUNT">%1$d<ex>29</ex></ph> providers
++    </message>
++    <message name="IDS_SECURE_DNS_CUSTOM_SERVER" desc="Title of the row for a DNS server the user enters, and of its dialog.">
++        Custom server
++    </message>
++    <message name="IDS_SECURE_DNS_CUSTOM_SERVER_SUMMARY" desc="Summary of the row for a DNS server the user enters, while none is in use.">
++        Enter the address of a DNS-over-HTTPS server
++    </message>
++    <message name="IDS_SECURE_DNS_CUSTOM_SERVER_HINT" desc="Message in the dialog where the user enters a DNS server.">
++        The address starts with https://
++    </message>
++    <message name="IDS_SECURE_DNS_QUAD9" desc="Describes the DNS provider Quad9.">
++        The default. Nonprofit in Switzerland
++    </message>
++    <message name="IDS_SECURE_DNS_DNS4EU" desc="Describes the DNS provider DNS4EU.">
++        Backed by the European Union
++    </message>
++    <message name="IDS_SECURE_DNS_MALWARE" desc="Describes a DNS provider that blocks malware.">
++        Known dangerous sites
++    </message>
++    <message name="IDS_SECURE_DNS_TIF" desc="Describes a DNS filter list of dangerous sites.">
++        Malware, phishing and scams
++    </message>
++    <message name="IDS_SECURE_DNS_ADS" desc="Describes a DNS provider that blocks ads and trackers.">
++        Ads, trackers and malware
++    </message>
++    <message name="IDS_SECURE_DNS_ADGUARD" desc="Describes a DNS provider that uses the filter list of AdGuard.">
++        AdGuard’s own list
++    </message>
++    <message name="IDS_SECURE_DNS_SMALL" desc="Describes a DNS filter list with few entries.">
++        Small list, few broken sites
++    </message>
++    <message name="IDS_SECURE_DNS_CAREFUL" desc="Describes a DNS filter list that avoids breaking sites.">
++        Larger list that avoids breaking sites
++    </message>
++    <message name="IDS_SECURE_DNS_BALANCED" desc="Describes a DNS filter list between careful and strict.">
++        Balanced
++    </message>
++    <message name="IDS_SECURE_DNS_STRICT" desc="Describes a DNS filter list that blocks a lot.">
++        Strict. Some sites may break
++    </message>
++    <message name="IDS_SECURE_DNS_STRICTEST" desc="Describes the DNS filter list that blocks the most.">
++        Strictest. Expect broken sites
++    </message>
++    <message name="IDS_SECURE_DNS_STEVENBLACK" desc="Describes the DNS filter list of Steven Black.">
++        Ads and malware, from several lists
++    </message>
++    <message name="IDS_SECURE_DNS_CLEANBROWSING" desc="Describes the DNS provider CleanBrowsing.">
++        Adult content. Turns on safe search
++    </message>
++    <message name="IDS_SECURE_DNS_FAMILY" desc="Describes a DNS provider for families.">
++        Adult content, drugs, ads and malware
++    </message>
++    <message name="IDS_SECURE_DNS_SOCIAL" desc="Describes a DNS provider that blocks social networks.">
++        Social networks
++    </message>
++    <message name="IDS_SECURE_DNS_COMPANY_US" desc="Describes a DNS provider by its country.">
++        Company in the United States
++    </message>
++    <message name="IDS_SECURE_DNS_COMPANY_DE" desc="Describes a DNS provider by its country.">
++        Company in Germany
++    </message>
++    <message name="IDS_SECURE_DNS_COMPANY_CA" desc="Describes a DNS provider by its country.">
++        Company in Canada
++    </message>
++    <message name="IDS_SECURE_DNS_OPENDNS" desc="Describes the DNS provider OpenDNS.">
++        Owned by Cisco, United States
++    </message>
++    <message name="IDS_SECURE_DNS_CZNIC" desc="Describes the DNS provider CZ.NIC.">
++        Czech domain registry
++    </message>
++    <message name="IDS_SECURE_DNS_IIJ" desc="Describes the DNS provider IIJ.">
++        Internet provider in Japan
++    </message>
++    <message name="IDS_SECURE_DNS_UNCENSORED" desc="Describes a DNS provider that avoids censorship.">
++        Reaches sites censored in some countries
++    </message>
++</grit-part>
 diff --git a/net/dns/dns_client.cc b/net/dns/dns_client.cc
 --- a/net/dns/dns_client.cc
 +++ b/net/dns/dns_client.cc
@@ -206,7 +764,7 @@ diff --git a/net/dns/dns_client.cc b/net/dns/dns_client.cc
 diff --git a/net/dns/host_resolver_manager.cc b/net/dns/host_resolver_manager.cc
 --- a/net/dns/host_resolver_manager.cc
 +++ b/net/dns/host_resolver_manager.cc
-@@ -695,6 +695,7 @@ void HostResolverManager::SetDnsConfigOverrides(DnsConfigOverrides overrides) {
+@@ -736,6 +736,7 @@ void HostResolverManager::SetDnsConfigOverrides(DnsConfigOverrides overrides) {
    bool changed = dns_client_->SetConfigOverrides(std::move(overrides));
  
    if (changed) {

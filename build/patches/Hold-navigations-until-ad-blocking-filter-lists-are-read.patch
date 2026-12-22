@@ -20,13 +20,13 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  .../adblock_chrome_content_browser_client.cc  | 116 ++++++++++++++++++
  .../adblock_chrome_content_browser_client.h   |   4 +
- .../filtering_configuration_maintainer.h      |   7 ++
- ...filtering_configuration_maintainer_impl.cc |  18 +++
- .../filtering_configuration_maintainer_impl.h |   5 +-
+ .../filtering_configuration_maintainer.h      |   1 +
+ ...filtering_configuration_maintainer_impl.cc |  21 +++-
+ .../filtering_configuration_maintainer_impl.h |  13 +-
  .../core/subscription/subscription_service.h  |   6 +
  .../subscription/subscription_service_impl.cc |  60 ++++++++-
  .../subscription/subscription_service_impl.h  |   4 +
- 8 files changed, 218 insertions(+), 2 deletions(-)
+ 8 files changed, 211 insertions(+), 14 deletions(-)
 
 diff --git a/chrome/browser/adblock/adblock_chrome_content_browser_client.cc b/chrome/browser/adblock/adblock_chrome_content_browser_client.cc
 --- a/chrome/browser/adblock/adblock_chrome_content_browser_client.cc
@@ -180,19 +180,6 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
  #include "base/memory/scoped_refptr.h"
  #include "components/adblock/core/subscription/subscription.h"
  #include "components/adblock/core/subscription/subscription_collection.h"
-@@ -52,6 +53,12 @@ class FilteringConfigurationMaintainer {
- 
-   // Removes all subscriptions with InstalationState::AutoInstalled
-   virtual void RemoveAutoInstalledSubscriptions() = 0;
-+
-+  // Whether the installed filter lists have been read from disk.
-+  virtual bool IsInitialized() const = 0;
-+  // Runs `callback` once the installed filter lists have been read from disk,
-+  // or at once if they already have been.
-+  virtual void RunWhenInitialized(base::OnceClosure callback) = 0;
- };
- 
- }  // namespace adblock
 diff --git a/components/adblock/core/subscription/filtering_configuration_maintainer_impl.cc b/components/adblock/core/subscription/filtering_configuration_maintainer_impl.cc
 --- a/components/adblock/core/subscription/filtering_configuration_maintainer_impl.cc
 +++ b/components/adblock/core/subscription/filtering_configuration_maintainer_impl.cc
@@ -205,8 +192,8 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
  #include "base/functional/bind.h"
  #include "base/logging.h"
  #include "base/strings/string_util.h"
-@@ -157,6 +159,16 @@ bool FilteringConfigurationMaintainerImpl::IsInitialized() const {
-   return status_ == StorageStatus::Initialized;
+@@ -153,6 +155,16 @@ bool FilteringConfigurationMaintainerImpl::IsInitialized() const {
+          !custom_filters_pending_;
  }
  
 +void FilteringConfigurationMaintainerImpl::RunWhenInitialized(
@@ -221,11 +208,14 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
 +
  void FilteringConfigurationMaintainerImpl::InstallMissingSubscriptions() {
    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-   DCHECK(IsInitialized());
-@@ -251,6 +263,12 @@ void FilteringConfigurationMaintainerImpl::StorageInitialized(
+   DCHECK_EQ(status_, StorageStatus::Initialized);
+@@ -247,9 +259,12 @@ void FilteringConfigurationMaintainerImpl::StorageInitialized(
    TRACE_EVENT_ASYNC_END1(
        "eyeo", "FilteringConfigurationMaintainerImpl::InitializeStorage",
        TRACE_ID_LOCAL(this), "name", configuration_->GetName());
+-  // The callbacks waiting for initialization run once this first engine is
+-  // built, so that a snapshot taken by them already filters.
+-  RebuildEngine();
 +  // The lists and custom filters are in place now, so a snapshot taken by a
 +  // callback already filters with them.
 +  for (base::OnceClosure& callback :
@@ -238,7 +228,7 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
 diff --git a/components/adblock/core/subscription/filtering_configuration_maintainer_impl.h b/components/adblock/core/subscription/filtering_configuration_maintainer_impl.h
 --- a/components/adblock/core/subscription/filtering_configuration_maintainer_impl.h
 +++ b/components/adblock/core/subscription/filtering_configuration_maintainer_impl.h
-@@ -64,6 +64,9 @@ class FilteringConfigurationMaintainerImpl
+@@ -61,6 +61,9 @@ class FilteringConfigurationMaintainerImpl
    void StartUpdate() final;
    raw_ptr<SubscriptionPersistentMetadata> GetMetadata() final;
  
@@ -248,7 +238,7 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
    // FilteringConfiguration::Observer:
    void OnFilterListsChanged(FilteringConfiguration* config) final;
    void OnAllowedDomainsChanged(FilteringConfiguration* config) final;
-@@ -77,7 +80,6 @@ class FilteringConfigurationMaintainerImpl
+@@ -74,7 +77,6 @@ class FilteringConfigurationMaintainerImpl
      Uninitialized,
    };
    class OngoingInstallation;
@@ -256,18 +246,26 @@ diff --git a/components/adblock/core/subscription/filtering_configuration_mainta
    void InstallMissingSubscriptions();
    void RemoveUnneededSubscriptions();
    void StorageInitialized(
-@@ -117,6 +119,7 @@ class FilteringConfigurationMaintainerImpl
+@@ -116,15 +118,6 @@ class FilteringConfigurationMaintainerImpl
    std::set<scoped_refptr<OngoingInstallation>> ongoing_installations_;
    std::vector<scoped_refptr<InstalledSubscription>> current_state_;
    scoped_refptr<InstalledSubscription> custom_filters_;
-+  std::vector<base::OnceClosure> initialized_callbacks_;
+-  // The custom filters changed after the build in progress or the last
+-  // published one started; IsInitialized() is false until a build has them.
+-  bool custom_filters_pending_ = false;
+-  const std::string scriptlet_resources_json_;
+-  // Null until the first build has finished.
+-  scoped_refptr<AdblockRustEngine> engine_;
+-  bool engine_build_in_progress_ = false;
+-  bool engine_rebuild_needed_ = false;
+-  base::OneShotTimer engine_rebuild_timer_;
+   std::vector<base::OnceClosure> initialized_callbacks_;
    base::WeakPtrFactory<FilteringConfigurationMaintainerImpl> weak_ptr_factory_{
        this};
- };
 diff --git a/components/adblock/core/subscription/subscription_service.h b/components/adblock/core/subscription/subscription_service.h
 --- a/components/adblock/core/subscription/subscription_service.h
 +++ b/components/adblock/core/subscription/subscription_service.h
-@@ -96,6 +96,12 @@ class SubscriptionService : public KeyedService {
+@@ -94,6 +94,12 @@ class SubscriptionService : public KeyedService {
  
    virtual void AddObserver(SubscriptionObserver*) = 0;
    virtual void RemoveObserver(SubscriptionObserver*) = 0;
@@ -300,7 +298,7 @@ diff --git a/components/adblock/core/subscription/subscription_service_impl.cc b
  }
  
  void SubscriptionServiceImpl::StartUpdate() {
-@@ -310,6 +313,51 @@ void SubscriptionServiceImpl::RemoveObserver(SubscriptionObserver* o) {
+@@ -291,6 +294,51 @@ void SubscriptionServiceImpl::RemoveObserver(SubscriptionObserver* o) {
    observers_.RemoveObserver(o);
  }
  
@@ -352,7 +350,7 @@ diff --git a/components/adblock/core/subscription/subscription_service_impl.cc b
  void SubscriptionServiceImpl::OnEnabledStateChanged(
      FilteringConfiguration* config) {
    auto it = std::ranges::find_if(maintainers_, [&](const auto& entry) {
-@@ -329,6 +377,8 @@ void SubscriptionServiceImpl::OnEnabledStateChanged(
+@@ -310,6 +358,8 @@ void SubscriptionServiceImpl::OnEnabledStateChanged(
      // FilteringConfigurationMaintainer. This cancels all related operations and
      // frees all associated memory.
      it->second.reset();
@@ -361,7 +359,7 @@ diff --git a/components/adblock/core/subscription/subscription_service_impl.cc b
    }
  }
  
-@@ -341,10 +391,18 @@ void SubscriptionServiceImpl::OnSubscriptionUpdated(
+@@ -322,10 +372,18 @@ void SubscriptionServiceImpl::OnSubscriptionUpdated(
  
  std::unique_ptr<FilteringConfigurationMaintainer>
  SubscriptionServiceImpl::MakeMaintainer(FilteringConfiguration* configuration) {
@@ -384,8 +382,8 @@ diff --git a/components/adblock/core/subscription/subscription_service_impl.cc b
 diff --git a/components/adblock/core/subscription/subscription_service_impl.h b/components/adblock/core/subscription/subscription_service_impl.h
 --- a/components/adblock/core/subscription/subscription_service_impl.h
 +++ b/components/adblock/core/subscription/subscription_service_impl.h
-@@ -85,6 +85,8 @@ class SubscriptionServiceImpl final : public SubscriptionService,
-   bool IsAutoInstallEnabled() const final;
+@@ -82,6 +82,8 @@ class SubscriptionServiceImpl final : public SubscriptionService,
+   Snapshot GetCurrentSnapshot() const final;
    void AddObserver(SubscriptionObserver*) final;
    void RemoveObserver(SubscriptionObserver*) final;
 +  bool IsInitialized() const final;
@@ -393,7 +391,7 @@ diff --git a/components/adblock/core/subscription/subscription_service_impl.h b/
  
    // FilteringConfiguration::Observer:
    void OnEnabledStateChanged(FilteringConfiguration* config) final;
-@@ -93,6 +95,7 @@ class SubscriptionServiceImpl final : public SubscriptionService,
+@@ -90,6 +92,7 @@ class SubscriptionServiceImpl final : public SubscriptionService,
    void OnSubscriptionUpdated(const GURL& subscription_url);
    std::unique_ptr<FilteringConfigurationMaintainer> MakeMaintainer(
        FilteringConfiguration* configuration);
@@ -401,7 +399,7 @@ diff --git a/components/adblock/core/subscription/subscription_service_impl.h b/
  
    SEQUENCE_CHECKER(sequence_checker_);
    const raw_ptr<PrefService> pref_service_;
-@@ -103,6 +106,7 @@ class SubscriptionServiceImpl final : public SubscriptionService,
+@@ -100,6 +103,7 @@ class SubscriptionServiceImpl final : public SubscriptionService,
                 std::unique_ptr<FilteringConfigurationMaintainer>>;
    MaintainersCollection maintainers_;
    base::ObserverList<SubscriptionObserver> observers_;

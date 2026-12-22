@@ -139,17 +139,17 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
-@@ -671,6 +671,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
-         }
-         if (mParams.isAnchor()) {
+@@ -695,6 +695,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
              ModelList linkGroup = new ModelList();
+             boolean showAskGeminiForLink = false;
+             int askGeminiDefaultIndex = 0;
 +            if (ChromeFeatureList.sShowAlwaysContextMenuOnLinks.isEnabled()) {
 +                linkGroup.add(createListItem(Item.FOLLOW_LINK));
 +            }
              if (areMandatoryFlowsCompleted(getProfile())
                      && !isEmptyUrl(mParams.getUrl())
                      && UrlUtilities.isAcceptedScheme(mParams.getUrl())) {
-@@ -1510,6 +1513,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -1538,6 +1541,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                  title = mParams.getLinkText();
              }
              mItemDelegate.onReadLater(mParams.getUrl(), title);

@@ -1,0 +1,869 @@
+From: hawkff <109485367+hawkff@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 14:14:04 -0500
+Subject: Add command line access for agents
+
+Adds the switch "Control from a computer" to Privacy and security, off by
+default. The DevTools socket opens only while it is on, and closes at once
+when it is turned off. Before, the socket was always open to adb. As before,
+only adb (the shell user and root) can connect to it. The test support flag
+still opens the socket without the switch.
+
+DevTools commands in the domain Serenitty reach what the DevTools protocol
+does not cover: settings, site settings, ad blocking, bookmarks, history, app
+menu actions and settings pages. They exist only on the browser target.
+tools/cli/serenitty.mjs uses them; docs/CLI.md describes both.
+
+License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
+---
+ chrome/android/BUILD.gn                       |   1 +
+ chrome/android/chrome_java_sources.gni        |   1 +
+ .../res/xml/privacy_preferences_cromite.xml   |   5 +
+ .../chrome/browser/AgentCommands.java         |  97 ++++
+ .../chrome/browser/DevToolsServer.java        |   7 +-
+ .../privacy/settings/PrivacySettings.java     |  14 +
+ chrome/browser/android/BUILD.gn               |   2 +
+ chrome/browser/android/agent_commands.cc      | 469 ++++++++++++++++++
+ chrome/browser/android/agent_commands.h       |  53 ++
+ .../devtools_manager_delegate_android.cc      |  11 +
+ .../devtools_manager_delegate_android.h       |   5 +
+ .../Add-command-line-access-for-agents.grdp   |   9 +
+ 12 files changed, 673 insertions(+), 1 deletion(-)
+ create mode 100644 chrome/android/java/src/org/chromium/chrome/browser/AgentCommands.java
+ create mode 100644 chrome/browser/android/agent_commands.cc
+ create mode 100644 chrome/browser/android/agent_commands.h
+ create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Add-command-line-access-for-agents.grdp
+
+diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
+--- a/chrome/android/BUILD.gn
++++ b/chrome/android/BUILD.gn
+@@ -2781,6 +2781,7 @@ if (_is_default_toolchain) {
+       "../browser/share/android/java/src/org/chromium/chrome/browser/share/send_tab_to_self/PageContextBridge.java",
+       "../browser/share/android/java/src/org/chromium/chrome/browser/share/send_tab_to_self/SendTabToSelfAndroidBridge.java",
+       "../browser/share/android/java/src/org/chromium/chrome/browser/share/send_tab_to_self/SendTabToSelfMetricsRecorder.java",
++      "java/src/org/chromium/chrome/browser/AgentCommands.java",
+       "java/src/org/chromium/chrome/browser/DevToolsServer.java",
+       "java/src/org/chromium/chrome/browser/ExternalIntentUrlChecker.java",
+       "java/src/org/chromium/chrome/browser/IntentHandler.java",
+diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -31,6 +31,7 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/ConfirmQuitHelper.java",
+   "java/src/org/chromium/chrome/browser/DefaultBrowserInfoUmaRecorder.java",
+   "java/src/org/chromium/chrome/browser/DefaultBrowserMenuUtils.java",
++  "java/src/org/chromium/chrome/browser/AgentCommands.java",
+   "java/src/org/chromium/chrome/browser/DevToolsServer.java",
+   "java/src/org/chromium/chrome/browser/ExternalIntentUrlChecker.java",
+   "java/src/org/chromium/chrome/browser/FileProviderHelper.java",
+diff --git a/chrome/android/java/res/xml/privacy_preferences_cromite.xml b/chrome/android/java/res/xml/privacy_preferences_cromite.xml
+--- a/chrome/android/java/res/xml/privacy_preferences_cromite.xml
++++ b/chrome/android/java/res/xml/privacy_preferences_cromite.xml
+@@ -102,6 +102,11 @@ found in the LICENSE file.
+         android:title="@string/tabgrid_use_icons_title"
+         android:summary="@string/tabgrid_use_icons_summary"
+         android:defaultValue="false" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="agent_access"
++        android:persistent="false"
++        android:title="@string/agent_access_title"
++        android:summary="@string/agent_access_summary" />
+ 
+     <PreferenceCategory
+         android:title="@string/incognito_related_section_title"/>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/AgentCommands.java b/chrome/android/java/src/org/chromium/chrome/browser/AgentCommands.java
+new file mode 100644
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/AgentCommands.java
+@@ -0,0 +1,97 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++package org.chromium.chrome.browser;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.SharedPreferences;
++
++import androidx.fragment.app.Fragment;
++
++import org.jni_zero.CalledByNative;
++import org.jni_zero.JniType;
++import org.json.JSONException;
++import org.json.JSONObject;
++import org.json.JSONTokener;
++
++import org.chromium.base.ApplicationStatus;
++import org.chromium.base.ContextUtils;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.app.ChromeActivity;
++import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
++
++import java.lang.reflect.Modifier;
++
++/** The parts of the agent commands (agent_commands.cc) that need Java. */
++@NullMarked
++class AgentCommands {
++    private AgentCommands() {}
++
++    @CalledByNative
++    private static @JniType("std::string") String getAppPrefs() {
++        return new JSONObject(ContextUtils.getAppSharedPreferences().getAll()).toString();
++    }
++
++    /** Returns false if the setting has another type. A JSON null removes it. */
++    @CalledByNative
++    private static boolean setAppPref(
++            @JniType("std::string") String name, @JniType("std::string") String json) {
++        Object value;
++        try {
++            value = new JSONTokener(json).nextValue();
++        } catch (JSONException e) {
++            return false;
++        }
++        Object old = ContextUtils.getAppSharedPreferences().getAll().get(name);
++        SharedPreferences.Editor editor = ContextUtils.getAppSharedPreferences().edit();
++        if (value == JSONObject.NULL) {
++            editor.remove(name);
++        } else if (old instanceof Long && (value instanceof Integer || value instanceof Long)) {
++            editor.putLong(name, ((Number) value).longValue());
++        } else if (old != null && old.getClass() != value.getClass()) {
++            return false;
++        } else if (value instanceof Boolean bool) {
++            editor.putBoolean(name, bool);
++        } else if (value instanceof Integer number) {
++            editor.putInt(name, number);
++        } else if (value instanceof String string) {
++            editor.putString(name, string);
++        } else {
++            return false;
++        }
++        editor.apply();
++        return true;
++    }
++
++    /** Runs an app menu item of the browser window, given its resource name. */
++    @CalledByNative
++    private static boolean runAction(@JniType("std::string") String name) {
++        Activity activity = ApplicationStatus.getLastTrackedFocusedActivity();
++        if (!(activity instanceof ChromeActivity browser)) return false;
++        String resourcePackage =
++                activity.getResources().getResourcePackageName(R.id.new_tab_menu_id);
++        int id = activity.getResources().getIdentifier(name, "id", resourcePackage);
++        // The menu's bookmark rows need the ID of a bookmark.
++        if (id == 0 || id == R.id.bookmark_menu_id) return false;
++        return browser.onOptionsItemSelected(id, /* menuItemData= */ null);
++    }
++
++    /** Opens a settings page given its fragment class, or the main page for an empty name. */
++    @CalledByNative
++    private static boolean openSettings(@JniType("std::string") String page) {
++        Class<? extends Fragment> fragment = null;
++        if (!page.isEmpty()) {
++            try {
++                fragment = Class.forName(page).asSubclass(Fragment.class);
++            } catch (ClassNotFoundException | ClassCastException e) {
++                return false;
++            }
++            if (Modifier.isAbstract(fragment.getModifiers())) return false;
++        }
++        Activity activity = ApplicationStatus.getLastTrackedFocusedActivity();
++        Context context = activity != null ? activity : ContextUtils.getApplicationContext();
++        SettingsNavigationFactory.createSettingsNavigation().startSettings(context, fragment);
++        return true;
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/DevToolsServer.java b/chrome/android/java/src/org/chromium/chrome/browser/DevToolsServer.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/DevToolsServer.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/DevToolsServer.java
+@@ -17,6 +17,7 @@ import org.jni_zero.NativeMethods;
+ import org.chromium.base.ApiCompatibilityUtils;
+ import org.chromium.base.ContextUtils;
+ import org.chromium.build.annotations.NullMarked;
++import org.chromium.chrome.browser.flags.cromite.sEnableCromiteTestSupport;
+ import org.chromium.chrome.browser.preferences.Pref;
+ import org.chromium.components.prefs.PrefChangeRegistrar;
+ import org.chromium.components.prefs.PrefService;
+@@ -60,6 +61,8 @@ public class DevToolsServer {
+         mPrefChangeRegistrar = prefChangeRegistrar;
+         mPrefChangeRegistrar.addObserver(
+                 Pref.DEV_TOOLS_REMOTE_DEBUGGING_ALLOWED, this::updateRemoteDebugging);
++        mPrefChangeRegistrar.addObserver(
++                Pref.DEV_TOOLS_REMOTE_DEBUGGING_ENABLED, this::updateRemoteDebugging);
+     }
+ 
+     public void destroy() {
+@@ -81,7 +84,9 @@ public class DevToolsServer {
+         if (mNativeDevToolsServer == 0) return;
+         boolean enabled =
+                 mRemoteDebuggingEnabled
+-                        && mPrefService.getBoolean(Pref.DEV_TOOLS_REMOTE_DEBUGGING_ALLOWED);
++                        && mPrefService.getBoolean(Pref.DEV_TOOLS_REMOTE_DEBUGGING_ALLOWED)
++                        && (mPrefService.getBoolean(Pref.DEV_TOOLS_REMOTE_DEBUGGING_ENABLED)
++                                || sEnableCromiteTestSupport.getInstance().isEnabled());
+         boolean allowDebugPermission = mSecurity == Security.ALLOW_DEBUG_PERMISSION;
+         DevToolsServerJni.get()
+                 .setRemoteDebuggingEnabled(mNativeDevToolsServer, enabled, allowDebugPermission);
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
+@@ -101,6 +101,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+ import org.chromium.chrome.browser.ui.messages.snackbar.INeedSnackbarManager;
+ import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
+ import org.chromium.chrome.browser.lifetime.ApplicationLifetime;
++import org.chromium.chrome.browser.prefs.LocalStatePrefs;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -148,6 +149,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+             ChromeSharedPreferences.getInstance();
+ 
+     private static final String PREF_CLOSE_TABS_ON_EXIT = "close_tabs_on_exit";
++    private static final String PREF_AGENT_ACCESS = "agent_access";
+ 
+     private ManagedPreferenceDelegate mManagedPreferenceDelegate;
+     @VisibleForTesting static final String PREF_THIRD_PARTY_COOKIES = "third_party_cookies";
+@@ -286,6 +288,18 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+                 (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
+         canMakePaymentPref.setOnPreferenceChangeListener(this);
+ 
++        ChromeSwitchPreference agentAccess = findPreference(PREF_AGENT_ACCESS);
++        agentAccess.setChecked(
++                LocalStatePrefs.get().getBoolean(Pref.DEV_TOOLS_REMOTE_DEBUGGING_ENABLED));
++        agentAccess.setOnPreferenceChangeListener(
++                (preference, enabled) -> {
++                    // DevToolsServer opens or closes the debugging socket at once.
++                    LocalStatePrefs.get()
++                            .setBoolean(
++                                    Pref.DEV_TOOLS_REMOTE_DEBUGGING_ENABLED, (boolean) enabled);
++                    return true;
++                });
++
+         // TODO(crbug.com/349860796): Remove old version (PREF_HTTPS_FIRST_MODE_LEGACY)
+         // when new settings are fully rolled out.
+         Preference httpsFirstModePref = findPreference(PREF_HTTPS_FIRST_MODE);
+diff --git a/chrome/browser/android/BUILD.gn b/chrome/browser/android/BUILD.gn
+--- a/chrome/browser/android/BUILD.gn
++++ b/chrome/browser/android/BUILD.gn
+@@ -539,6 +539,8 @@ if (is_android) {
+       "customtabs/detached_resource_request.h",
+       "customtabs/tab_interaction_recorder_android.cc",
+       "customtabs/tab_interaction_recorder_android.h",
++      "agent_commands.cc",
++      "agent_commands.h",
+       "devtools_manager_delegate_android.cc",
+       "devtools_manager_delegate_android.h",
+       "devtools_server.cc",
+diff --git a/chrome/browser/android/agent_commands.cc b/chrome/browser/android/agent_commands.cc
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/android/agent_commands.cc
+@@ -0,0 +1,469 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++#include "chrome/browser/android/agent_commands.h"
++
++#include <optional>
++#include <utility>
++#include <vector>
++
++#include "base/android/jni_string.h"
++#include "base/functional/bind.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/location.h"
++#include "base/strings/strcat.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/utf_string_conversions.h"
++#include "chrome/browser/bookmarks/bookmark_model_factory.h"
++#include "chrome/browser/browser_process.h"
++#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
++#include "chrome/browser/history/history_service_factory.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/profiles/profile_manager.h"
++#include "components/adblock/content/browser/factories/subscription_service_factory.h"
++#include "components/adblock/core/common/adblock_constants.h"
++#include "components/adblock/core/configuration/filtering_configuration.h"
++#include "components/adblock/core/subscription/subscription_service.h"
++#include "components/bookmarks/browser/bookmark_model.h"
++#include "components/bookmarks/browser/bookmark_utils.h"
++#include "components/content_settings/core/browser/content_settings_info.h"
++#include "components/content_settings/core/browser/content_settings_registry.h"
++#include "components/content_settings/core/browser/host_content_settings_map.h"
++#include "components/content_settings/core/browser/website_settings_info.h"
++#include "components/content_settings/core/browser/website_settings_registry.h"
++#include "components/content_settings/core/common/content_settings_utils.h"
++#include "components/history/core/browser/history_service.h"
++#include "components/history/core/browser/history_types.h"
++#include "components/prefs/pref_service.h"
++#include "content/public/browser/devtools_agent_host_client_channel.h"
++#include "third_party/inspector_protocol/crdtp/dispatch.h"
++#include "third_party/inspector_protocol/crdtp/json.h"
++#include "url/gurl.h"
++
++// Must come after all headers that specialize FromJniType() / ToJniType().
++#include "chrome/android/chrome_jni_headers/AgentCommands_jni.h"
++
++namespace {
++
++using Result = base::expected<base::DictValue, std::string>;
++
++constexpr std::string_view kDomain = "Serenitty.";
++
++base::unexpected<std::string> Error(std::string_view text) {
++  return base::unexpected(std::string(text));
++}
++
++std::string StringParam(const base::DictValue& params, std::string_view name) {
++  const std::string* value = params.FindString(name);
++  return value ? *value : std::string();
++}
++
++Profile* GetProfile() {
++  return ProfileManager::GetLastUsedProfile()->GetOriginalProfile();
++}
++
++// The "app" store holds the settings that the Android code keeps itself.
++bool IsAppStore(const base::DictValue& params) {
++  return StringParam(params, "store") == "app";
++}
++
++PrefService* GetPrefStore(const base::DictValue& params) {
++  const std::string store = StringParam(params, "store");
++  if (store.empty() || store == "profile") {
++    return GetProfile()->GetPrefs();
++  }
++  return store == "browser" ? g_browser_process->local_state() : nullptr;
++}
++
++Result GetPrefs(const base::DictValue& params) {
++  if (IsAppStore(params)) {
++    std::optional<base::DictValue> prefs = base::JSONReader::ReadDict(
++        Java_AgentCommands_getAppPrefs(base::android::AttachCurrentThread()),
++        base::JSON_PARSE_RFC);
++    return base::DictValue().Set("prefs",
++                                 std::move(prefs).value_or(base::DictValue()));
++  }
++  PrefService* prefs = GetPrefStore(params);
++  if (!prefs) {
++    return Error("store must be profile, browser or app");
++  }
++  return base::DictValue().Set(
++      "prefs", prefs->GetPreferenceValues(PrefService::INCLUDE_DEFAULTS));
++}
++
++// Without a value the setting goes back to its default.
++Result SetPref(const base::DictValue& params) {
++  const std::string name = StringParam(params, "name");
++  const base::Value* value = params.Find("value");
++  if (IsAppStore(params)) {
++    const std::string json =
++        value ? base::WriteJson(*value).value_or("null") : "null";
++    if (!Java_AgentCommands_setAppPref(base::android::AttachCurrentThread(),
++                                       name, json)) {
++      return Error("value has the wrong type for this setting");
++    }
++    return base::DictValue();
++  }
++  PrefService* prefs = GetPrefStore(params);
++  if (!prefs) {
++    return Error("store must be profile, browser or app");
++  }
++  const PrefService::Preference* pref = prefs->FindPreference(name);
++  if (!pref) {
++    return Error("no setting with this name");
++  }
++  if (!pref->IsUserModifiable()) {
++    return Error("this setting is fixed by a policy");
++  }
++  if (!value || value->is_none()) {
++    prefs->ClearPref(name);
++  } else if (pref->GetType() == base::Value::Type::DOUBLE &&
++             value->is_int()) {
++    prefs->SetDouble(name, value->GetInt());
++  } else if (pref->GetType() != value->type()) {
++    return Error(base::StrCat({"value must be of type ",
++                               base::Value::GetTypeName(pref->GetType())}));
++  } else {
++    prefs->Set(name, *value);
++  }
++  return base::DictValue();
++}
++
++const content_settings::ContentSettingsInfo* GetSiteSettingInfo(
++    const base::DictValue& params) {
++  const content_settings::WebsiteSettingsInfo* info =
++      content_settings::WebsiteSettingsRegistry::GetInstance()->GetByName(
++          StringParam(params, "type"));
++  return info ? content_settings::ContentSettingsRegistry::GetInstance()->Get(
++                    info->type())
++              : nullptr;
++}
++
++Result GetSiteSettings(const base::DictValue& params) {
++  const content_settings::ContentSettingsInfo* info =
++      GetSiteSettingInfo(params);
++  if (!info) {
++    return Error("no site setting with this type");
++  }
++  HostContentSettingsMap* map =
++      HostContentSettingsMapFactory::GetForProfile(GetProfile());
++  const ContentSettingsType type = info->website_settings_info()->type();
++  base::ListValue sites;
++  for (const ContentSettingPatternSource& rule :
++       map->GetSettingsForOneType(type)) {
++    if (rule.primary_pattern == ContentSettingsPattern::Wildcard() &&
++        rule.secondary_pattern == ContentSettingsPattern::Wildcard()) {
++      continue;
++    }
++    sites.Append(base::DictValue()
++                     .Set("site", rule.primary_pattern.ToString())
++                     .Set("embedder", rule.secondary_pattern.ToString())
++                     .Set("setting", content_settings::ContentSettingToString(
++                                         rule.GetContentSetting())));
++  }
++  return base::DictValue()
++      .Set("default", content_settings::ContentSettingToString(
++                          map->GetDefaultContentSetting(type)))
++      .Set("sites", std::move(sites));
++}
++
++// Without a site the default for all sites changes.
++Result SetSiteSetting(const base::DictValue& params) {
++  const content_settings::ContentSettingsInfo* info =
++      GetSiteSettingInfo(params);
++  if (!info) {
++    return Error("no site setting with this type");
++  }
++  ContentSetting setting;
++  if (!content_settings::ContentSettingFromString(
++          StringParam(params, "setting"), &setting)) {
++    return Error("setting must be allow, block, ask or default");
++  }
++  HostContentSettingsMap* map =
++      HostContentSettingsMapFactory::GetForProfile(GetProfile());
++  const ContentSettingsType type = info->website_settings_info()->type();
++  if (!params.contains("site")) {
++    if (setting != CONTENT_SETTING_DEFAULT &&
++        !info->IsDefaultSettingValid(setting)) {
++      return Error("this site setting does not have that value");
++    }
++    map->SetDefaultContentSetting(type, setting);
++    return base::DictValue();
++  }
++  const GURL url(StringParam(params, "site"));
++  if (!url.SchemeIsHTTPOrHTTPS()) {
++    return Error("site must be an http or https address");
++  }
++  if (setting != CONTENT_SETTING_DEFAULT && !info->IsSettingValid(setting)) {
++    return Error("this site setting does not have that value");
++  }
++  map->SetContentSettingDefaultScope(url, url, type, setting);
++  return base::DictValue();
++}
++
++adblock::FilteringConfiguration* GetAdblockConfiguration() {
++  adblock::SubscriptionService* service =
++      adblock::SubscriptionServiceFactory::GetForBrowserContext(GetProfile());
++  return service ? service->GetFilteringConfiguration(
++                       adblock::kAdblockFilteringConfigurationName)
++                 : nullptr;
++}
++
++Result GetAdblock() {
++  adblock::FilteringConfiguration* configuration = GetAdblockConfiguration();
++  if (!configuration) {
++    return Error("ad blocking is not available");
++  }
++  base::ListValue lists;
++  for (const GURL& url : configuration->GetFilterLists()) {
++    lists.Append(url.spec());
++  }
++  base::ListValue filters;
++  for (const std::string& filter : configuration->GetCustomFilters()) {
++    filters.Append(filter);
++  }
++  return base::DictValue()
++      .Set("enabled", configuration->IsEnabled())
++      .Set("scriptlets", configuration->AreScriptletsEnabled())
++      .Set("lists", std::move(lists))
++      .Set("filters", std::move(filters));
++}
++
++Result SetAdblock(const base::DictValue& params) {
++  adblock::FilteringConfiguration* configuration = GetAdblockConfiguration();
++  if (!configuration) {
++    return Error("ad blocking is not available");
++  }
++  const GURL add_list(StringParam(params, "addList"));
++  const GURL remove_list(StringParam(params, "removeList"));
++  const std::string add_filter = StringParam(params, "addFilter");
++  const std::string remove_filter = StringParam(params, "removeFilter");
++  if (params.contains("addList") && !add_list.SchemeIsHTTPOrHTTPS()) {
++    return Error("addList must be an http or https address");
++  }
++  if (std::optional<bool> enabled = params.FindBool("enabled")) {
++    configuration->SetEnabled(*enabled);
++  }
++  if (std::optional<bool> scriptlets = params.FindBool("scriptlets")) {
++    configuration->SetScriptletsEnabled(*scriptlets);
++  }
++  if (add_list.is_valid()) {
++    configuration->AddFilterList(add_list);
++  }
++  if (remove_list.is_valid()) {
++    configuration->RemoveFilterList(remove_list);
++  }
++  if (!add_filter.empty()) {
++    configuration->AddCustomFilter(add_filter);
++  }
++  if (!remove_filter.empty()) {
++    configuration->RemoveCustomFilter(remove_filter);
++  }
++  return GetAdblock();
++}
++
++base::DictValue BookmarkToValue(const bookmarks::BookmarkNode& node) {
++  base::DictValue value;
++  value.Set("id", base::NumberToString(node.id()));
++  value.Set("title", node.GetTitle());
++  if (node.is_url()) {
++    value.Set("url", node.url().spec());
++    return value;
++  }
++  base::ListValue children;
++  for (const auto& child : node.children()) {
++    children.Append(BookmarkToValue(*child));
++  }
++  value.Set("children", std::move(children));
++  return value;
++}
++
++Result RunBookmarkCommand(std::string_view method,
++                          const base::DictValue& params) {
++  bookmarks::BookmarkModel* model =
++      BookmarkModelFactory::GetForBrowserContext(GetProfile());
++  if (!model || !model->loaded()) {
++    return Error("bookmarks are not loaded yet");
++  }
++  if (method == "getBookmarks") {
++    return base::DictValue().Set(
++        "folders", base::ListValue()
++                       .Append(BookmarkToValue(*model->mobile_node()))
++                       .Append(BookmarkToValue(*model->bookmark_bar_node()))
++                       .Append(BookmarkToValue(*model->other_node())));
++  }
++  const bookmarks::BookmarkNode* node = nullptr;
++  if (const std::string id = StringParam(params, "id"); !id.empty()) {
++    int64_t number;
++    if (base::StringToInt64(id, &number)) {
++      node = bookmarks::GetBookmarkNodeByID(model, number);
++    }
++    if (!node) {
++      return Error("no bookmark with this id");
++    }
++  }
++  if (method == "removeBookmark") {
++    if (!node || node->is_permanent_node()) {
++      return Error("id must name a bookmark or a folder you added");
++    }
++    model->Remove(node, bookmarks::metrics::BookmarkEditSource::kOther,
++                  FROM_HERE);
++    return base::DictValue();
++  }
++  // addBookmark: `id` is the folder to add to. Without a URL it adds a folder.
++  const bookmarks::BookmarkNode* parent = node ? node : model->mobile_node();
++  if (!parent->is_folder()) {
++    return Error("id must name a folder");
++  }
++  const std::u16string title = base::UTF8ToUTF16(StringParam(params, "title"));
++  const std::string url = StringParam(params, "url");
++  if (!url.empty() && !GURL(url).is_valid()) {
++    return Error("url is not an address");
++  }
++  const bookmarks::BookmarkNode* added =
++      url.empty()
++          ? model->AddFolder(parent, parent->children().size(), title)
++          : model->AddURL(parent, parent->children().size(), title, GURL(url));
++  return base::DictValue().Set("id", base::NumberToString(added->id()));
++}
++
++}  // namespace
++
++AgentCommands::AgentCommands(content::DevToolsAgentHostClientChannel* channel)
++    : channel_(channel) {}
++
++AgentCommands::~AgentCommands() = default;
++
++bool AgentCommands::HandleCommand(base::span<const uint8_t> message) {
++  const crdtp::Dispatchable dispatchable(crdtp::SpanFrom(message), {}, {});
++  const std::string_view method(
++      reinterpret_cast<const char*>(dispatchable.Method().data()),
++      dispatchable.Method().size());
++  if (!dispatchable.ok() || !method.starts_with(kDomain)) {
++    return false;
++  }
++  const int call_id = dispatchable.CallId();
++  std::string json;
++  std::optional<base::DictValue> command;
++  if (crdtp::json::ConvertCBORToJSON(crdtp::SpanFrom(message), &json).ok()) {
++    command = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
++  }
++  if (!command) {
++    Reply(call_id, Error("the command cannot be read"));
++    return true;
++  }
++  const base::DictValue* given = command->FindDict("params");
++  const base::DictValue none;
++  const base::DictValue& params = given ? *given : none;
++  const std::string_view name = method.substr(kDomain.size());
++  if (name == "getHistory") {
++    GetHistory(call_id, params);
++  } else {
++    Reply(call_id, Run(name, params));
++  }
++  return true;
++}
++
++AgentCommands::Result AgentCommands::Run(std::string_view method,
++                                         const base::DictValue& params) {
++  if (method == "getPrefs") {
++    return GetPrefs(params);
++  }
++  if (method == "setPref") {
++    return SetPref(params);
++  }
++  if (method == "getSiteSettings") {
++    return GetSiteSettings(params);
++  }
++  if (method == "setSiteSetting") {
++    return SetSiteSetting(params);
++  }
++  if (method == "getAdblock") {
++    return GetAdblock();
++  }
++  if (method == "setAdblock") {
++    return SetAdblock(params);
++  }
++  if (method == "getBookmarks" || method == "addBookmark" ||
++      method == "removeBookmark") {
++    return RunBookmarkCommand(method, params);
++  }
++  if (method == "deleteHistory") {
++    const GURL url(StringParam(params, "url"));
++    history::HistoryService* history = HistoryServiceFactory::GetForProfile(
++        GetProfile(), ServiceAccessType::EXPLICIT_ACCESS);
++    if (!url.is_valid() || !history) {
++      return Error("url is not an address, or history is not available");
++    }
++    history->DeleteURLs({url});
++    return base::DictValue();
++  }
++  if (method == "runAction") {
++    if (!Java_AgentCommands_runAction(base::android::AttachCurrentThread(),
++                                      StringParam(params, "name"))) {
++      return Error("no such menu action, or no tab is on screen");
++    }
++    return base::DictValue();
++  }
++  if (method == "openSettings") {
++    if (!Java_AgentCommands_openSettings(base::android::AttachCurrentThread(),
++                                         StringParam(params, "page"))) {
++      return Error("no settings page with this class name");
++    }
++    return base::DictValue();
++  }
++  return Error("no such command");
++}
++
++void AgentCommands::GetHistory(int call_id, const base::DictValue& params) {
++  history::HistoryService* history = HistoryServiceFactory::GetForProfile(
++      GetProfile(), ServiceAccessType::EXPLICIT_ACCESS);
++  if (!history) {
++    Reply(call_id, Error("history is not available"));
++    return;
++  }
++  history::QueryOptions options;
++  options.max_count = params.FindInt("maxResults").value_or(100);
++  if (options.max_count < 1 || options.max_count > 1000) {
++    Reply(call_id, Error("maxResults must be between 1 and 1000"));
++    return;
++  }
++  // The tracker drops the answer when this object goes away.
++  history->QueryHistory(base::UTF8ToUTF16(StringParam(params, "text")), options,
++                        base::BindOnce(&AgentCommands::OnHistory,
++                                       base::Unretained(this), call_id),
++                        &history_tracker_);
++}
++
++void AgentCommands::OnHistory(int call_id, history::QueryResults results) {
++  base::ListValue pages;
++  for (const history::URLResult& page : results) {
++    pages.Append(
++        base::DictValue()
++            .Set("url", page.url().spec())
++            .Set("title", page.title())
++            .Set("time", page.visit_time().InMillisecondsFSinceUnixEpoch()));
++  }
++  Reply(call_id, base::DictValue().Set("pages", std::move(pages)));
++}
++
++void AgentCommands::Reply(int call_id, Result result) {
++  base::DictValue reply;
++  reply.Set("id", call_id);
++  if (result.has_value()) {
++    reply.Set("result", std::move(*result));
++  } else {
++    reply.Set("error", base::DictValue()
++                           .Set("code", -32000)
++                           .Set("message", result.error()));
++  }
++  const std::string json =
++      base::WriteJsonWithOptions(
++          reply, base::JSONWriter::OPTIONS_OMIT_BINARY_VALUES)
++          .value_or("{}");
++  std::vector<uint8_t> message;
++  crdtp::json::ConvertJSONToCBOR(crdtp::SpanFrom(json), &message);
++  channel_->DispatchProtocolMessageToClient(std::move(message));
++}
++
++DEFINE_JNI(AgentCommands)
+diff --git a/chrome/browser/android/agent_commands.h b/chrome/browser/android/agent_commands.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/android/agent_commands.h
+@@ -0,0 +1,53 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++#ifndef CHROME_BROWSER_ANDROID_AGENT_COMMANDS_H_
++#define CHROME_BROWSER_ANDROID_AGENT_COMMANDS_H_
++
++#include <stdint.h>
++
++#include <string>
++#include <string_view>
++
++#include "base/containers/span.h"
++#include "base/memory/raw_ptr.h"
++#include "base/task/cancelable_task_tracker.h"
++#include "base/types/expected.h"
++#include "base/values.h"
++
++namespace content {
++class DevToolsAgentHostClientChannel;
++}  // namespace content
++
++namespace history {
++class QueryResults;
++}  // namespace history
++
++// DevTools commands for the parts of the browser that the DevTools protocol
++// does not cover: settings, site settings, ad blocking, bookmarks, history and
++// menu actions. They are in the domain "Serenitty" and exist only on the
++// browser target of the debugging socket, which is closed unless the user
++// turned it on. docs/CLI.md lists them.
++class AgentCommands {
++ public:
++  explicit AgentCommands(content::DevToolsAgentHostClientChannel* channel);
++  AgentCommands(const AgentCommands&) = delete;
++  AgentCommands& operator=(const AgentCommands&) = delete;
++  ~AgentCommands();
++
++  // Returns false if `message` is not a command of this domain.
++  bool HandleCommand(base::span<const uint8_t> message);
++
++ private:
++  // What a command answers, or why it failed.
++  using Result = base::expected<base::DictValue, std::string>;
++
++  Result Run(std::string_view method, const base::DictValue& params);
++  void GetHistory(int call_id, const base::DictValue& params);
++  void OnHistory(int call_id, history::QueryResults results);
++  void Reply(int call_id, Result result);
++
++  const raw_ptr<content::DevToolsAgentHostClientChannel> channel_;
++  base::CancelableTaskTracker history_tracker_;
++};
++
++#endif  // CHROME_BROWSER_ANDROID_AGENT_COMMANDS_H_
+diff --git a/chrome/browser/android/devtools_manager_delegate_android.cc b/chrome/browser/android/devtools_manager_delegate_android.cc
+--- a/chrome/browser/android/devtools_manager_delegate_android.cc
++++ b/chrome/browser/android/devtools_manager_delegate_android.cc
+@@ -14,6 +14,7 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "build/build_config.h"
++#include "chrome/browser/android/agent_commands.h"
+ #include "chrome/browser/android/tab_android.h"
+ #include "chrome/browser/devtools/chrome_devtools_session_android.h"
+ #include "chrome/browser/devtools/devtools_availability_checker.h"
+@@ -26,6 +27,7 @@
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/devtools_agent_host.h"
+ #include "content/public/browser/devtools_agent_host_client.h"
++#include "content/public/browser/devtools_agent_host_client_channel.h"
+ #include "content/public/browser/devtools_external_agent_proxy.h"
+ #include "content/public/browser/devtools_external_agent_proxy_delegate.h"
+ #include "content/public/browser/render_frame_host.h"
+@@ -397,6 +399,10 @@ void DevToolsManagerDelegateAndroid::HandleCommand(
+     content::DevToolsAgentHostClientChannel* channel,
+     base::span<const uint8_t> message,
+     NotHandledCallback callback) {
++  if (auto agent = agent_commands_.find(channel);
++      agent != agent_commands_.end() && agent->second->HandleCommand(message)) {
++    return;
++  }
+   auto it = sessions_.find(channel);
+   if (it == sessions_.end()) {
+     // This should not happen, but happens. NOTREACHED tries to get
+@@ -411,9 +417,14 @@ void DevToolsManagerDelegateAndroid::ClientAttached(
+   CHECK(sessions_.find(channel) == sessions_.end(), base::NotFatalUntil::M161);
+   sessions_.emplace(channel,
+                     std::make_unique<ChromeDevToolsSessionAndroid>(channel));
++  if (channel->GetClient()->IsTrusted() &&
++      channel->GetAgentHost()->GetType() == DevToolsAgentHost::kTypeBrowser) {
++    agent_commands_.emplace(channel, std::make_unique<AgentCommands>(channel));
++  }
+ }
+ 
+ void DevToolsManagerDelegateAndroid::ClientDetached(
+     content::DevToolsAgentHostClientChannel* channel) {
++  agent_commands_.erase(channel);
+   sessions_.erase(channel);
+ }
+diff --git a/chrome/browser/android/devtools_manager_delegate_android.h b/chrome/browser/android/devtools_manager_delegate_android.h
+--- a/chrome/browser/android/devtools_manager_delegate_android.h
++++ b/chrome/browser/android/devtools_manager_delegate_android.h
+@@ -13,6 +13,7 @@
+ #include "content/public/browser/devtools_agent_host_observer.h"
+ #include "content/public/browser/devtools_manager_delegate.h"
+ 
++class AgentCommands;
+ class ChromeDevToolsSessionAndroid;
+ 
+ class DevToolsManagerDelegateAndroid : public content::DevToolsManagerDelegate {
+@@ -59,6 +60,10 @@ class DevToolsManagerDelegateAndroid : public content::DevToolsManagerDelegate {
+   base::flat_map<content::DevToolsAgentHostClientChannel*,
+                  std::unique_ptr<ChromeDevToolsSessionAndroid>>
+       sessions_;
++  // Only for trusted clients of the browser target.
++  base::flat_map<content::DevToolsAgentHostClientChannel*,
++                 std::unique_ptr<AgentCommands>>
++      agent_commands_;
+ };
+ 
+ #endif  // CHROME_BROWSER_ANDROID_DEVTOOLS_MANAGER_DELEGATE_ANDROID_H_
+diff --git a/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Add-command-line-access-for-agents.grdp b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Add-command-line-access-for-agents.grdp
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Add-command-line-access-for-agents.grdp
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<grit-part>
++    <message name="IDS_AGENT_ACCESS_TITLE" desc="Title of the switch that lets programs on a computer connected with USB debugging control the browser.">
++        Control from a computer
++    </message>
++    <message name="IDS_AGENT_ACCESS_SUMMARY" desc="Summary of the switch that lets programs on a computer connected with USB debugging control the browser.">
++        Programs and AI agents on a computer you connected with USB debugging can see and change everything in the browser, including open pages, cookies, history and settings. Turn it off when you’re done.
++    </message>
++</grit-part>
+--
