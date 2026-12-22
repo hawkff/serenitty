@@ -121,7 +121,7 @@ class Connection {
       connection.socket.onerror = () => reject(new Error('the browser refused the connection'));
     });
     connection.socket.onclose = () => {
-      for (const { reject } of connection.pending.values()) {
+      for (const { reject } of [...connection.pending.values(), ...connection.waiters]) {
         reject(new Error('the browser closed the connection'));
       }
     };
@@ -151,7 +151,7 @@ class Connection {
   }
 
   waitFor(event) {
-    return new Promise(resolve => this.waiters.push({ event, resolve }));
+    return new Promise((resolve, reject) => this.waiters.push({ event, resolve, reject }));
   }
 }
 
@@ -224,6 +224,7 @@ const run = async (values, positionals) => {
   const loading = async (connection, start) => {
     await connection.send('Page.enable');
     const loaded = connection.waitFor('Page.loadEventFired');
+    loaded.catch(() => {});  // The command that starts the load may fail first.
     if (await start() === 'loaded') return evaluate(connection, kWhere);
     let timer;
     const timeout = new Promise((_, reject) => {
