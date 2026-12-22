@@ -29,6 +29,10 @@ The switch is off by default. While it is on:
   tabs, cookies, history and settings.
 - Other apps on the phone cannot connect. The browser accepts only adb (the
   shell user), root and apps signed with its own key.
+- The command checks that it talks to Serenitty before it sends anything. The
+  browser makes a random identity at each start. The command compares the one
+  that Android shows to adb with the one from the socket, so another app cannot
+  pose as Serenitty.
 - The browser opens no network port. adb carries the connection. If you use
   adb over Wi-Fi, a computer paired that way can connect too.
 
@@ -104,13 +108,19 @@ this.
 
 Programs that speak the DevTools protocol can use the same socket,
 `chrome_devtools_remote`. If another browser has that name, Serenitty adds `_`
-and its process ID. The field `Android-Package` in `/json/version` says which
-browser answers.
+and its process ID. The field `Android-Package` in `/json/version` names the
+browser, but any app can claim a name. To be sure, compare the result of
+`Serenitty.getIdentity` with the line `Serenitty identity` from:
+
+```
+adb shell dumpsys activity provider xyz.serenitty.browser/org.chromium.chrome.browser.util.ChromeFileProvider
+```
 
 On the browser target, Serenitty adds these commands:
 
 | Command | Parameters | Result |
 |---|---|---|
+| `Serenitty.getIdentity` | | `identity` |
 | `Serenitty.getPrefs` | `store` | `prefs` |
 | `Serenitty.setPref` | `store`, `name`, `value` (none: back to the default) | |
 | `Serenitty.getSiteSettings` | `type` | `default`, `sites` |

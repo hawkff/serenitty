@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
 const kPackage = 'xyz.serenitty.browser';
+const kIdentityProvider = `${kPackage}/org.chromium.chrome.browser.util.ChromeFileProvider`;
 const kHelp = `usage: serenitty.mjs [options] <command> [arguments]
 
 First turn on "Control from a computer" in Serenitty's Privacy and security
@@ -178,6 +179,17 @@ const run = async (values, positionals) => {
   const connections = [];
   let endpoint;
 
+  // Another app can listen under the same name and say it is Serenitty. Only the browser itself
+  // can give the same random identity to the system, which shows it to adb, and on the socket.
+  const isSerenitty = async (base, version) => {
+    const dump = await adb('shell', `dumpsys activity provider ${kIdentityProvider}`);
+    const expected = dump.match(/Serenitty identity: (\S+)/)?.[1];
+    if (!expected) return false;
+    const connection = await Connection.open(socketUrl(base, version.webSocketDebuggerUrl));
+    connections.push(connection);
+    const { identity } = await connection.send('Serenitty.getIdentity');
+    return identity === expected;
+  };
   const connect = async () => {
     if (endpoint) return endpoint;
     const pid = (await adb('shell', `pidof ${kPackage} || true`)).trim();
@@ -187,15 +199,18 @@ const run = async (values, positionals) => {
       cleanups.push(() => adb('forward', '--remove', `tcp:${port}`));
       const base = `http://127.0.0.1:${port}`;
       const version = await get(`${base}/json/version`).catch(() => ({}));
-      if (version['Android-Package'] === kPackage) return endpoint = { base, version };
+      if (version['Android-Package'] === kPackage &&
+          await isSerenitty(base, version).catch(() => false)) {
+        return endpoint = { base, version };
+      }
     }
     throw new Error('The browser does not accept control. Turn on "Control from a computer" in ' +
         'Settings > Privacy and security.');
   };
   // Only the path of the answer is used, so it cannot send us to another host.
+  const socketUrl = (base, url) => base.replace('http', 'ws') + new URL(url).pathname;
   const open = async url => {
-    const { base } = await connect();
-    const connection = await Connection.open(base.replace('http', 'ws') + new URL(url).pathname);
+    const connection = await Connection.open(socketUrl((await connect()).base, url));
     connections.push(connection);
     return connection;
   };
