@@ -218,6 +218,8 @@ Prevents the unauthorised use by the user of proxies or man-in-the-middle attack
 - (ANDROID) Readded disable-pull-to-refresh-effect
 - (ANDROID) Show New Tab Page at startup
 - (DESKTOP) Enable menu on reload button
+- (ANDROID) Secure DNS page that groups providers by what they block and shows whether the one in use answers
+- (ANDROID) Control from a computer over adb, off by default, see [CLI.md](CLI.md)
 
 #### Disabled chromium feature
 - SafeBrowsing and SafeBrowsing Extended Reporting

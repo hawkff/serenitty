@@ -15,10 +15,10 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  .../adblock/android/adblock_strings.grd       |  8 ++++----
  .../java/res/xml/eyeo_adblock_preferences.xml |  6 +++---
- .../settings/AdblockSettingsFragment.java     | 18 ++++++++---------
+ .../settings/AdblockSettingsFragment.java     | 16 +++++++--------
  .../adblock/android/adblock_controller_jni.cc |  8 ++++----
  .../components/adblock/AdblockController.java | 12 +++++------
- .../content/browser/element_hider_impl.cc     | 10 +++++++---
+ .../content/browser/element_hider_impl.cc     |  6 +++++-
  .../adblock/core/common/adblock_prefs.cc      |  4 ++--
  .../adblock/core/common/adblock_prefs.h       |  3 ++-
  .../configuration/filtering_configuration.h   |  4 ++--
@@ -30,7 +30,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../core/subscription/subscription_service.h  |  4 ++--
  .../subscription/subscription_service_impl.cc | 20 ++++++-------------
  .../subscription/subscription_service_impl.h  |  4 ++--
- 17 files changed, 55 insertions(+), 66 deletions(-)
+ 17 files changed, 52 insertions(+), 63 deletions(-)
 
 diff --git a/chrome/browser/adblock/android/adblock_strings.grd b/chrome/browser/adblock/android/adblock_strings.grd
 --- a/chrome/browser/adblock/android/adblock_strings.grd
@@ -71,7 +71,7 @@ diff --git a/chrome/browser/adblock/android/java/res/xml/eyeo_adblock_preference
 diff --git a/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser/adblock/settings/AdblockSettingsFragment.java b/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser/adblock/settings/AdblockSettingsFragment.java
 --- a/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser/adblock/settings/AdblockSettingsFragment.java
 +++ b/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser/adblock/settings/AdblockSettingsFragment.java
-@@ -54,7 +54,7 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
+@@ -52,7 +52,7 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
      private Preference mAllowedDomains;
      private Preference mMoreOptions;
      private Preference mStartUpdate;
@@ -80,7 +80,7 @@ diff --git a/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser
      private Supplier<SnackbarManager> mSnackbarManagerSupplier;
      // Lists still to be downloaded by the update the user started, or null when none runs.
      private Set<URL> mPendingUpdates;
-@@ -73,8 +73,8 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
+@@ -71,8 +71,8 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
  
      private static final String START_UPDATE_KEY =
          "fragment_adblock_settings_start_update";
@@ -91,7 +91,7 @@ diff --git a/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser
      private static final String FILTER_LISTS_KEY =
          "fragment_adblock_settings_filter_lists_key";
      private static final String CUSTOM_FILTER_LISTS_KEY =
-@@ -134,7 +134,7 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
+@@ -128,7 +128,7 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
              // handle the click so the default action isn't triggered.
              return true;
          });
@@ -99,17 +99,8 @@ diff --git a/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser
 +        mScriptlets = (ChromeSwitchPreference) findPreference(SCRIPTLETS_KEY);
          mAdblockEnabled = (ChromeSwitchPreference) findPreference(SETTINGS_ENABLED_KEY);
          mFilterLists = findPreference(SETTINGS_FILTER_LISTS_KEY);
-         mAcceptableAdsEnabled = (ChromeSwitchPreference) findPreference(SETTINGS_AA_ENABLED_KEY);
-@@ -152,7 +152,7 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
-     private void applyAdblockEnabled(boolean enabledValue) {
-         mStartUpdate.setEnabled(enabledValue);
-         mAutoInstalledEnabled.setEnabled(enabledValue);
--        mPrivilegedFilters.setEnabled(enabledValue);
-+        mScriptlets.setEnabled(enabledValue);
-         mAllowedDomains.setEnabled(enabledValue);
-         mMoreOptions.setEnabled(enabledValue);
-         mMoreOptions.setVisible(areMoreOptionsEnabled());
-@@ -171,8 +171,8 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
+         mAllowedDomains = findPreference(SETTINGS_ALLOWED_DOMAINS_KEY);
+@@ -160,8 +160,8 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
          findPreference(CUSTOM_FILTER_KEY).setTitle(
              getContext().getString(R.string.fragment_adblock_more_options_custom_filters_title_count,
                  controller.getCustomFilters().size()));
@@ -120,7 +111,7 @@ diff --git a/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser
          boolean enabled = controller.isEnabled();
          mAdblockEnabled.setChecked(enabled);
          mAdblockEnabled.setOnPreferenceChangeListener(this);
-@@ -284,9 +284,9 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
+@@ -267,9 +267,9 @@ public class AdblockSettingsFragment extends ChromeBaseSettingsFragment
                  mSummaryRetriesLeft = SUMMARY_RETRIES;
                  mHandler.postDelayed(mSummaryRetry, SUMMARY_RETRY_MS);
              }
@@ -135,7 +126,7 @@ diff --git a/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser
 diff --git a/components/adblock/android/adblock_controller_jni.cc b/components/adblock/android/adblock_controller_jni.cc
 --- a/components/adblock/android/adblock_controller_jni.cc
 +++ b/components/adblock/android/adblock_controller_jni.cc
-@@ -236,23 +236,23 @@ JNI_AdblockController_GetCustomSubscriptions(JNIEnv* env,
+@@ -231,23 +231,23 @@ JNI_AdblockController_GetCustomSubscriptions(JNIEnv* env,
              subscription_service->GetAdblockFilteringConfiguration())));
  }
  
@@ -166,7 +157,7 @@ diff --git a/components/adblock/android/adblock_controller_jni.cc b/components/a
 diff --git a/components/adblock/android/java/src/org/chromium/components/adblock/AdblockController.java b/components/adblock/android/java/src/org/chromium/components/adblock/AdblockController.java
 --- a/components/adblock/android/java/src/org/chromium/components/adblock/AdblockController.java
 +++ b/components/adblock/android/java/src/org/chromium/components/adblock/AdblockController.java
-@@ -211,13 +211,13 @@ public class AdblockController {
+@@ -174,13 +174,13 @@ public class AdblockController {
      }
  
      @UiThread
@@ -184,7 +175,7 @@ diff --git a/components/adblock/android/java/src/org/chromium/components/adblock
      }
  
      @UiThread
-@@ -334,8 +334,8 @@ public class AdblockController {
+@@ -297,8 +297,8 @@ public class AdblockController {
      @NativeMethods
      public interface Natives {
          void startUpdate(BrowserContextHandle contextHandle);
@@ -198,16 +189,14 @@ diff --git a/components/adblock/android/java/src/org/chromium/components/adblock
 diff --git a/components/adblock/content/browser/element_hider_impl.cc b/components/adblock/content/browser/element_hider_impl.cc
 --- a/components/adblock/content/browser/element_hider_impl.cc
 +++ b/components/adblock/content/browser/element_hider_impl.cc
-@@ -129,7 +129,8 @@ ElementHider::ElemhideInjectionData PrepareElemhideEmulationData(
+@@ -129,6 +129,7 @@ ElementHider::ElemhideInjectionData PrepareElemhideEmulationData(
      const SubscriptionService::Snapshot subscription_collections,
      const GURL url,
      const std::vector<GURL> frame_hierarchy,
--    const SiteKey sitekey) {
 +    const SiteKey sitekey,
-+    bool scriptlets_enabled) {
+     bool scriptlets_enabled) {
    TRACE_EVENT1("eyeo", "PrepareElemhideEmulationData", "url", url.spec());
  
-   std::vector<std::string> hide_selectors;
 @@ -143,7 +144,9 @@ ElementHider::ElemhideInjectionData PrepareElemhideEmulationData(
      SubscriptionCollection::CosmeticResources resources =
          collection->GetCosmeticResources(url, frame_hierarchy);
@@ -219,16 +208,14 @@ diff --git a/components/adblock/content/browser/element_hider_impl.cc b/componen
      if (collection->FindBySpecialFilter(SpecialFilterType::Elemhide, url,
                                          frame_hierarchy, sitekey)) {
        continue;
-@@ -245,7 +248,8 @@ void ElementHiderImpl::ApplyElementHidingEmulationOnPage(
+@@ -244,6 +247,7 @@ void ElementHiderImpl::ApplyElementHidingEmulationOnPage(
        base::BindOnce(&PrepareElemhideEmulationData,
                       subscription_service_->GetCurrentSnapshot(),
                       std::move(url), std::move(frame_hierarchy),
--                     std::move(sitekey)),
 +                     std::move(sitekey),
-+                     subscription_service_->AreScriptletsEnabled()),
+                      subscription_service_->AreScriptletsEnabled()),
        base::BindOnce(&InsertUserCSSAndApplyElemHidingEmuJS,
                       render_frame_host->GetGlobalId(), std::move(on_finished)));
- }
 diff --git a/components/adblock/core/common/adblock_prefs.cc b/components/adblock/core/common/adblock_prefs.cc
 --- a/components/adblock/core/common/adblock_prefs.cc
 +++ b/components/adblock/core/common/adblock_prefs.cc
@@ -241,7 +228,7 @@ diff --git a/components/adblock/core/common/adblock_prefs.cc b/components/adbloc
  
  // Legacy: Whether to allow acceptable ads or block them all.
  // Used now just to map CLI switch. Otherwise use kAdblockSubscriptionsLegacy.
-@@ -82,7 +82,7 @@ const char kAutoInstalledSubscriptionsNextUpdateTime[] =
+@@ -74,7 +74,7 @@ const char kConfigurationsPrefsPath[] = "filtering.configurations";
  // Dict containing stats about acceptable ads page views
  
  void RegisterProfilePrefs(PrefRegistrySimple* registry) {
@@ -321,11 +308,11 @@ diff --git a/components/adblock/core/subscription/subscription_persistent_metada
 -  virtual bool AllowPrivilegedFilters(const GURL& subscription_url) = 0;
    // Returns number of consecutive download errors.
    virtual int GetDownloadErrorCount(const GURL& subscription_url) const = 0;
-   // Mark the subscription as auto installed. Auto installed subscriptions have
+   // Remove metadata associated with |subscription_url|.
 diff --git a/components/adblock/core/subscription/subscription_persistent_metadata_impl.cc b/components/adblock/core/subscription/subscription_persistent_metadata_impl.cc
 --- a/components/adblock/core/subscription/subscription_persistent_metadata_impl.cc
 +++ b/components/adblock/core/subscription/subscription_persistent_metadata_impl.cc
-@@ -194,12 +194,6 @@ void SubscriptionPersistentMetadataImpl::UpdatePrefs() {
+@@ -154,12 +154,6 @@ void SubscriptionPersistentMetadataImpl::UpdatePrefs() {
    prefs_->SetDict(common::prefs::kSubscriptionMetadata, std::move(dict));
  }
  
@@ -348,7 +335,7 @@ diff --git a/components/adblock/core/subscription/subscription_persistent_metada
 -  bool AllowPrivilegedFilters(const GURL& subscription_url) final;
    int GetDownloadErrorCount(const GURL& subscription_url) const final;
  
-   void SetAutoInstalledExpirationInterval(const GURL& subscription_url,
+   void RemoveMetadata(const GURL& subscription_url) final;
 diff --git a/components/adblock/core/subscription/subscription_service.h b/components/adblock/core/subscription/subscription_service.h
 --- a/components/adblock/core/subscription/subscription_service.h
 +++ b/components/adblock/core/subscription/subscription_service.h
@@ -400,7 +387,7 @@ diff --git a/components/adblock/core/subscription/subscription_service_impl.cc b
 diff --git a/components/adblock/core/subscription/subscription_service_impl.h b/components/adblock/core/subscription/subscription_service_impl.h
 --- a/components/adblock/core/subscription/subscription_service_impl.h
 +++ b/components/adblock/core/subscription/subscription_service_impl.h
-@@ -46,8 +46,8 @@ class SubscriptionServiceImpl final : public SubscriptionService,
+@@ -45,8 +45,8 @@ class SubscriptionServiceImpl final : public SubscriptionService,
    raw_ptr<SubscriptionPersistentMetadata> GetMetadata() override;
    raw_ptr<SubscriptionPersistentMetadata> GetMetadataFor(
      raw_ptr<FilteringConfiguration> configuration) final;

@@ -9,8 +9,8 @@ selectors and the 1,024-selector limit per CSS rule.
 License: GPL-3.0-only
 
 ---
- .../adblock/content/browser/element_hider_impl.cc     | 11 +++++++----
- 1 file changed, 7 insertions(+), 4 deletions(-)
+ .../content/browser/element_hider_impl.cc       | 17 +++++++++--------
+ 1 file changed, 9 insertions(+), 8 deletions(-)
 
 diff --git a/components/adblock/content/browser/element_hider_impl.cc b/components/adblock/content/browser/element_hider_impl.cc
 --- a/components/adblock/content/browser/element_hider_impl.cc
@@ -23,8 +23,29 @@ diff --git a/components/adblock/content/browser/element_hider_impl.cc b/componen
  #include "base/functional/bind.h"
  #include "base/functional/callback.h"
  #include "base/json/json_string_value_serializer.h"
-@@ -150,10 +151,12 @@ ElementHider::ElemhideInjectionData PrepareElemhideEmulationData(
-                                         frame_hierarchy)) {
+@@ -129,7 +130,6 @@ ElementHider::ElemhideInjectionData PrepareElemhideEmulationData(
+     const SubscriptionService::Snapshot subscription_collections,
+     const GURL url,
+     const std::vector<GURL> frame_hierarchy,
+-    const SiteKey sitekey,
+     bool scriptlets_enabled) {
+   TRACE_EVENT1("eyeo", "PrepareElemhideEmulationData", "url", url.spec());
+ 
+@@ -138,7 +138,7 @@ ElementHider::ElemhideInjectionData PrepareElemhideEmulationData(
+   ElementHider::ElemhideInjectionData result;
+   for (const auto& collection : subscription_collections) {
+     if (collection->FindBySpecialFilter(SpecialFilterType::Document, url,
+-                                        frame_hierarchy, sitekey)) {
++                                        frame_hierarchy)) {
+       continue;
+     }
+     SubscriptionCollection::CosmeticResources resources =
+@@ -148,13 +148,15 @@ ElementHider::ElemhideInjectionData PrepareElemhideEmulationData(
+       result.snippet_js += resources.injected_script;
+     }
+     if (collection->FindBySpecialFilter(SpecialFilterType::Elemhide, url,
+-                                        frame_hierarchy, sitekey)) {
++                                        frame_hierarchy)) {
        continue;
      }
 -    std::ranges::move(resources.hide_selectors,
@@ -40,4 +61,12 @@ diff --git a/components/adblock/content/browser/element_hider_impl.cc b/componen
    }
    if (!hide_selectors.empty()) {
      DVLOG(2) << "[eyeo] Got EH " << hide_selectors.size()
+@@ -247,7 +249,6 @@ void ElementHiderImpl::ApplyElementHidingEmulationOnPage(
+       base::BindOnce(&PrepareElemhideEmulationData,
+                      subscription_service_->GetCurrentSnapshot(),
+                      std::move(url), std::move(frame_hierarchy),
+-                     std::move(sitekey),
+                      subscription_service_->AreScriptletsEnabled()),
+       base::BindOnce(&InsertUserCSSAndApplyElemHidingEmuJS,
+                      render_frame_host->GetGlobalId(), std::move(on_finished)));
 --

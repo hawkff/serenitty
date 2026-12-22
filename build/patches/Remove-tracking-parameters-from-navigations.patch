@@ -376,9 +376,9 @@ diff --git a/components/adblock/content/browser/adblock_url_loader_factory.h b/c
 diff --git a/components/adblock/rust/engine_set/engine_set.rs b/components/adblock/rust/engine_set/engine_set.rs
 --- a/components/adblock/rust/engine_set/engine_set.rs
 +++ b/components/adblock/rust/engine_set/engine_set.rs
-@@ -444,12 +444,18 @@ impl EngineSet {
+@@ -438,12 +438,18 @@ impl EngineSet {
          let request =
-             Request::preparsed(url, hostname, source_hostname, request_type, third_party, method);
+             Request::new_preparsed(url, hostname, source_hostname, request_type, third_party, method);
          let result = self.main.check_network_request(&request);
 +        // A frame navigation is never redirected to a replacement resource,
 +        // and only rewritten to the same URL with another query.
@@ -397,7 +397,7 @@ diff --git a/components/adblock/rust/engine_set/engine_set.rs b/components/adblo
          }
      }
  
-@@ -665,6 +671,16 @@ fn preprocess_filter_list(text: &str) -> String {
+@@ -659,6 +665,16 @@ fn preprocess_filter_list(text: &str) -> String {
      out
  }
  
@@ -414,7 +414,7 @@ diff --git a/components/adblock/rust/engine_set/engine_set.rs b/components/adblo
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -809,4 +825,44 @@ mod tests {
+@@ -833,4 +849,44 @@ mod tests {
          assert!(info.contains("Catalog B: 1 network, 0 cosmetic, 0 rejected"), "{info}");
          assert!(!info.contains("Catalog A"), "{info}");
      }

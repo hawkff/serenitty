@@ -298,11 +298,8 @@ Fix-chromium-build-bugs.patch
 Temp-Do-not-compress-devtools-frontend-resources-in-non-debug-mode.patch
 
 # adblock patches
-eyeo-133.0.6943.49-base.patch
-eyeo-133.0.6943.49-chrome_integration.patch
-eyeo-133.0.6943.49-android_api.patch
-eyeo-133.0.6943.49-android_settings.patch
-Eyeo-Adblock-for-Cromite.patch
+Add-adblock-rust-crates.patch
+Ad-blocking-with-adblock-rust.patch
 Fix-build-with-dfmify_dev_ui-disabled.patch
 Fix-build-with-enable_vr-disabled.patch
 Fix-channel-logo-check-in-unbranded-builds.patch
@@ -346,9 +343,6 @@ Use-the-ads-site-setting-as-the-allowed-sites-list.patch
 Give-the-ad-blocking-subpages-a-settings-page-title.patch
 Let-the-keyboard-reach-every-remove-button-in-ad-blocking-lists.patch
 Coarsen-approximate-location-when-precise-is-granted.patch
-Add-adblock-rust-crates.patch
-Add-the-adblock-rust-bridge.patch
-Use-adblock-rust-for-ad-blocking.patch
 Keep-the-ad-blocking-engine-on-disk.patch
 Run-uBlock-Origin-scriptlets-from-filter-lists.patch
 Apply-procedural-element-hiding-rules-from-adblock-rust.patch
@@ -356,17 +350,7 @@ Use-uBlock-Origin-and-EasyList-lists-by-default.patch
 Let-filter-lists-run-scriptlets-by-default.patch
 Move-existing-ad-blocking-list-choices-to-the-new-defaults.patch
 Show-the-adblock-rust-engine-on-adblock-internals.patch
-Remove-eyeo-snippets-and-element-hiding-emulation.patch
-Remove-eyeo-telemetry-and-page-view-counting.patch
-Remove-eyeo-preloaded-subscription-provider.patch
-Remove-eyeo-SDK-documentation-and-release-tools.patch
-Remove-Acceptable-Ads.patch
-Remove-eyeo-sitekey-handling.patch
-Remove-the-header-response-check.patch
-Drop-the-unused-test-loader-switch-of-the-ad-filtering-proxy.patch
 Show-the-blocked-page-text-without-a-list-name.patch
-Count-blocked-and-allowed-requests-for-all-lists-together.patch
-Remove-the-recommended-filter-list-installer.patch
 Use-the-default-filter-lists-of-uBlock-Origin-and-Brave.patch
 Remove-tracking-parameters-from-navigations.patch
 Download-filter-lists-only-from-their-publishers.patch
@@ -374,3 +358,4 @@ Reuse-selector-storage-for-element-hiding.patch
 Update-Serde-and-serde_json.patch
 
 # extension patches
+Add-command-line-access-for-agents.patch

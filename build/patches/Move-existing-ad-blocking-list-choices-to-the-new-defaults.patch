@@ -20,13 +20,13 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../adblock/core/common/adblock_prefs.cc      |  3 +
  .../adblock/core/common/adblock_prefs.h       |  2 +
  .../core/subscription/subscription_config.cc  |  6 ++
- .../core/subscription/subscription_config.h   |  3 +
- 5 files changed, 68 insertions(+), 3 deletions(-)
+ .../core/subscription/subscription_config.h   | 39 +++----------
+ 5 files changed, 74 insertions(+), 33 deletions(-)
 
 diff --git a/components/adblock/content/browser/factories/subscription_service_factory.cc b/components/adblock/content/browser/factories/subscription_service_factory.cc
 --- a/components/adblock/content/browser/factories/subscription_service_factory.cc
 +++ b/components/adblock/content/browser/factories/subscription_service_factory.cc
-@@ -190,7 +190,7 @@ void InstallFirstRunDefaultAdblockSubscription(
+@@ -177,7 +177,7 @@ void InstallFirstRunDefaultAdblockSubscription(
  
  bool InstallFirstRunAdblockSubscriptionsCheckingLocale(
      std::string_view language,
@@ -35,7 +35,7 @@ diff --git a/components/adblock/content/browser/factories/subscription_service_f
    bool language_specific_subscription_installed = false;
    // On first run, install additional subscriptions.
    for (const auto& subscription : adblock::config::GetKnownSubscriptions()) {
-@@ -208,6 +208,53 @@ bool InstallFirstRunAdblockSubscriptionsCheckingLocale(
+@@ -195,6 +195,53 @@ bool InstallFirstRunAdblockSubscriptionsCheckingLocale(
    return language_specific_subscription_installed;
  }
  
@@ -89,7 +89,7 @@ diff --git a/components/adblock/content/browser/factories/subscription_service_f
  void CheckAndRunFirstRunLogic(
      std::string_view locale,
      PrefService* prefs,
-@@ -219,11 +266,13 @@ void CheckAndRunFirstRunLogic(
+@@ -206,11 +253,13 @@ void CheckAndRunFirstRunLogic(
          std::make_unique<PersistentFilteringConfiguration>(
              prefs, kAdblockFilteringConfigurationName);
      std::string_view language = language::ExtractBaseLanguage(locale);
@@ -105,7 +105,7 @@ diff --git a/components/adblock/content/browser/factories/subscription_service_f
        InstallFirstRunDefaultAdblockSubscription(
            adblock_filtering_configuration);
      }
-@@ -413,6 +462,8 @@ SubscriptionServiceFactory::BuildServiceInstanceForBrowserContext(
+@@ -378,6 +427,8 @@ SubscriptionServiceFactory::BuildServiceInstanceForBrowserContext(
          kAdblockFilteringConfigurationName) {
        CheckAdblockCliSwitches(persisted_configuration.get());
        TranslateCombinedFilterListsToStandalone(persisted_configuration.get());
@@ -126,7 +126,7 @@ diff --git a/components/adblock/core/common/adblock_prefs.cc b/components/adbloc
  // Dictionary mapping subscription filename to subscription content hash,
  // stored in Tracked Preferences to ensure untrusted subscription files aren't
  // added, or existing subscription files aren't modified.
-@@ -91,6 +93,7 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
+@@ -83,6 +85,7 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
    registry->RegisterListPref(kAdblockSubscriptionsLegacy, {});
    registry->RegisterListPref(kAdblockCustomSubscriptionsLegacy, {});
    registry->RegisterBooleanPref(kInstallFirstStartSubscriptions, true);
@@ -149,7 +149,7 @@ diff --git a/components/adblock/core/common/adblock_prefs.h b/components/adblock
 diff --git a/components/adblock/core/subscription/subscription_config.cc b/components/adblock/core/subscription/subscription_config.cc
 --- a/components/adblock/core/subscription/subscription_config.cc
 +++ b/components/adblock/core/subscription/subscription_config.cc
-@@ -543,6 +543,12 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
+@@ -529,6 +529,12 @@ const std::vector<KnownSubscriptionInfo>& config::GetKnownSubscriptions() {
    return *recommendations;
  }
  
@@ -165,14 +165,85 @@ diff --git a/components/adblock/core/subscription/subscription_config.cc b/compo
 diff --git a/components/adblock/core/subscription/subscription_config.h b/components/adblock/core/subscription/subscription_config.h
 --- a/components/adblock/core/subscription/subscription_config.h
 +++ b/components/adblock/core/subscription/subscription_config.h
-@@ -119,6 +119,9 @@ namespace config {
- // The list contains recommendations for all languages.
- const std::vector<KnownSubscriptionInfo>& GetKnownSubscriptions();
+@@ -27,7 +27,6 @@
+ namespace adblock {
  
-+// Returns the lists a new profile got while eyeo's engine filtered.
-+std::vector<GURL> GetEyeoEngineDefaultLists();
+ const GURL& AdblockBaseFilterListUrl();
+-const GURL& AcceptableAdsUrl();
+ // The two lists that ran eyeo snippets. adblock-rust does not run them;
+ // they are removed from existing configurations.
+ const GURL& AntiCVUrl();
+@@ -60,7 +59,6 @@ struct KnownSubscriptionInfo {
+                         std::vector<std::string> languages,
+                         SubscriptionUiVisibility ui_visibility,
+                         SubscriptionFirstRunBehavior first_run,
+-                        SubscriptionPrivilegedFilterStatus privileged_status,
+                         GURL fallback_url = GURL(),
+                         GURL download_url = GURL());
+   ~KnownSubscriptionInfo();
+@@ -75,8 +73,6 @@ struct KnownSubscriptionInfo {
+   SubscriptionUiVisibility ui_visibility = SubscriptionUiVisibility::Visible;
+   SubscriptionFirstRunBehavior first_run =
+       SubscriptionFirstRunBehavior::Ignore;
+-  SubscriptionPrivilegedFilterStatus privileged_status =
+-      SubscriptionPrivilegedFilterStatus::Forbidden;
+   // Address tried in turn with the download address when a list that was never
+   // downloaded cannot be fetched. Empty when there is none.
+   GURL fallback_url;
+@@ -85,27 +81,6 @@ struct KnownSubscriptionInfo {
+   GURL download_url;
+ };
+ 
+-// Describes an available preloaded subscription that will be used to provide
+-// some level of ad-filtering while a desired subscription is being downloaded
+-// from the Internet.
+-// Preloaded subscriptions are bundled with the browser and stored in the
+-// ResourceBundle. They might be out-of-date and have reduced quality, but they
+-// allow some level of ad-filtering immediately upon first start.
+-struct PreloadedSubscriptionInfo {
+-  // Wildcard-aware pattern that matches subscription URL. Examples:
+-  // "*easylist.txt" (will match URLs like
+-  // https://easylist-downloads.adblockplus.org/easylist.txt or
+-  // https://easylist-downloads.adblockplus.org/easylistchina+easylist.txt).
+-  // This preloaded subscription will be used as a substitute for a
+-  // subscription with a URL that matches |url_pattern|.
+-  std::string_view url_pattern;
+-
+-  // Resource ID containing the binary flatbuffer data that defines this
+-  // preloaded subscription. Examples:
+-  // IDR_ADBLOCK_FLATBUFFER_EASYLIST
+-  int flatbuffer_resource_id;
+-};
+-
+ namespace config {
+ 
+ // Returns the list of all known subscriptions. This list is static
+@@ -116,6 +91,15 @@ const std::vector<KnownSubscriptionInfo>& GetKnownSubscriptions();
+ // Returns the lists a new profile got while eyeo's engine filtered.
+ std::vector<GURL> GetEyeoEngineDefaultLists();
+ 
++// adblock-rust permission bit that lets the rules of a list run trusted
++// scriptlets.
++inline constexpr uint8_t kTrustedScriptletPermission = 1;
 +
- // Returns whether a subscription from |url| is allowed to provide
- // privileged filters.
- bool AllowPrivilegedFilters(const GURL& url);
++// Returns the scriptlet permissions of the list at |url|: the trusted bit for
++// uBlock Origin's own lists from the addresses uBlock Origin itself uses,
++// none for any other list.
++uint8_t GetScriptletPermissions(const GURL& url);
++
+ // Returns the fallback address of the known subscription at |url|, or an
+ // empty GURL.
+ GURL GetFallbackUrl(const GURL& url);
+@@ -124,11 +108,6 @@ GURL GetFallbackUrl(const GURL& url);
+ // it is not |url|, or an empty GURL.
+ GURL GetDownloadUrl(const GURL& url);
+ 
+-// Returns the configuration of available preloaded subscriptions. Used by
+-// PreloadedSubscriptionProvider.
+-const std::vector<PreloadedSubscriptionInfo>&
+-GetPreloadedSubscriptionConfiguration();
+-
+ // Check if |filter_list| is a combined easylist english plus locale specific
+ // easylist (f.e. "abpindo+easylist.txt") and if so find and return a mapping to
+ // a vector of standalone filter list paths (f.e. {"abpindo.txt",
 --

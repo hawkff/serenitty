@@ -1119,8 +1119,8 @@ diff --git a/components/permissions/permission_context_base.cc b/components/perm
 +    }
    }
  
-   // Note that rfh may be null, see crbug.com/426909787.
-@@ -863,6 +914,16 @@ void PermissionContextBase::UpdateSetting(
+   if (decision.is_final) {
+@@ -866,6 +917,16 @@ void PermissionContextBase::UpdateSetting(
      const PermissionRequestData& request_data,
      const PermissionSetting& setting,
      bool is_one_time) {
@@ -1137,7 +1137,7 @@ diff --git a/components/permissions/permission_context_base.cc b/components/perm
    auto* info = content_settings::PermissionSettingsRegistry::GetInstance()->Get(
        content_settings_type_);
    CHECK(info);
-@@ -877,6 +938,11 @@ void PermissionContextBase::UpdateSetting(
+@@ -880,6 +941,11 @@ void PermissionContextBase::UpdateSetting(
    constraints.set_session_model(
        is_one_time ? content_settings::mojom::SessionModel::ONE_TIME
                    : content_settings::mojom::SessionModel::DURABLE);
@@ -1400,7 +1400,7 @@ diff --git a/components/permissions/permission_request_manager.cc b/components/p
      }
      return;
    }
-@@ -738,7 +738,8 @@ void PermissionRequestManager::Accept(const PromptOptions& prompt_options) {
+@@ -742,7 +742,8 @@ void PermissionRequestManager::Accept(const PromptOptions& prompt_options) {
      StorePermissionActionForUMA(request->requesting_origin(),
                                  request->request_type(), action);
      PermissionGrantedIncludingDuplicates(request.get(), prompt_options,
@@ -1410,17 +1410,17 @@ diff --git a/components/permissions/permission_request_manager.cc b/components/p
  
  #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
      std::optional<ContentSettingsType> content_settings_type =
-@@ -757,7 +758,8 @@ void PermissionRequestManager::Accept(const PromptOptions& prompt_options) {
+@@ -761,7 +762,8 @@ void PermissionRequestManager::Accept(const PromptOptions& prompt_options) {
  }
  
  void PermissionRequestManager::AcceptThisTime(
 -    const PromptOptions& prompt_options) {
 +    const PromptOptions& prompt_options,
 +    content_settings::mojom::LifetimeMode mode) {
-   CHECK(requests_[0]->GetContentSettingsType() ==
-             ContentSettingsType::GEOLOCATION_WITH_OPTIONS ||
-         std::holds_alternative<std::monostate>(prompt_options))
-@@ -775,7 +777,7 @@ void PermissionRequestManager::AcceptThisTime(
+   if (is_deciding_current_requests_) {
+     return;
+   }
+@@ -783,7 +785,7 @@ void PermissionRequestManager::AcceptThisTime(
      StorePermissionActionForUMA(request->requesting_origin(),
                                  request->request_type(), action);
      PermissionGrantedIncludingDuplicates(request.get(), prompt_options,
@@ -1429,7 +1429,7 @@ diff --git a/components/permissions/permission_request_manager.cc b/components/p
    }
  
    NotifyRequestDecided(action);
-@@ -783,6 +785,18 @@ void PermissionRequestManager::AcceptThisTime(
+@@ -791,6 +793,18 @@ void PermissionRequestManager::AcceptThisTime(
  }
  
  void PermissionRequestManager::Deny(const PromptOptions& prompt_options) {
@@ -1445,10 +1445,10 @@ diff --git a/components/permissions/permission_request_manager.cc b/components/p
 +void PermissionRequestManager::Deny_(
 +    const PromptOptions& prompt_options,
 +    content_settings::mojom::LifetimeMode lifetime_option) {
-   CHECK(requests_[0]->GetContentSettingsType() ==
-             ContentSettingsType::GEOLOCATION_WITH_OPTIONS ||
-         std::holds_alternative<std::monostate>(prompt_options))
-@@ -809,7 +823,7 @@ void PermissionRequestManager::Deny(const PromptOptions& prompt_options) {
+   if (is_deciding_current_requests_) {
+     return;
+   }
+@@ -821,7 +835,7 @@ void PermissionRequestManager::Deny(const PromptOptions& prompt_options) {
    for (const auto& request : requests_) {
      StorePermissionActionForUMA(request->requesting_origin(),
                                  request->request_type(), action);
@@ -1457,7 +1457,7 @@ diff --git a/components/permissions/permission_request_manager.cc b/components/p
    }
  
    NotifyRequestDecided(action);
-@@ -1689,32 +1703,33 @@ PermissionRequestManager::VisitDuplicateRequests(
+@@ -1715,32 +1729,33 @@ PermissionRequestManager::VisitDuplicateRequests(
  void PermissionRequestManager::PermissionGrantedIncludingDuplicates(
      PermissionRequest* request,
      const PromptOptions& prompt_options,
@@ -1501,7 +1501,7 @@ diff --git a/components/permissions/permission_request_manager.cc b/components/p
        request);
  }
  
-@@ -2010,7 +2025,7 @@ void PermissionRequestManager::LogWarningToConsole(const char* message) {
+@@ -2036,7 +2051,7 @@ void PermissionRequestManager::LogWarningToConsole(const char* message) {
  void PermissionRequestManager::DoAutoResponseForTesting() {
    switch (auto_response_for_test_) {
      case ACCEPT_ONCE:
