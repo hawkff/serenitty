@@ -11,6 +11,8 @@ still opens the socket without the switch.
 DevTools commands in the domain Serenitty reach what the DevTools protocol
 does not cover: settings, site settings, ad blocking, bookmarks, history, app
 menu actions and settings pages. They exist only on the browser target.
+Serenitty.getIdentity repeats a random value that the system also shows to adb,
+so that a client can tell the browser from an app that took its socket name.
 tools/cli/serenitty.mjs uses them; docs/CLI.md describes both.
 
 License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
@@ -18,16 +20,17 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  chrome/android/BUILD.gn                       |   1 +
  chrome/android/chrome_java_sources.gni        |   1 +
  .../res/xml/privacy_preferences_cromite.xml   |   5 +
- .../chrome/browser/AgentCommands.java         |  97 ++++
+ .../chrome/browser/AgentCommands.java         | 103 ++++
  .../chrome/browser/DevToolsServer.java        |   7 +-
  .../privacy/settings/PrivacySettings.java     |  14 +
  chrome/browser/android/BUILD.gn               |   2 +
- chrome/browser/android/agent_commands.cc      | 469 ++++++++++++++++++
+ chrome/browser/android/agent_commands.cc      | 474 ++++++++++++++++++
  chrome/browser/android/agent_commands.h       |  53 ++
  .../devtools_manager_delegate_android.cc      |  11 +
  .../devtools_manager_delegate_android.h       |   5 +
  .../Add-command-line-access-for-agents.grdp   |   9 +
- 12 files changed, 673 insertions(+), 1 deletion(-)
+ .../browser/util/ChromeFileProvider.java      |  22 +
+ 13 files changed, 706 insertions(+), 1 deletion(-)
  create mode 100644 chrome/android/java/src/org/chromium/chrome/browser/AgentCommands.java
  create mode 100644 chrome/browser/android/agent_commands.cc
  create mode 100644 chrome/browser/android/agent_commands.h
@@ -74,7 +77,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/AgentCommands.j
 new file mode 100644
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/AgentCommands.java
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,103 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +package org.chromium.chrome.browser;
@@ -97,6 +100,7 @@ new file mode 100644
 +import org.chromium.chrome.R;
 +import org.chromium.chrome.browser.app.ChromeActivity;
 +import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
++import org.chromium.chrome.browser.util.ChromeFileProvider;
 +
 +import java.lang.reflect.Modifier;
 +
@@ -104,6 +108,11 @@ new file mode 100644
 +@NullMarked
 +class AgentCommands {
 +    private AgentCommands() {}
++
++    @CalledByNative
++    private static @JniType("std::string") String getIdentity() {
++        return ChromeFileProvider.getIdentity();
++    }
 +
 +    @CalledByNative
 +    private static @JniType("std::string") String getAppPrefs() {
@@ -257,7 +266,7 @@ diff --git a/chrome/browser/android/agent_commands.cc b/chrome/browser/android/a
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/android/agent_commands.cc
-@@ -0,0 +1,469 @@
+@@ -0,0 +1,474 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +#include "chrome/browser/android/agent_commands.h"
@@ -626,6 +635,11 @@ new file mode 100644
 +
 +AgentCommands::Result AgentCommands::Run(std::string_view method,
 +                                         const base::DictValue& params) {
++  if (method == "getIdentity") {
++    return base::DictValue().Set(
++        "identity",
++        Java_AgentCommands_getIdentity(base::android::AttachCurrentThread()));
++  }
 +  if (method == "getPrefs") {
 +    return GetPrefs(params);
 +  }
@@ -866,4 +880,45 @@ new file mode 100644
 +        Programs and AI agents on a computer you connected with USB debugging can see and change everything in the browser, including open pages, cookies, history and settings. Turn it off when you’re done.
 +    </message>
 +</grit-part>
+diff --git a/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/ChromeFileProvider.java b/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/ChromeFileProvider.java
+--- a/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/ChromeFileProvider.java
++++ b/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/ChromeFileProvider.java
+@@ -18,8 +18,11 @@ import org.chromium.build.annotations.Nullable;
+ import org.chromium.components.embedder_support.util.UrlConstants;
+ 
+ import java.io.File;
++import java.io.FileDescriptor;
+ import java.io.FileNotFoundException;
++import java.io.PrintWriter;
+ import java.util.Arrays;
++import java.util.UUID;
+ 
+ /**
+  * A file provider class that can share a potentially non-existent file and blocks the client
+@@ -43,6 +46,25 @@ public class ChromeFileProvider extends FileProvider {
+     private static @Nullable Uri sFileUri;
+     private static @Nullable Uri sGeneratedUriForTesting;
+ 
++    // Made on first use, so that it costs nothing at startup.
++    private static class Identity {
++        static final String VALUE = UUID.randomUUID().toString();
++    }
++
++    /**
++     * A random value for this run of the browser. The system shows it to adb through dump(), and
++     * the debugging socket repeats it, so that the command line tool can tell the browser from
++     * another app that listens under the same socket name.
++     */
++    public static String getIdentity() {
++        return Identity.VALUE;
++    }
++
++    @Override
++    public void dump(FileDescriptor fd, PrintWriter writer, String @Nullable [] args) {
++        writer.println("Serenitty identity: " + getIdentity());
++    }
++
+     /**
+      * Returns an unique uri to identify the file to be shared and block access to it till
+      * notifyFileReady is called.
 --
