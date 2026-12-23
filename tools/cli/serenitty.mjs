@@ -51,7 +51,7 @@ Everything else
 Options
   --device SERIAL   the phone, if adb sees more than one
   --tab ID          the tab for page commands
-  --timeout SECONDS for loading a page (30)`;
+  --timeout SECONDS to wait for the browser or a page (30)`;
 
 class UsageError extends Error {}
 
@@ -110,8 +110,9 @@ export const renderTree = nodes => {
 };
 
 class Connection {
-  static async open(url) {
+  static async open(url, seconds) {
     const connection = new Connection();
+    connection.seconds = seconds;
     connection.socket = new WebSocket(url);
     connection.pending = new Map();
     connection.waiters = [];
@@ -137,7 +138,9 @@ class Connection {
       });
       return;
     }
-    const { resolve, reject } = this.pending.get(message.id);
+    const { resolve, reject, timer } = this.pending.get(message.id) ?? {};
+    if (!timer) return;
+    clearTimeout(timer);
     this.pending.delete(message.id);
     if (message.error) reject(new Error(message.error.message));
     else resolve(message.result);
@@ -146,7 +149,11 @@ class Connection {
   send(method, params = {}) {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`the browser did not answer ${method} in ${this.seconds} seconds`));
+      }, this.seconds * 1000).unref();
+      this.pending.set(id, { resolve, reject, timer });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -177,6 +184,12 @@ const run = async (values, positionals) => {
   const get = async url => (await fetch(url, { redirect: 'error' })).json();
   const cleanups = [];
   const connections = [];
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, async () => {
+      for (const cleanup of cleanups) await cleanup().catch(() => {});
+      process.exit(130);
+    });
+  }
   let endpoint;
 
   // Another app can listen under the same name and say it is Serenitty. Only the browser itself
@@ -185,7 +198,7 @@ const run = async (values, positionals) => {
     const dump = await adb('shell', `dumpsys activity provider ${kIdentityProvider}`);
     const expected = dump.match(/Serenitty identity: (\S+)/)?.[1];
     if (!expected) return false;
-    const connection = await Connection.open(socketUrl(base, version.webSocketDebuggerUrl));
+    const connection = await Connection.open(socketUrl(base, version.webSocketDebuggerUrl), 5);
     connections.push(connection);
     const { identity } = await connection.send('Serenitty.getIdentity');
     return identity === expected;
@@ -210,7 +223,7 @@ const run = async (values, positionals) => {
   // Only the path of the answer is used, so it cannot send us to another host.
   const socketUrl = (base, url) => base.replace('http', 'ws') + new URL(url).pathname;
   const open = async url => {
-    const connection = await Connection.open(socketUrl((await connect()).base, url));
+    const connection = await Connection.open(socketUrl((await connect()).base, url), values.timeout);
     connections.push(connection);
     return connection;
   };
@@ -224,6 +237,18 @@ const run = async (values, positionals) => {
     return found;
   };
   const page = async () => open((await tab()).webSocketDebuggerUrl);
+  const start = () => adb('shell', `am start -n ${kPackage}/com.google.android.apps.chrome.Main`);
+  // A page behind another screen is not drawn, so taps, keys and screenshots would wait forever.
+  const pageOnScreen = async () => {
+    const connection = await page();
+    const top = await adb('shell', 'dumpsys activity activities | grep -m1 topResumedActivity');
+    if (!top.includes(`${kPackage}/`) || top.includes('SettingsActivity')) {
+      await start();
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    await connection.send('Page.bringToFront');
+    return connection;
+  };
   const browser = async () => open((await connect()).version.webSocketDebuggerUrl);
   const call = async (method, params) => (await browser()).send(`Serenitty.${method}`, params);
 
@@ -264,7 +289,7 @@ const run = async (values, positionals) => {
 
   const commands = {
     start: async () => {
-      await adb('shell', `am start -n ${kPackage}/com.google.android.apps.chrome.Main`);
+      await start();
     },
     tabs: async () => (await tabs()).map(({ id, title, url }) => ({ id, title, url })),
     open: async () => {
@@ -302,7 +327,7 @@ const run = async (values, positionals) => {
     },
     click: async () => {
       need(1, 'click REF|CSS');
-      const connection = await page();
+      const connection = await pageOnScreen();
       const node = await element(connection, args[0]);
       await connection.send('DOM.scrollIntoViewIfNeeded', node);
       const { quads } = await connection.send('DOM.getContentQuads', node);
@@ -326,7 +351,7 @@ const run = async (values, positionals) => {
     },
     press: async () => {
       need(1, 'press KEY');
-      await pressKey(await page(), args[0]);
+      await pressKey(await pageOnScreen(), args[0]);
     },
     eval: async () => {
       need(1, 'eval JAVASCRIPT');
@@ -334,7 +359,7 @@ const run = async (values, positionals) => {
     },
     screenshot: async () => {
       need(1, 'screenshot FILE.png');
-      const { data } = await (await page()).send('Page.captureScreenshot');
+      const { data } = await (await pageOnScreen()).send('Page.captureScreenshot');
       await writeFile(args[0], Buffer.from(data, 'base64'));
     },
     pref: async () => {

@@ -68,6 +68,7 @@ serenitty.mjs click 21
 ```
 
 Page commands use the last used tab, or the tab you name with `--tab ID`.
+`click`, `press` and `screenshot` bring the browser and that tab to the front.
 `cdp METHOD [JSON]` sends any command of the
 [DevTools protocol](https://chromedevtools.github.io/devtools-protocol/).
 
