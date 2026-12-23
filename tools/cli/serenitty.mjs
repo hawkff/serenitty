@@ -121,8 +121,10 @@ class Connection {
     await new Promise((resolve, reject) => {
       connection.socket.onopen = resolve;
       connection.socket.onerror = () => reject(new Error('the browser refused the connection'));
-      setTimeout(() => reject(new Error('the browser did not open the connection')),
-          seconds * 1000).unref();
+      setTimeout(() => {
+        reject(new Error('the browser did not open the connection'));
+        if (connection.socket.readyState === WebSocket.CONNECTING) connection.socket.close();
+      }, seconds * 1000).unref();
     });
     connection.socket.onclose = () => {
       for (const { reject } of [...connection.pending.values(), ...connection.waiters]) {
@@ -242,6 +244,7 @@ const run = async (values, positionals) => {
   const page = async () => open((await tab()).webSocketDebuggerUrl);
   const start = () => adb('shell', `am start -n ${kPackage}/com.google.android.apps.chrome.Main`);
   // A page behind another screen is not drawn, so taps, keys and screenshots would wait forever.
+  // shortcut: shows the main window, not a Custom Tab; find the tab's window if that is needed.
   const pageOnScreen = async () => {
     const connection = await page();
     const top = await adb('shell', 'dumpsys activity activities | grep -m1 topResumedActivity');
