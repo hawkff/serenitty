@@ -121,6 +121,8 @@ class Connection {
     await new Promise((resolve, reject) => {
       connection.socket.onopen = resolve;
       connection.socket.onerror = () => reject(new Error('the browser refused the connection'));
+      setTimeout(() => reject(new Error('the browser did not open the connection')),
+          seconds * 1000).unref();
     });
     connection.socket.onclose = () => {
       for (const { reject } of [...connection.pending.values(), ...connection.waiters]) {
@@ -181,7 +183,8 @@ const run = async (values, positionals) => {
         { maxBuffer: 64 * 1024 * 1024 });
     return stdout;
   };
-  const get = async url => (await fetch(url, { redirect: 'error' })).json();
+  const get = async url => (await fetch(url,
+      { redirect: 'error', signal: AbortSignal.timeout(values.timeout * 1000) })).json();
   const cleanups = [];
   const connections = [];
   for (const signal of ['SIGINT', 'SIGTERM']) {
@@ -242,7 +245,7 @@ const run = async (values, positionals) => {
   const pageOnScreen = async () => {
     const connection = await page();
     const top = await adb('shell', 'dumpsys activity activities | grep -m1 topResumedActivity');
-    if (!top.includes(`${kPackage}/`) || top.includes('SettingsActivity')) {
+    if (!top.includes(`${kPackage}/`) || !/\.(Main|ChromeTabbedActivity)\b/.test(top)) {
       await start();
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
