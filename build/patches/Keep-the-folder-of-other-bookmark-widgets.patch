@@ -1,0 +1,49 @@
+From: hawkff <109485367+hawkff@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 05:34:01 -0500
+Subject: Keep the folder of other bookmark widgets when one is removed
+
+Each bookmark widget remembers the folder it shows. Removing a widget, or
+the last one, cleared the saved folder of every widget that was still on
+the home screen: the cleanup for widgets that had missed their removal
+asked for the widgets that exist and deleted those. The others then went
+back to the default folder. Delete only the state of the removed widget.
+
+License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
+---
+ .../bookmarkswidget/BookmarkWidgetProvider.java  | 16 ----------------
+ 1 file changed, 16 deletions(-)
+
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProvider.java b/chrome/android/java/src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProvider.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProvider.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProvider.java
+@@ -76,13 +76,6 @@ public class BookmarkWidgetProvider extends AppWidgetProvider {
+         for (int widgetId : appWidgetIds) {
+             BookmarkWidgetServiceImpl.deleteWidgetState(widgetId);
+         }
+-        removeOrphanedStates(context);
+-    }
+-
+-    @Override
+-    public void onDisabled(Context context) {
+-        super.onDisabled(context);
+-        removeOrphanedStates(context);
+     }
+ 
+     /** Refreshes all Chrome Bookmark widgets. */
+@@ -102,15 +95,6 @@ public class BookmarkWidgetProvider extends AppWidgetProvider {
+         return context.getPackageName() + ACTION_BOOKMARK_APPWIDGET_UPDATE_SUFFIX;
+     }
+ 
+-    /** Checks for any states that may have not received onDeleted. */
+-    private void removeOrphanedStates(Context context) {
+-        AppWidgetManager wm = AppWidgetManager.getInstance(context);
+-        int[] ids = wm.getAppWidgetIds(getComponentName(context));
+-        for (int id : ids) {
+-            BookmarkWidgetServiceImpl.deleteWidgetState(id);
+-        }
+-    }
+-
+     private void performUpdate(
+             Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+         for (int appWidgetId : appWidgetIds) {
+--

@@ -1,0 +1,223 @@
+From: hawkff <109485367+hawkff@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 05:40:24 -0500
+Subject: Group the settings page and make its cards visible
+
+Turns on Chromium's grouped settings page: rows in cards by topic, each
+with an icon, and a line that says what the larger pages contain. Site
+settings stays on the main page. Ad blocking, User agent and User scripts
+get a place in the groups and an icon.
+
+Settings pages draw rows in cards, but a black theme and some system
+palettes give the card and the page the same color, so the cards could not
+be seen. Where the two are that close, draw the card one step above the
+page.
+
+Rewords the summaries of the main page, the referrer choices and the
+browser's own navigation gesture in plain words.
+
+License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
+---
+ .../browser/settings/SettingsIaArmHelper.java | 11 +++++++++-
+ .../browser/settings/SettingsIconFactory.java |  9 ++++++++
+ .../browser/flags/ChromeFeatureList.java      |  6 ++---
+ .../strings/android_chrome_strings.grd        | 22 +++++++++----------
+ .../Use-browser-navigation-handler.grdp       |  4 ++--
+ .../browser_ui/styles/SemanticColorUtils.java | 14 ++++++++++--
+ .../Group-the-settings-page.inc               |  1 +
+ 7 files changed, 48 insertions(+), 19 deletions(-)
+ create mode 100644 cromite_flags/chrome/browser/flags/android/chrome_feature_list_cc/Group-the-settings-page.inc
+
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsIaArmHelper.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsIaArmHelper.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsIaArmHelper.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsIaArmHelper.java
+@@ -36,6 +36,12 @@ public final class SettingsIaArmHelper {
+         String DIRECTION_3 = "direction_3";
+     }
+ 
++    /** Rows of this browser in main_preferences.xml. */
++    static final String PREF_AD_BLOCKING = "eyeo_adblock";
++
++    static final String PREF_USER_AGENT = "useragent_settings";
++    static final String PREF_USER_SCRIPTS = "userscripts_settings";
++
+     static final String GROUP_USER_AND_ACCOUNT = "user_and_account";
+     static final String GROUP_SAFETY_AND_PROTECTION = "safety_and_protection";
+     static final String GROUP_PERSONALIZATION = "personalization";
+@@ -104,8 +110,9 @@ public final class SettingsIaArmHelper {
+                         R.string.prefs_group_safety_and_protection,
+                         withoutNested(
+                                 nestedInPrivacy,
+-                                MainSettings.PREF_AUTOFILL_AND_PASSWORDS,
+                                 MainSettings.PREF_PRIVACY,
++                                PREF_AD_BLOCKING,
++                                MainSettings.PREF_AUTOFILL_AND_PASSWORDS,
+                                 MainSettings.PREF_CONTENT_SETTINGS,
+                                 MainSettings.PREF_SAFETY_HUB)),
+                 new Group(
+@@ -130,6 +137,8 @@ public final class SettingsIaArmHelper {
+                                 MainSettings.PREF_LANGUAGES,
+                                 MainSettings.PREF_DOWNLOADS,
+                                 MainSettings.PREF_ACCESSIBILITY,
++                                PREF_USER_SCRIPTS,
++                                PREF_USER_AGENT,
+                                 MainSettings.PREF_DEVELOPER,
+                                 MainSettings.PREF_ABOUT_CHROME)));
+     }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsIconFactory.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsIconFactory.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsIconFactory.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsIconFactory.java
+@@ -103,6 +103,15 @@ public final class SettingsIconFactory {
+                             MainSettings.PREF_ABOUT_CHROME,
+                             new RowIcon(
+                                     R.drawable.settings_chrome_product_24dp, IconColor.NEUTRAL)),
++                    Map.entry(
++                            SettingsIaArmHelper.PREF_AD_BLOCKING,
++                            new RowIcon(R.drawable.ic_block, IconColor.PINK)),
++                    Map.entry(
++                            SettingsIaArmHelper.PREF_USER_SCRIPTS,
++                            new RowIcon(R.drawable.ic_extension_24dp, IconColor.NEUTRAL)),
++                    Map.entry(
++                            SettingsIaArmHelper.PREF_USER_AGENT,
++                            new RowIcon(R.drawable.ic_desktop_windows, IconColor.NEUTRAL)),
+                     // TODO(crbug.com/581503964): Replace these placeholder glyphs and colors once
+                     // the design covers these rows.
+                     Map.entry(
+diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
+--- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
++++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
+@@ -2549,11 +2549,11 @@ public abstract class ChromeFeatureList {
+                     "en");
+ 
+     /**
+-     * Experiment arm selector for {@link #SETTINGS_IA_REORGANIZATION}: "direction_1" (default),
+-     * "direction_2" or "direction_3".
++     * Experiment arm selector for {@link #SETTINGS_IA_REORGANIZATION}: "direction_1",
++     * "direction_2" or "direction_3" (default, keeps site settings on the main page).
+      */
+     public static final StringCachedFeatureParam sSettingsIaReorganizationArm =
+-            newStringCachedFeatureParam(SETTINGS_IA_REORGANIZATION, "arm", "direction_1");
++            newStringCachedFeatureParam(SETTINGS_IA_REORGANIZATION, "arm", "direction_3");
+ 
+     public static final BooleanCachedFeatureParam sShouldConsiderLanguageInOverviewReadability =
+             newBooleanCachedFeatureParam(
+diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+--- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
++++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+@@ -225,16 +225,16 @@ CHAR_LIMIT guidelines:
+         Support
+       </message>
+       <message name="IDS_PREFS_SUMMARY_PRIVACY" desc='One line summary below the "Privacy and security" row on the main settings page, listing what the page contains. "Safety check" is the name of a settings page. [CHAR_LIMIT=50]'>
+-        Browsing data, safety check
++        Cookies, secure DNS, Incognito
+       </message>
+       <message name="IDS_PREFS_SUMMARY_APPEARANCE" desc='One line summary below the "Appearance" row on the main settings page, listing what the page contains. [CHAR_LIMIT=50]'>
+-        Theme, homepage, toolbar shortcut
++        Theme, widgets, launch screen
+       </message>
+       <message name="IDS_PREFS_SUMMARY_TABS" desc='One line summary below the "Tabs" row on the main settings page, listing what the page contains. [CHAR_LIMIT=50]'>
+         Inactive tabs, groups from other devices
+       </message>
+       <message name="IDS_PREFS_SUMMARY_LANGUAGES" desc='One line summary below the "Languages" row on the main settings page, listing what the page contains. [CHAR_LIMIT=50]'>
+-        Preferred languages, translations
++        Preferred languages
+       </message>
+       <message name="IDS_PREFS_SUMMARY_ACCESSIBILITY" desc='One line summary below the "Accessibility" row on the main settings page, listing what the page contains. [CHAR_LIMIT=50]'>
+         Default zoom, captions
+@@ -1375,28 +1375,28 @@ For example, some websites may respond to this request by showing you ads that a
+         The sites you visit, including Google, are responsible for determining how they respond to this request. Depending on the laws in your region, sites may respond by limiting the sale and sharing of your data or its use for personalized ads. <ph name="BEGIN_LINK">&lt;link&gt;</ph>Learn more<ph name="END_LINK">&lt;/link&gt;</ph>
+       </message>
+       <message name="IDS_REFERERS_POLICY_TITLE" desc="Title for 'Enable referers' preference">
+-        HTTP Referer header policy
++        Referrers
+       </message>
+       <message name="IDS_REFERERS_POLICY_SUMMARY" desc="Summary for a section in Settings that controls referer policy.">
+-        Allow to change default HTTP Referer header policy
++        Sites can see which page a link was on
+       </message>
+       <message name="IDS_STANDARD_REFERER_POLICY_TITLE" desc="Title for 'standard referer' preference">
+-        Standard HTTP Referrer header policy
++        Standard
+       </message>
+       <message name="IDS_STANDARD_REFERER_POLICY_SUMMARY" desc="Summary for 'standard referer' preference">
+-        Send only origin if the request is cross-origin
++        Other sites see only the name of the site you came from
+       </message>
+       <message name="IDS_NO_CROSS_ORIGIN_TOP_FRAME_POLICY_TITLE" desc="Title for 'standard referer' preference">
+-        Disable if cross-origin and user begins navigation
++        Hide when you go to another site
+       </message>
+       <message name="IDS_NO_CROSS_ORIGIN_TOP_FRAME_POLICY_SUMMARY" desc="Summary for 'no cross origin referer' preference">
+-        Remove referrer if the navigation is cross-origin and occurs in the top frame otherwise send only origin if the request is cross-origin
++        A site you open doesn’t see where you came from. Images and frames from other sites see only the site name.
+       </message>
+       <message name="IDS_DISABLE_REFERER_POLICY_TITLE" desc="Title for 'disable referer' preference">
+-        Disable all referrers
++        Never send
+       </message>
+       <message name="IDS_DISABLE_REFERER_POLICY_SUMMARY" desc="Summary for 'disable referer' preference">
+-        Disable all referrers, may break navigation
++        No site sees where you came from. Some sites may not work.
+       </message>
+       <message name="IDS_CAN_MAKE_PAYMENT_TITLE" desc="Title for preference to allow websites to know whether you have payment methods available through PaymentRequest.CanMakePayment interface">
+         Access payment methods
+diff --git a/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Use-browser-navigation-handler.grdp b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Use-browser-navigation-handler.grdp
+--- a/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Use-browser-navigation-handler.grdp
++++ b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Use-browser-navigation-handler.grdp
+@@ -4,9 +4,9 @@
+         Navigation gestures
+     </message>
+     <message name="IDS_USE_BROWSER_NAVIGATION_HANDLER_TITLE" desc="">
+-        Disable system gestures for web browsing
++        Swipe for back and forward in pages
+     </message>
+     <message name="IDS_USE_BROWSER_NAVIGATION_HANDLER_SUMMARY" desc="">
+-        Forces activation of the old page navigation mode
++        On a web page, swipe in from either edge to go back, or further from the forward edge to go forward. Replaces the system’s back gesture there.
+     </message>
+ </grit-part>
+diff --git a/components/browser_ui/styles/android/java/src/org/chromium/components/browser_ui/styles/SemanticColorUtils.java b/components/browser_ui/styles/android/java/src/org/chromium/components/browser_ui/styles/SemanticColorUtils.java
+--- a/components/browser_ui/styles/android/java/src/org/chromium/components/browser_ui/styles/SemanticColorUtils.java
++++ b/components/browser_ui/styles/android/java/src/org/chromium/components/browser_ui/styles/SemanticColorUtils.java
+@@ -10,6 +10,7 @@ import android.content.res.ColorStateList;
+ import androidx.annotation.AttrRes;
+ import androidx.annotation.ColorInt;
+ import androidx.core.content.ContextCompat;
++import androidx.core.graphics.ColorUtils;
+ 
+ import com.google.android.material.color.MaterialColors;
+ 
+@@ -25,6 +26,9 @@ import org.chromium.build.annotations.Nullable;
+ public class SemanticColorUtils {
+     private static final String TAG = "SemanticColorUtils";
+ 
++    private static final double MIN_SETTINGS_CARD_CONTRAST = 1.05;
++    private static final float SETTINGS_CARD_OVERLAY = 0.08f;
++
+     private static @ColorInt @Nullable Integer sDefaultIconColorSecondaryForTesting;
+     private static @ColorInt @Nullable Integer sDefaultBgColorForTesting;
+     private static @ColorInt @Nullable Integer sDividerLineBgColorForTesting;
+@@ -150,9 +154,15 @@ public class SemanticColorUtils {
+         return resolve(R.attr.colorSurfaceContainerHigh, context);
+     }
+ 
+-    /** Returns the semantic color value that corresponds to settings_container_background_color. */
++    /**
++     * Returns the color of the cards on settings pages: settings_container_background_color, or a
++     * step above the page where a dark or black palette gives both the same color.
++     */
+     public static @ColorInt int getSettingsContainerBackgroundColor(Context context) {
+-        return getColorSurfaceBright(context);
++        int card = getColorSurfaceBright(context);
++        int page = getSettingsBackgroundColor(context);
++        if (ColorUtils.calculateContrast(card, page) >= MIN_SETTINGS_CARD_CONTRAST) return card;
++        return MaterialColors.layer(page, getDefaultTextColor(context), SETTINGS_CARD_OVERLAY);
+     }
+ 
+     /** Returns the surface color value of the conceptual toolbar_background_primary. */
+diff --git a/cromite_flags/chrome/browser/flags/android/chrome_feature_list_cc/Group-the-settings-page.inc b/cromite_flags/chrome/browser/flags/android/chrome_feature_list_cc/Group-the-settings-page.inc
+new file mode 100644
+--- /dev/null
++++ b/cromite_flags/chrome/browser/flags/android/chrome_feature_list_cc/Group-the-settings-page.inc
+@@ -0,0 +1 @@
++SET_CROMITE_FEATURE_ENABLED(kSettingsIaReorganization);
+--

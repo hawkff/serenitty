@@ -1,0 +1,840 @@
+From: hawkff <109485367+hawkff@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 05:39:32 -0500
+Subject: Show the logo on the start screen, optionally animated
+
+The start screen shows no icon, so that the browser appears as soon as its
+first frame is ready. Appearance > Launch screen now has a switch to show
+the logo there, off by default. A second setting, also off by default,
+animates the logo: its lines draw themselves, its blades turn once, or its
+cursor blinks.
+
+The logo is a vector with colors for light and dark start screens. Without
+an animation the start screen leaves with the first frame, as before. With
+one, it stays until the animation has played once, 900 ms at most from its
+start, while the browser loads behind it. When animations are turned off in
+the system, the logo stands still and nothing waits.
+
+Android 13 and later let an app choose its start screen; older versions do
+not show the settings.
+
+License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
+---
+ chrome/android/aapt2.config                   |   8 +
+ .../java/res/xml/appearance_preferences.xml   |  21 ++
+ .../chrome/browser/ChromeTabbedActivity.java  |   2 +
+ .../settings/AppearanceSettingsFragment.java  |  53 +++++
+ .../browser/night_mode/NightModeUtils.java    | 113 ++++++++++-
+ .../Show-the-logo-on-the-start-screen.grdp    |  27 +++
+ components/browser_ui/theme/android/BUILD.gn  |   4 +
+ .../java/res/drawable/start_screen_logo.xml   |  90 +++++++++
+ .../res/drawable/start_screen_logo_blink.xml  |  57 ++++++
+ .../res/drawable/start_screen_logo_draw.xml   | 185 ++++++++++++++++++
+ .../res/drawable/start_screen_logo_spin.xml   |  25 +++
+ .../android/java/res/values-night/colors.xml  |   3 +
+ .../theme/android/java/res/values/colors.xml  |   4 +
+ .../android/templates/res/values/themes.xml   |  13 ++
+ 14 files changed, 597 insertions(+), 8 deletions(-)
+ create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Show-the-logo-on-the-start-screen.grdp
+ create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo.xml
+ create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo_blink.xml
+ create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo_draw.xml
+ create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo_spin.xml
+
+diff --git a/chrome/android/aapt2.config b/chrome/android/aapt2.config
+--- a/chrome/android/aapt2.config
++++ b/chrome/android/aapt2.config
+@@ -25,3 +25,11 @@ drawable/topic_taxonomy_1_id_57#no_collapse
+ drawable/topic_taxonomy_1_id_86#no_collapse
+ dimen/automotive_ui_scale_factor#no_collapse
+ style/Theme.BrowserUI.StartScreen.DayBlack#no_collapse
++style/Theme.BrowserUI.StartScreen.Logo#no_collapse
++style/Theme.BrowserUI.StartScreen.Logo.Draw#no_collapse
++style/Theme.BrowserUI.StartScreen.Logo.Spin#no_collapse
++style/Theme.BrowserUI.StartScreen.Logo.Blink#no_collapse
++style/Theme.BrowserUI.StartScreen.DayBlack.Logo#no_collapse
++style/Theme.BrowserUI.StartScreen.DayBlack.Logo.Draw#no_collapse
++style/Theme.BrowserUI.StartScreen.DayBlack.Logo.Spin#no_collapse
++style/Theme.BrowserUI.StartScreen.DayBlack.Logo.Blink#no_collapse
+diff --git a/chrome/android/java/res/xml/appearance_preferences.xml b/chrome/android/java/res/xml/appearance_preferences.xml
+--- a/chrome/android/java/res/xml/appearance_preferences.xml
++++ b/chrome/android/java/res/xml/appearance_preferences.xml
+@@ -88,6 +88,27 @@ exclusive options. -->
+         android:summary="@string/widget_settings_summary"
+         android:title="@string/widget_settings_title" />
+ 
++    <PreferenceCategory
++        android:order="10"
++        android:key="launch_screen_section"
++        android:title="@string/launch_screen_section" />
++
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:order="11"
++        android:key="launch_logo"
++        android:defaultValue="false"
++        android:persistent="true"
++        android:summary="@string/launch_logo_summary"
++        android:title="@string/launch_logo_title" />
++
++    <org.chromium.components.browser_ui.settings.ChromeBaseListPreference
++        android:order="12"
++        android:key="launch_logo_animation"
++        android:defaultValue="none"
++        android:dependency="launch_logo"
++        android:persistent="true"
++        android:title="@string/launch_logo_animation_title" />
++
+     <PreferenceCategory
+         android:order="20"
+         android:key="customize_selecton_popup_section"
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -124,6 +124,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
+ import org.chromium.chrome.browser.bookmarks.BookmarkOpenerImpl;
+ import org.chromium.chrome.browser.bookmarks.BookmarkPane;
+ import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
++import org.chromium.chrome.browser.night_mode.NightModeUtils;
+ import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
+ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
+@@ -3587,6 +3588,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     @Override
+     public void performPreInflationStartup() {
+         super.performPreInflationStartup();
++        NightModeUtils.finishLaunchAnimation(this);
+ 
+         if (isMainIntentLaunchPreOnResume()) {
+             StartupLatencyInjector startupLatencyInjector = new StartupLatencyInjector();
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
+@@ -4,11 +4,13 @@
+ 
+ package org.chromium.chrome.browser.appearance.settings;
+ 
++import android.app.Activity;
+ import android.content.Context;
+ import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
+ import android.os.Bundle;
+ 
+ import androidx.annotation.StringRes;
++import androidx.preference.ListPreference;
+ import androidx.preference.Preference;
+ 
+ import org.chromium.base.Callback;
+@@ -18,6 +20,8 @@ import org.chromium.base.metrics.RecordUserAction;
+ import org.chromium.base.supplier.MonotonicObservableSupplier;
+ import org.chromium.base.supplier.ObservableSuppliers;
+ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+@@ -63,6 +67,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
+     public static final String PREF_TOOLBAR_SHORTCUT = "toolbar_shortcut";
+     public static final String PREF_UI_THEME = "ui_theme";
+     public static final String PREF_TAB_POSITION = "tab_position";
++    private static final String PREF_LAUNCH_SCREEN_SECTION = "launch_screen_section";
+ 
+     private static final String USER_ACTION_BOTTOM_BAR_ENABLED = "Settings.BottomBar.Enabled";
+     private static final String USER_ACTION_BOTTOM_BAR_DISABLED = "Settings.BottomBar.Disabled";
+@@ -97,6 +102,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
+         initGlicBottomBarButtonPref();
+         initHomepagePref();
+         initTabPositionPref();
++        initLaunchLogoPrefs();
+     }
+ 
+     @Override
+@@ -476,6 +482,46 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
+         }
+     }
+ 
++    /** Sets up the rows for the logo on the start screen, or removes them where it can't change. */
++    private void initLaunchLogoPrefs() {
++        if (!NightModeUtils.canChangeStartScreen()) {
++            // The dependent row goes first: it looks its switch up when it leaves the page.
++            removePreference(NightModeUtils.PREF_LAUNCH_LOGO_ANIMATION);
++            removePreference(NightModeUtils.PREF_LAUNCH_LOGO);
++            removePreference(PREF_LAUNCH_SCREEN_SECTION);
++            return;
++        }
++        ListPreference animation = findPreference(NightModeUtils.PREF_LAUNCH_LOGO_ANIMATION);
++        animation.setEntries(
++                new String[] {
++                    getString(R.string.launch_logo_animation_none),
++                    getString(R.string.launch_logo_animation_draw),
++                    getString(R.string.launch_logo_animation_spin),
++                    getString(R.string.launch_logo_animation_blink)
++                });
++        animation.setEntryValues(
++                new String[] {
++                    NightModeUtils.LAUNCH_ANIMATION_NONE,
++                    NightModeUtils.LAUNCH_ANIMATION_DRAW,
++                    NightModeUtils.LAUNCH_ANIMATION_SPIN,
++                    NightModeUtils.LAUNCH_ANIMATION_BLINK
++                });
++        animation.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
++
++        // The new value is saved after the listener returns.
++        Preference.OnPreferenceChangeListener updateStartScreen =
++                (_, _) -> {
++                    Activity activity = requireActivity();
++                    PostTask.postTask(
++                            TaskTraits.UI_DEFAULT,
++                            () -> NightModeUtils.updateStartScreenTheme(activity));
++                    return true;
++                };
++        findPreference(NightModeUtils.PREF_LAUNCH_LOGO)
++                .setOnPreferenceChangeListener(updateStartScreen);
++        animation.setOnPreferenceChangeListener(updateStartScreen);
++    }
++
+     private void updateUiThemePref() {
+         findPreference(PREF_UI_THEME)
+                 .setSummary(
+@@ -622,6 +668,13 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
+                         indexData.removeEntryForKey(prefFragment, PREF_TAB_POSITION);
+                     }
+ 
++                    if (!NightModeUtils.canChangeStartScreen()) {
++                        indexData.removeEntryForKey(
++                                prefFragment, NightModeUtils.PREF_LAUNCH_LOGO);
++                        indexData.removeEntryForKey(
++                                prefFragment, NightModeUtils.PREF_LAUNCH_LOGO_ANIMATION);
++                    }
++
+                     if (!BottomBarConfigUtils.shouldShowSettingsToggle(context)) {
+                         indexData.removeEntryForKey(prefFragment, PREF_BOTTOM_BAR_SWITCH);
+                     }
+diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
+--- a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
++++ b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
+@@ -6,8 +6,10 @@ package org.chromium.chrome.browser.night_mode;
+ 
+ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_THEME_SETTING;
+ 
++import android.animation.ValueAnimator;
+ import android.app.Activity;
+ import android.content.Context;
++import android.content.SharedPreferences;
+ import android.content.res.Configuration;
+ import android.content.res.Resources;
+ import android.os.Build;
+@@ -18,16 +20,37 @@ import androidx.annotation.StyleRes;
+ import org.jni_zero.CalledByNative;
+ import org.jni_zero.JNINamespace;
+ 
++import org.chromium.base.ContextUtils;
+ import org.chromium.base.ResettersForTesting;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ import org.chromium.components.browser_ui.styles.ChromeColors;
+ 
++import java.time.Duration;
++import java.time.Instant;
++
+ /** Helper methods for supporting night mode. */
+ @JNINamespace("night_mode")
+ @NullMarked
+ public class NightModeUtils {
++    /** App SharedPreferences keys written by the Appearance settings page. */
++    public static final String PREF_LAUNCH_LOGO = "launch_logo";
++
++    public static final String PREF_LAUNCH_LOGO_ANIMATION = "launch_logo_animation";
++
++    /** Values of {@link #PREF_LAUNCH_LOGO_ANIMATION}. */
++    public static final String LAUNCH_ANIMATION_NONE = "none";
++
++    public static final String LAUNCH_ANIMATION_DRAW = "draw";
++    public static final String LAUNCH_ANIMATION_SPIN = "spin";
++    public static final String LAUNCH_ANIMATION_BLINK = "blink";
++
++    /** The longest time an animation can hold the start screen, whatever the system reports. */
++    private static final int MAX_LAUNCH_ANIMATION_MS = 1000;
++
++    private static final int LAUNCH_LOGO_FADE_MS = 150;
++
+     /**
+      * Name of the start screen theme last passed to Android by this process, empty for the
+      * manifest theme. Android has no public getter, and this process is the only writer.
+@@ -141,18 +164,15 @@ public class NightModeUtils {
+     /**
+      * Sets the theme of the start screen that Android 13 and later show when the browser starts
+      * without a running activity. With AMOLED black on, it is light by day and black at night;
+-     * otherwise it is the theme in the manifest. Both follow the system's dark mode, not the
+-     * browser's theme setting: Android keeps one such theme for the whole app, and custom tabs
+-     * follow the system's dark mode as well.
++     * otherwise it is the theme in the manifest. The logo is on it only if the user turned it on.
++     * All of them follow the system's dark mode, not the browser's theme setting: Android keeps one
++     * such theme for the whole app, and custom tabs follow the system's dark mode as well.
+      *
+      * @param activity Any running activity of the browser.
+      */
+     public static void updateStartScreenTheme(Activity activity) {
+-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+-        @StyleRes int theme =
+-                ChromeColors.isAmoledBlackEnabled()
+-                        ? R.style.Theme_BrowserUI_StartScreen_DayBlack
+-                        : Resources.ID_NULL;
++        if (!canChangeStartScreen()) return;
++        @StyleRes int theme = getStartScreenTheme();
+         // Android stores the theme by name. Each call goes to the system's package service, so
+         // call it once per process and then only when the theme changes.
+         String name =
+@@ -162,6 +182,83 @@ public class NightModeUtils {
+         sStartScreenThemeName = name;
+     }
+ 
++    /** Whether this Android version lets the browser choose its start screen. */
++    public static boolean canChangeStartScreen() {
++        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
++    }
++
++    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
++    private static String getLaunchAnimation() {
++        SharedPreferences prefs = ContextUtils.getAppSharedPreferences();
++        return prefs.getString(PREF_LAUNCH_LOGO_ANIMATION, LAUNCH_ANIMATION_NONE);
++    }
++
++    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
++    private static boolean isLaunchLogoEnabled() {
++        return ContextUtils.getAppSharedPreferences().getBoolean(PREF_LAUNCH_LOGO, false);
++    }
++
++    private static @StyleRes int getStartScreenTheme() {
++        boolean amoled = ChromeColors.isAmoledBlackEnabled();
++        if (!isLaunchLogoEnabled()) {
++            return amoled ? R.style.Theme_BrowserUI_StartScreen_DayBlack : Resources.ID_NULL;
++        }
++        return switch (getLaunchAnimation()) {
++            case LAUNCH_ANIMATION_DRAW ->
++                    amoled
++                            ? R.style.Theme_BrowserUI_StartScreen_DayBlack_Logo_Draw
++                            : R.style.Theme_BrowserUI_StartScreen_Logo_Draw;
++            case LAUNCH_ANIMATION_SPIN ->
++                    amoled
++                            ? R.style.Theme_BrowserUI_StartScreen_DayBlack_Logo_Spin
++                            : R.style.Theme_BrowserUI_StartScreen_Logo_Spin;
++            case LAUNCH_ANIMATION_BLINK ->
++                    amoled
++                            ? R.style.Theme_BrowserUI_StartScreen_DayBlack_Logo_Blink
++                            : R.style.Theme_BrowserUI_StartScreen_Logo_Blink;
++            default ->
++                    amoled
++                            ? R.style.Theme_BrowserUI_StartScreen_DayBlack_Logo
++                            : R.style.Theme_BrowserUI_StartScreen_Logo;
++        };
++    }
++
++    /**
++     * Keeps the start screen until its logo animation has played once, then fades it out. The
++     * browser goes on loading behind it. Does nothing unless the user turned an animation on, so
++     * that the start screen otherwise leaves with the first frame.
++     *
++     * @param activity The activity that is starting, before its first frame.
++     */
++    public static void finishLaunchAnimation(Activity activity) {
++        if (!canChangeStartScreen()
++                || !isLaunchLogoEnabled()
++                || LAUNCH_ANIMATION_NONE.equals(getLaunchAnimation())) {
++            return;
++        }
++        activity.getSplashScreen()
++                .setOnExitAnimationListener(
++                        view -> {
++                            Instant start = view.getIconAnimationStart();
++                            Duration duration = view.getIconAnimationDuration();
++                            long left = 0;
++                            // Without system animations the logo is complete from the start.
++                            if (start != null
++                                    && duration != null
++                                    && ValueAnimator.areAnimatorsEnabled()) {
++                                left =
++                                        Duration.between(Instant.now(), start.plus(duration))
++                                                .toMillis();
++                            }
++                            view.animate()
++                                    .alpha(0f)
++                                    .setStartDelay(
++                                            Math.max(0, Math.min(left, MAX_LAUNCH_ANIMATION_MS)))
++                                    .setDuration(LAUNCH_LOGO_FADE_MS)
++                                    .withEndAction(view::remove);
++                        });
++    }
++
+     /**
+      * Returns the title to display for the given theme.
+      *
+diff --git a/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Show-the-logo-on-the-start-screen.grdp b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Show-the-logo-on-the-start-screen.grdp
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Show-the-logo-on-the-start-screen.grdp
+@@ -0,0 +1,27 @@
++<?xml version="1.0" encoding="utf-8"?>
++<grit-part>
++    <message name="IDS_LAUNCH_SCREEN_SECTION" desc="Header on the Appearance settings page for what is shown while the browser starts.">
++        Launch screen
++    </message>
++    <message name="IDS_LAUNCH_LOGO_TITLE" desc="Title of the switch that shows the browser's logo while it starts.">
++        Show the logo at launch
++    </message>
++    <message name="IDS_LAUNCH_LOGO_SUMMARY" desc="Summary of the switch that shows the browser's logo while it starts.">
++        When off, a plain screen shows until the browser is ready
++    </message>
++    <message name="IDS_LAUNCH_LOGO_ANIMATION_TITLE" desc="Title of the row that chooses how the logo moves while the browser starts.">
++        Logo animation
++    </message>
++    <message name="IDS_LAUNCH_LOGO_ANIMATION_NONE" desc="Option for the logo animation: the logo stands still.">
++        None
++    </message>
++    <message name="IDS_LAUNCH_LOGO_ANIMATION_DRAW" desc="Option for the logo animation: the lines of the logo draw themselves.">
++        Draw
++    </message>
++    <message name="IDS_LAUNCH_LOGO_ANIMATION_SPIN" desc="Option for the logo animation: the blades of the logo turn once.">
++        Spin
++    </message>
++    <message name="IDS_LAUNCH_LOGO_ANIMATION_BLINK" desc="Option for the logo animation: the text cursor in the logo blinks.">
++        Blinking cursor
++    </message>
++</grit-part>
+diff --git a/components/browser_ui/theme/android/BUILD.gn b/components/browser_ui/theme/android/BUILD.gn
+--- a/components/browser_ui/theme/android/BUILD.gn
++++ b/components/browser_ui/theme/android/BUILD.gn
+@@ -11,6 +11,10 @@ jinja_template_resources("theme_template_resources") {
+ 
+ android_resources("java_resources") {
+   sources = [
++    "java/res/drawable/start_screen_logo.xml",
++    "java/res/drawable/start_screen_logo_blink.xml",
++    "java/res/drawable/start_screen_logo_draw.xml",
++    "java/res/drawable/start_screen_logo_spin.xml",
+     "java/res/values-night/colors.xml",
+     "java/res/values-night/themes.xml",
+     "java/res/values/attrs.xml",
+diff --git a/components/browser_ui/theme/android/java/res/drawable/start_screen_logo.xml b/components/browser_ui/theme/android/java/res/drawable/start_screen_logo.xml
+new file mode 100644
+--- /dev/null
++++ b/components/browser_ui/theme/android/java/res/drawable/start_screen_logo.xml
+@@ -0,0 +1,90 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Chromium Authors
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++
++<!-- The browser's mark for the start screen. Android shows the middle 192 dp circle of it. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="288dp"
++    android:height="288dp"
++    android:viewportWidth="288"
++    android:viewportHeight="288">
++    <group android:name="frame">
++        <path
++            android:name="frame_0"
++            android:pathData="M221.64,107.02 A86.00,86.00 0 0 1 150.79,229.73"
++            android:strokeColor="@color/start_screen_logo_frame"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="3.10" />
++        <path
++            android:name="frame_1"
++            android:pathData="M137.21,229.73 A86.00,86.00 0 0 1 66.36,107.02"
++            android:strokeColor="@color/start_screen_logo_frame"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="3.10" />
++        <path
++            android:name="frame_2"
++            android:pathData="M73.15,95.25 A86.00,86.00 0 0 1 214.85,95.25"
++            android:strokeColor="@color/start_screen_logo_frame"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="3.10" />
++        <path
++            android:name="frame_3"
++            android:pathData="M213.56,111.05 A76.97,76.97 0 0 1 150.24,220.72"
++            android:strokeColor="@color/start_screen_logo_frame"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="3.10" />
++        <path
++            android:name="frame_4"
++            android:pathData="M137.76,220.72 A76.97,76.97 0 0 1 74.44,111.05"
++            android:strokeColor="@color/start_screen_logo_frame"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="3.10" />
++        <path
++            android:name="frame_5"
++            android:pathData="M80.68,100.24 A76.97,76.97 0 0 1 207.32,100.24"
++            android:strokeColor="@color/start_screen_logo_frame"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="3.10" />
++    </group>
++    <group
++        android:name="blades"
++        android:pivotX="144"
++        android:pivotY="144">
++        <path
++            android:name="blade_shapes"
++            android:fillColor="@color/start_screen_logo_bright"
++            android:pathData="M208.18,101.52 C205.88,100.12 199.02,95.38 194.36,93.14 C189.70,90.89 184.89,89.25 180.23,88.05 C175.58,86.86 170.90,86.23 166.44,85.98 C161.98,85.73 157.59,86.00 153.46,86.56 C149.34,87.13 145.37,88.13 141.68,89.37 C137.99,90.61 134.52,92.22 131.34,94.00 C128.15,95.78 125.21,97.85 122.56,100.04 C119.90,102.22 117.52,104.64 115.41,107.12 C113.29,109.60 111.45,112.25 109.87,114.93 C108.29,117.61 106.99,120.40 105.92,123.20 C104.86,126.00 104.06,128.88 103.50,131.73 C102.94,134.58 102.63,137.47 102.56,140.32 C102.49,143.17 102.66,146.03 103.07,148.82 C103.48,151.61 104.69,155.67 105.02,157.04 C104.71,155.67 103.50,151.59 103.17,148.81 C102.85,146.03 102.81,143.15 103.05,140.37 C103.30,137.58 103.85,134.76 104.66,132.08 C105.47,129.40 106.58,126.75 107.92,124.29 C109.26,121.84 110.89,119.47 112.71,117.34 C114.52,115.21 116.64,113.30 118.81,111.51 C120.99,109.72 123.36,108.29 125.75,106.59 C128.15,104.88 130.48,102.93 133.19,101.31 C135.89,99.69 138.82,98.17 142.00,96.89 C145.19,95.61 148.61,94.46 152.30,93.66 C155.98,92.85 159.92,92.23 164.09,92.04 C168.26,91.86 172.70,91.94 177.32,92.55 C181.94,93.17 186.66,94.22 191.81,95.71 C196.95,97.21 205.45,100.55 208.18,101.52 Z M148.70,220.83 C151.06,219.53 158.60,215.96 162.87,213.04 C167.14,210.13 170.98,206.79 174.34,203.35 C177.69,199.92 180.58,196.18 183.03,192.44 C185.47,188.70 187.44,184.77 189.01,180.92 C190.58,177.06 191.70,173.12 192.47,169.31 C193.24,165.49 193.58,161.68 193.63,158.03 C193.69,154.38 193.36,150.80 192.79,147.41 C192.23,144.02 191.33,140.75 190.24,137.68 C189.15,134.61 187.77,131.69 186.24,128.98 C184.71,126.27 182.94,123.74 181.05,121.42 C179.16,119.10 177.07,116.97 174.88,115.06 C172.69,113.15 170.34,111.44 167.91,109.95 C165.47,108.46 162.91,107.18 160.29,106.14 C157.68,105.10 153.55,104.12 152.20,103.72 C153.54,104.14 157.68,105.13 160.25,106.24 C162.82,107.35 165.33,108.75 167.62,110.36 C169.91,111.96 172.08,113.85 173.99,115.89 C175.91,117.93 177.65,120.22 179.10,122.61 C180.56,125.00 181.80,127.59 182.73,130.23 C183.67,132.87 184.26,135.65 184.73,138.43 C185.19,141.21 185.25,143.98 185.53,146.90 C185.80,149.83 186.33,152.83 186.38,155.98 C186.42,159.13 186.29,162.43 185.80,165.82 C185.31,169.22 184.59,172.76 183.45,176.36 C182.31,179.95 180.88,183.68 178.95,187.38 C177.02,191.08 174.73,194.88 171.89,198.58 C169.05,202.27 165.78,205.84 161.91,209.55 C158.05,213.25 150.90,218.95 148.70,220.83 Z M75.12,109.66 C75.06,112.35 74.39,120.66 74.77,125.82 C75.16,130.98 76.14,135.97 77.43,140.59 C78.73,145.22 80.52,149.59 82.54,153.58 C84.55,157.57 86.97,161.23 89.52,164.52 C92.08,167.81 94.93,170.75 97.85,173.32 C100.77,175.89 103.90,178.10 107.03,179.97 C110.16,181.84 113.43,183.34 116.65,184.55 C119.87,185.76 123.15,186.61 126.36,187.20 C129.56,187.79 132.77,188.06 135.89,188.09 C139.00,188.12 142.07,187.85 145.03,187.37 C147.98,186.89 150.87,186.15 153.62,185.21 C156.37,184.27 159.03,183.09 161.54,181.73 C164.04,180.37 166.43,178.79 168.64,177.04 C170.85,175.29 173.76,172.21 174.79,171.24 C173.75,172.19 170.82,175.28 168.58,176.95 C166.33,178.63 163.86,180.10 161.33,181.28 C158.79,182.46 156.07,183.39 153.35,184.03 C150.62,184.67 147.77,185.03 144.97,185.10 C142.18,185.16 139.31,184.94 136.56,184.43 C133.81,183.92 131.10,183.04 128.46,182.06 C125.82,181.07 123.39,179.74 120.72,178.51 C118.05,177.29 115.19,176.25 112.44,174.71 C109.68,173.17 106.90,171.41 104.20,169.29 C101.50,167.17 98.79,164.77 96.25,161.99 C93.71,159.20 91.20,156.10 88.96,152.58 C86.71,149.06 84.57,145.17 82.79,140.87 C81.01,136.56 79.56,131.94 78.28,126.74 C77.00,121.54 75.64,112.50 75.12,109.66 Z" />
++    </group>
++    <group android:name="prompt">
++        <path
++            android:name="core"
++            android:pathData="M144.00,102.89 A41.11,41.11 0 1 1 144.00,185.11 A41.11,41.11 0 1 1 144.00,102.89"
++            android:strokeColor="@color/start_screen_logo_bright"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="2.92" />
++        <path
++            android:name="chevron"
++            android:pathData="M121.47,131.79 L136.26,144.00 L121.47,156.21"
++            android:strokeColor="@color/start_screen_logo_bright"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="7.22" />
++        <path
++            android:name="cursor"
++            android:pathData="M146.92,156.21 L166.53,156.21"
++            android:strokeColor="@color/start_screen_logo_cursor"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:strokeWidth="6.88" />
++    </group>
++</vector>
+diff --git a/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_blink.xml b/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_blink.xml
+new file mode 100644
+--- /dev/null
++++ b/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_blink.xml
+@@ -0,0 +1,57 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Chromium Authors
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++
++<!-- The cursor of the prompt blinks twice. 900 ms. -->
++<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:aapt="http://schemas.android.com/aapt"
++    android:drawable="@drawable/start_screen_logo">
++    <target android:name="cursor">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="224"
++                    android:interpolator="@android:interpolator/linear"
++                    android:propertyName="strokeAlpha"
++                    android:valueFrom="1"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++                <objectAnimator
++                    android:duration="224"
++                    android:interpolator="@android:interpolator/linear"
++                    android:propertyName="strokeAlpha"
++                    android:startOffset="225"
++                    android:valueFrom="0"
++                    android:valueTo="0"
++                    android:valueType="floatType" />
++                <objectAnimator
++                    android:duration="224"
++                    android:interpolator="@android:interpolator/linear"
++                    android:propertyName="strokeAlpha"
++                    android:startOffset="450"
++                    android:valueFrom="1"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++                <objectAnimator
++                    android:duration="224"
++                    android:interpolator="@android:interpolator/linear"
++                    android:propertyName="strokeAlpha"
++                    android:startOffset="675"
++                    android:valueFrom="0"
++                    android:valueTo="0"
++                    android:valueType="floatType" />
++                <objectAnimator
++                    android:duration="1"
++                    android:interpolator="@android:interpolator/linear"
++                    android:propertyName="strokeAlpha"
++                    android:startOffset="899"
++                    android:valueFrom="1"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++</animated-vector>
+diff --git a/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_draw.xml b/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_draw.xml
+new file mode 100644
+--- /dev/null
++++ b/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_draw.xml
+@@ -0,0 +1,185 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Chromium Authors
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++
++<!-- The rings draw themselves, the blades turn into place and the prompt is typed. 900 ms. -->
++<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:aapt="http://schemas.android.com/aapt"
++    android:drawable="@drawable/start_screen_logo">
++    <target android:name="frame_0">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="450"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="trimPathEnd"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="frame_1">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="450"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="trimPathEnd"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="frame_2">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="450"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="trimPathEnd"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="frame_3">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="450"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="trimPathEnd"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="frame_4">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="450"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="trimPathEnd"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="frame_5">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="450"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="trimPathEnd"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="blades">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="650"
++                    android:interpolator="@android:interpolator/decelerate_quint"
++                    android:propertyName="rotation"
++                    android:valueFrom="-90"
++                    android:valueTo="0"
++                    android:valueType="floatType" />
++                <objectAnimator
++                    android:duration="650"
++                    android:interpolator="@android:interpolator/decelerate_quint"
++                    android:propertyName="scaleX"
++                    android:valueFrom="0.6"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++                <objectAnimator
++                    android:duration="650"
++                    android:interpolator="@android:interpolator/decelerate_quint"
++                    android:propertyName="scaleY"
++                    android:valueFrom="0.6"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="blade_shapes">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="350"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="fillAlpha"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="core">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="550"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="trimPathEnd"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="chevron">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="500"
++                    android:interpolator="@android:interpolator/linear"
++                    android:propertyName="trimPathEnd"
++                    android:valueFrom="0"
++                    android:valueTo="0"
++                    android:valueType="floatType" />
++                <objectAnimator
++                    android:duration="220"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="trimPathEnd"
++                    android:startOffset="500"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++    <target android:name="cursor">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="780"
++                    android:interpolator="@android:interpolator/linear"
++                    android:propertyName="strokeAlpha"
++                    android:valueFrom="0"
++                    android:valueTo="0"
++                    android:valueType="floatType" />
++                <objectAnimator
++                    android:duration="120"
++                    android:interpolator="@android:interpolator/linear"
++                    android:propertyName="strokeAlpha"
++                    android:startOffset="780"
++                    android:valueFrom="0"
++                    android:valueTo="1"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++</animated-vector>
+diff --git a/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_spin.xml b/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_spin.xml
+new file mode 100644
+--- /dev/null
++++ b/components/browser_ui/theme/android/java/res/drawable/start_screen_logo_spin.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Chromium Authors
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++
++<!-- The blades turn once around the prompt and settle. 900 ms. -->
++<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:aapt="http://schemas.android.com/aapt"
++    android:drawable="@drawable/start_screen_logo">
++    <target android:name="blades">
++        <aapt:attr name="android:animation">
++            <set>
++                <objectAnimator
++                    android:duration="900"
++                    android:interpolator="@android:interpolator/fast_out_slow_in"
++                    android:propertyName="rotation"
++                    android:valueFrom="-360"
++                    android:valueTo="0"
++                    android:valueType="floatType" />
++            </set>
++        </aapt:attr>
++    </target>
++</animated-vector>
+diff --git a/components/browser_ui/theme/android/java/res/values-night/colors.xml b/components/browser_ui/theme/android/java/res/values-night/colors.xml
+--- a/components/browser_ui/theme/android/java/res/values-night/colors.xml
++++ b/components/browser_ui/theme/android/java/res/values-night/colors.xml
+@@ -10,4 +10,7 @@ found in the LICENSE file.
+          on devices that don't support dynamic colors. -->
+     <color name="splash_screen_bg">@color/system_neutral1_900</color>
+     <color name="splash_screen_amoled_bg">@android:color/black</color>
++    <color name="start_screen_logo_bright">#54F274</color>
++    <color name="start_screen_logo_cursor">#E6FFEC</color>
++    <color name="start_screen_logo_frame">#1C8C36</color>
+ </resources>
+diff --git a/components/browser_ui/theme/android/java/res/values/colors.xml b/components/browser_ui/theme/android/java/res/values/colors.xml
+--- a/components/browser_ui/theme/android/java/res/values/colors.xml
++++ b/components/browser_ui/theme/android/java/res/values/colors.xml
+@@ -11,4 +11,8 @@ found in the LICENSE file.
+     <color name="splash_screen_bg">@color/system_neutral1_10</color>
+     <!-- The start screen with AMOLED black on: as above by day, black at night. -->
+     <color name="splash_screen_amoled_bg">@color/splash_screen_bg</color>
++    <!-- The mark on the start screen, dark enough for a light background. -->
++    <color name="start_screen_logo_bright">#1B7A35</color>
++    <color name="start_screen_logo_cursor">#0E3B1A</color>
++    <color name="start_screen_logo_frame">#6FB381</color>
+ </resources>
+diff --git a/components/browser_ui/theme/android/templates/res/values/themes.xml b/components/browser_ui/theme/android/templates/res/values/themes.xml
+--- a/components/browser_ui/theme/android/templates/res/values/themes.xml
++++ b/components/browser_ui/theme/android/templates/res/values/themes.xml
+@@ -355,6 +355,19 @@ Note: This is a jinja2 template, processed at build time into the final resource
+         <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_amoled_bg</item>
+     </style>
+ 
++    <!-- The same start screens with the logo, still or animated. Android gives an icon at most one
++         second to play. -->
++    {% for name, drawable in [("", ""), (".Draw", "_draw"), (".Spin", "_spin"), (".Blink", "_blink")] %}
++    <style name="Theme.BrowserUI.StartScreen.Logo{{ name }}" parent="Theme.BrowserUI.DayNight">
++        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/start_screen_logo{{ drawable }}</item>
++        <item name="android:windowSplashScreenAnimationDuration" tools:targetApi="31">900</item>
++        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_bg</item>
++    </style>
++    <style name="Theme.BrowserUI.StartScreen.DayBlack.Logo{{ name }}" parent="Theme.BrowserUI.StartScreen.Logo{{ name }}">
++        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_amoled_bg</item>
++    </style>
++    {% endfor %}
++
+     <!-- Theme overlays -->
+     <style name="ThemeOverlay.BrowserUI.ElegantTextHeight" parent="">
+         <item name="android:elegantTextHeight">true</item>
+--
