@@ -1,0 +1,142 @@
+name: Development build
+on:
+  push:
+    branches: [tmp-build]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-build
+  cancel-in-progress: true
+jobs:
+  part1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      finished: ${{ steps.apk.outputs.finished }}
+    steps:
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache /usr/local/share/powershell /usr/local/share/chromium
+          sudo docker image prune -af > /dev/null || true
+          df -h / /mnt; free -g; nproc
+          # Use whichever disk has more room.
+          a=$(df --output=avail / | tail -1); b=$(df --output=avail /mnt | tail -1)
+          if [ "$a" -gt "$b" ]; then sudo mkdir -p /w; sudo ln -sfn /w /mnt/w; else sudo mkdir -p /mnt/w; fi
+          sudo chown "$USER" /mnt/w /mnt/w/.
+      - name: Get this revision
+        run: git clone -q --depth 1 --branch tmp-build "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - name: Prepare
+        run: tools/tmp/build.sh prepare
+      - name: Java and resources
+        run: tools/tmp/build.sh java
+      - name: APK
+        id: apk
+        run: tools/tmp/build.sh apk 240m
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.apk.outputs.finished == 'true' && 'apk' || 'out1' }}
+          path: /mnt/w/up
+          retention-days: 2
+          compression-level: 0
+  part2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    needs: part1
+    if: needs.part1.outputs.finished == 'false'
+    outputs:
+      finished: ${{ steps.apk.outputs.finished }}
+    steps:
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache /usr/local/share/powershell /usr/local/share/chromium
+          sudo docker image prune -af > /dev/null || true
+          df -h / /mnt; free -g; nproc
+          # Use whichever disk has more room.
+          a=$(df --output=avail / | tail -1); b=$(df --output=avail /mnt | tail -1)
+          if [ "$a" -gt "$b" ]; then sudo mkdir -p /w; sudo ln -sfn /w /mnt/w; else sudo mkdir -p /mnt/w; fi
+          sudo chown "$USER" /mnt/w /mnt/w/.
+      - name: Get this revision
+        run: git clone -q --depth 1 --branch tmp-build "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: out1
+          path: /mnt/w/saved
+      - name: Prepare
+        run: tools/tmp/build.sh prepare
+      - name: APK
+        id: apk
+        run: tools/tmp/build.sh apk 270m
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.apk.outputs.finished == 'true' && 'apk' || 'out2' }}
+          path: /mnt/w/up
+          retention-days: 2
+          compression-level: 0
+  part3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    needs: part2
+    if: needs.part2.outputs.finished == 'false'
+    outputs:
+      finished: ${{ steps.apk.outputs.finished }}
+    steps:
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache /usr/local/share/powershell /usr/local/share/chromium
+          sudo docker image prune -af > /dev/null || true
+          df -h / /mnt; free -g; nproc
+          # Use whichever disk has more room.
+          a=$(df --output=avail / | tail -1); b=$(df --output=avail /mnt | tail -1)
+          if [ "$a" -gt "$b" ]; then sudo mkdir -p /w; sudo ln -sfn /w /mnt/w; else sudo mkdir -p /mnt/w; fi
+          sudo chown "$USER" /mnt/w /mnt/w/.
+      - name: Get this revision
+        run: git clone -q --depth 1 --branch tmp-build "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: out2
+          path: /mnt/w/saved
+      - name: Prepare
+        run: tools/tmp/build.sh prepare
+      - name: APK
+        id: apk
+        run: tools/tmp/build.sh apk 270m
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.apk.outputs.finished == 'true' && 'apk' || 'out3' }}
+          path: /mnt/w/up
+          retention-days: 2
+          compression-level: 0
+  part4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    needs: part3
+    if: needs.part3.outputs.finished == 'false'
+    outputs:
+      finished: ${{ steps.apk.outputs.finished }}
+    steps:
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache /usr/local/share/powershell /usr/local/share/chromium
+          sudo docker image prune -af > /dev/null || true
+          df -h / /mnt; free -g; nproc
+          # Use whichever disk has more room.
+          a=$(df --output=avail / | tail -1); b=$(df --output=avail /mnt | tail -1)
+          if [ "$a" -gt "$b" ]; then sudo mkdir -p /w; sudo ln -sfn /w /mnt/w; else sudo mkdir -p /mnt/w; fi
+          sudo chown "$USER" /mnt/w /mnt/w/.
+      - name: Get this revision
+        run: git clone -q --depth 1 --branch tmp-build "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: out3
+          path: /mnt/w/saved
+      - name: Prepare
+        run: tools/tmp/build.sh prepare
+      - name: APK
+        id: apk
+        run: tools/tmp/build.sh apk 270m
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.apk.outputs.finished == 'true' && 'apk' || 'out4' }}
+          path: /mnt/w/up
+          retention-days: 2
+          compression-level: 0
