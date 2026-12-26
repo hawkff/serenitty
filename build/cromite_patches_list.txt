@@ -359,3 +359,7 @@ Update-Serde-and-serde_json.patch
 
 # extension patches
 Add-command-line-access-for-agents.patch
+Keep-the-folder-of-other-bookmark-widgets.patch
+Customize-the-home-screen-widgets.patch
+Show-the-logo-on-the-start-screen.patch
+Group-the-settings-page.patch
