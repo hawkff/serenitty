@@ -287,7 +287,7 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  .../vendor/rustc-hash-v2/Cargo.toml           |   50 +
  .../vendor/rustc-hash-v2/LICENSE-APACHE       |  176 +
  .../vendor/rustc-hash-v2/LICENSE-MIT          |   23 +
- .../vendor/rustc-hash-v2/src/lib.rs           |  494 ++
+ .../vendor/rustc-hash-v2/src/lib.rs           |  492 ++
  .../vendor/rustc-hash-v2/src/random_state.rs  |  101 +
  .../vendor/rustc-hash-v2/src/seeded_state.rs  |   76 +
  .../vendor/rustc_version-v0_4/Cargo.toml      |   24 +
@@ -398,7 +398,7 @@ License: MPL-2.0, MIT and Apache-2.0; the README.chromium of each crate names it
  third_party/rust/thiserror/v1/README.chromium |   11 +
  third_party/rust/thiserror_impl/v1/BUILD.gn   |   80 +
  .../rust/thiserror_impl/v1/README.chromium    |   11 +
- 377 files changed, 87974 insertions(+), 16 deletions(-)
+ 377 files changed, 87972 insertions(+), 16 deletions(-)
  create mode 100644 third_party/rust/adblock/v0_14/BUILD.gn
  create mode 100644 third_party/rust/adblock/v0_14/README.chromium
  create mode 100644 third_party/rust/arrayvec/v0_7/BUILD.gn
@@ -1359,7 +1359,7 @@ diff --git a/third_party/rust/chromium_crates_io/Cargo.lock b/third_party/rust/c
  
 +[[package]]
 +name = "rustc-hash"
-+version = "2.1.4"
++version = "2.1.5"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
 +
 +[[package]]
@@ -71817,7 +71817,7 @@ new file mode 100644
 +edition = "2021"
 +rust-version = "1.77"
 +name = "rustc-hash"
-+version = "2.1.4"
++version = "2.1.5"
 +authors = ["The Rust Project Developers"]
 +build = false
 +autolib = false
@@ -72067,7 +72067,7 @@ diff --git a/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/src/lib.rs
 new file mode 100644
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/src/lib.rs
-@@ -0,0 +1,494 @@
+@@ -0,0 +1,492 @@
 +//! A speedy, non-cryptographic hashing algorithm used by `rustc`.
 +//!
 +//! # Example
@@ -72355,8 +72355,7 @@ new file mode 100644
 +        }
 +    } else {
 +        // Handle bulk (can partially overlap with suffix).
-+        let mut bulk = &bytes[..(len - 1)];
-+        while let Some((chunk, rest)) = bulk.split_first_chunk::<16>() {
++        for chunk in bytes[..len - 1].chunks_exact(16) {
 +            let x = u64::from_le_bytes((&chunk[..8]).try_into().unwrap());
 +            let y = u64::from_le_bytes((&chunk[8..]).try_into().unwrap());
 +
@@ -72369,7 +72368,6 @@ new file mode 100644
 +            let t = multiply_mix(s0 ^ x, PREVENT_TRIVIAL_ZERO_COLLAPSE ^ y);
 +            s0 = s1;
 +            s1 = t;
-+            bulk = rest;
 +        }
 +
 +        let suffix = &bytes[len - 16..];
@@ -89950,7 +89948,7 @@ new file mode 100644
 +  cargo_pkg_description =
 +      "A speedy, non-cryptographic hashing algorithm used by rustc"
 +  cargo_pkg_repository = "https://github.com/rust-lang/rustc-hash"
-+  cargo_pkg_version = "2.1.4"
++  cargo_pkg_version = "2.1.5"
 +
 +  allow_unsafe = false
 +
@@ -90001,8 +89999,8 @@ new file mode 100644
 @@ -0,0 +1,11 @@
 +Name: rustc-hash
 +URL: https://crates.io/crates/rustc-hash
-+Version: 2.1.4
-+Revision: 93e67625918674d0618cdccb664968eda1db6c48
++Version: 2.1.5
++Revision: 10a4c073f35fa1d18d7b9d7b4389ecd92d4a9225
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Apache-2.0
 +License File: //third_party/rust/chromium_crates_io/vendor/rustc-hash-v2/LICENSE-APACHE
