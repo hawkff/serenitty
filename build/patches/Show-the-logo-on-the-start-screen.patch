@@ -8,11 +8,10 @@ the logo there, off by default. A second setting, also off by default,
 animates the logo: its lines draw themselves, its blades turn once, or its
 cursor blinks.
 
-The logo is a vector with colors for light and dark start screens. Without
-an animation the start screen leaves with the first frame, as before. With
-one, it stays until the animation has played once, 900 ms at most from its
-start, while the browser loads behind it. When animations are turned off in
-the system, the logo stands still and nothing waits.
+Android plays the animation while the browser loads. The logo uses
+different colors for light and dark start screens. Android can dismiss
+the screen on the first frame, even if the animation is still playing.
+The browser never waits for the animation.
 
 Android 13 and later let an app choose its start screen; older versions do
 not show the settings.
@@ -21,9 +20,8 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  chrome/android/aapt2.config                   |   8 +
  .../java/res/xml/appearance_preferences.xml   |  21 ++
- .../chrome/browser/ChromeTabbedActivity.java  |   2 +
  .../settings/AppearanceSettingsFragment.java  |  53 +++++
- .../browser/night_mode/NightModeUtils.java    | 112 ++++++++++-
+ .../browser/night_mode/NightModeUtils.java    |  68 ++++++-
  .../Show-the-logo-on-the-start-screen.grdp    |  27 +++
  components/browser_ui/theme/android/BUILD.gn  |   4 +
  .../java/res/drawable/start_screen_logo.xml   |  90 +++++++++
@@ -33,7 +31,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../android/java/res/values-night/colors.xml  |   3 +
  .../theme/android/java/res/values/colors.xml  |   4 +
  .../android/templates/res/values/themes.xml   |  13 ++
- 14 files changed, 596 insertions(+), 8 deletions(-)
+ 13 files changed, 550 insertions(+), 8 deletions(-)
  create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Show-the-logo-on-the-start-screen.grdp
  create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo.xml
  create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo_blink.xml
@@ -86,25 +84,6 @@ diff --git a/chrome/android/java/res/xml/appearance_preferences.xml b/chrome/and
      <PreferenceCategory
          android:order="20"
          android:key="customize_selecton_popup_section"
-diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
---- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-+++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -124,6 +124,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
- import org.chromium.chrome.browser.bookmarks.BookmarkOpenerImpl;
- import org.chromium.chrome.browser.bookmarks.BookmarkPane;
- import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
-+import org.chromium.chrome.browser.night_mode.NightModeUtils;
- import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
- import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
- import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
-@@ -3587,6 +3588,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
-     @Override
-     public void performPreInflationStartup() {
-         super.performPreInflationStartup();
-+        NightModeUtils.finishLaunchAnimation(this);
- 
-         if (isMainIntentLaunchPreOnResume()) {
-             StartupLatencyInjector startupLatencyInjector = new StartupLatencyInjector();
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
@@ -211,18 +190,15 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/appearance/sett
 diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
 --- a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
 +++ b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
-@@ -6,8 +6,10 @@ package org.chromium.chrome.browser.night_mode;
+@@ -8,6 +8,7 @@ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_TH
  
- import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_THEME_SETTING;
- 
-+import android.animation.ValueAnimator;
  import android.app.Activity;
  import android.content.Context;
 +import android.content.SharedPreferences;
  import android.content.res.Configuration;
  import android.content.res.Resources;
  import android.os.Build;
-@@ -18,16 +20,35 @@ import androidx.annotation.StyleRes;
+@@ -18,6 +19,7 @@ import androidx.annotation.StyleRes;
  import org.jni_zero.CalledByNative;
  import org.jni_zero.JNINamespace;
  
@@ -230,13 +206,7 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
  import org.chromium.base.ResettersForTesting;
  import org.chromium.build.annotations.NullMarked;
  import org.chromium.build.annotations.Nullable;
- import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
- import org.chromium.components.browser_ui.styles.ChromeColors;
- 
-+import java.time.Duration;
-+import java.time.Instant;
-+
- /** Helper methods for supporting night mode. */
+@@ -28,6 +30,18 @@ import org.chromium.components.browser_ui.styles.ChromeColors;
  @JNINamespace("night_mode")
  @NullMarked
  public class NightModeUtils {
@@ -252,13 +222,10 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +    public static final String LAUNCH_ANIMATION_SPIN = "spin";
 +    public static final String LAUNCH_ANIMATION_BLINK = "blink";
 +
-+    /** The longest time an animation can hold the start screen, whatever the system reports. */
-+    private static final int MAX_LAUNCH_ANIMATION_MS = 900;
-+
      /**
       * Name of the start screen theme last passed to Android by this process, empty for the
       * manifest theme. Android has no public getter, and this process is the only writer.
-@@ -141,18 +162,15 @@ public class NightModeUtils {
+@@ -141,18 +155,15 @@ public class NightModeUtils {
      /**
       * Sets the theme of the start screen that Android 13 and later show when the browser starts
       * without a running activity. With AMOLED black on, it is light by day and black at night;
@@ -282,7 +249,7 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
          // Android stores the theme by name. Each call goes to the system's package service, so
          // call it once per process and then only when the theme changes.
          String name =
-@@ -162,6 +180,84 @@ public class NightModeUtils {
+@@ -162,6 +173,47 @@ public class NightModeUtils {
          sStartScreenThemeName = name;
      }
  
@@ -325,43 +292,6 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +                            ? R.style.Theme_BrowserUI_StartScreen_DayBlack_Logo
 +                            : R.style.Theme_BrowserUI_StartScreen_Logo;
 +        };
-+    }
-+
-+    /**
-+     * Keeps the start screen until its logo animation has played once, up to 900 ms. The
-+     * browser goes on loading behind it. Does nothing unless the user turned an animation on, so
-+     * that the start screen otherwise leaves with the first frame.
-+     *
-+     * @param activity The activity that is starting, before its first frame.
-+     */
-+    public static void finishLaunchAnimation(Activity activity) {
-+        if (!canChangeStartScreen()
-+                || !isLaunchLogoEnabled()
-+                || LAUNCH_ANIMATION_NONE.equals(getLaunchAnimation())
-+                || !ValueAnimator.areAnimatorsEnabled()) {
-+            return;
-+        }
-+        activity.getSplashScreen()
-+                .setOnExitAnimationListener(
-+                        view -> {
-+                            Instant start = view.getIconAnimationStart();
-+                            Duration duration = view.getIconAnimationDuration();
-+                            long left = 0;
-+                            // Without system animations the logo is complete from the start.
-+                            if (start != null
-+                                    && duration != null
-+                                    && ValueAnimator.areAnimatorsEnabled()) {
-+                                left =
-+                                        Duration.between(Instant.now(), start.plus(duration))
-+                                                .toMillis();
-+                            }
-+                            // An animator's delay would scale with the system animation speed.
-+                            if (left <= 0) {
-+                                view.remove();
-+                            } else {
-+                                view.postDelayed(view::remove, Math.min(left, MAX_LAUNCH_ANIMATION_MS));
-+                            }
-+                        });
 +    }
 +
      /**
