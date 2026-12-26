@@ -21,29 +21,30 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  chrome/android/chrome_java_sources.gni        |   3 +
  chrome/android/java/AndroidManifest.xml       |  11 +
  .../res/drawable/widget_preview_wallpaper.xml |  17 ++
- .../res/layout/widget_preview_preference.xml  |  30 +++
+ .../res/layout/widget_preview_preference.xml  |  23 ++
  chrome/android/java/res/values/dimens.xml     |   4 +
  .../java/res/xml-v31/bookmark_widget_info.xml |  24 ++
  .../java/res/xml-v31/search_widget_info.xml   |  22 ++
  .../java/res/xml/appearance_preferences.xml   |  21 +-
- .../java/res/xml/widget_preferences.xml       |  79 ++++++
+ .../java/res/xml/widget_preferences.xml       |  81 ++++++
  .../BookmarkWidgetProvider.java               |   5 +
  .../BookmarkWidgetServiceImpl.java            |  18 ++
- .../QuickActionSearchWidgetProvider.java      |  17 ++
+ .../QuickActionSearchWidgetProvider.java      |  24 ++
  .../searchwidget/SearchWidgetProvider.java    |   4 +-
  .../settings/SettingsFragmentRegistry.java    |   2 +
  .../search/SearchIndexProviderRegistry.java   |   2 +
  .../settings/WidgetConfigureActivity.java     |  34 +++
  .../settings/WidgetPreviewPreference.java     |  52 ++++
- .../settings/WidgetSettingsFragment.java      | 185 +++++++++++++
- .../android/quickactionsearchwidget/BUILD.gn  |   8 +-
+ .../settings/WidgetSettingsFragment.java      | 209 +++++++++++++++
+ .../android/quickactionsearchwidget/BUILD.gn  |   9 +-
  .../quick_action_search_widget_dino_info.xml  |  19 ++
  .../quick_action_search_widget_small_info.xml |  23 ++
- ...ickActionSearchWidgetProviderDelegate.java |   9 +-
- .../quickactionsearchwidget/WidgetStyle.java  | 242 ++++++++++++++++++
+ ...ickActionSearchWidgetProviderDelegate.java |  20 +-
+ .../quickactionsearchwidget/WidgetStyle.java  | 248 ++++++++++++++++++
+ .../WidgetStyleTest.java                      |  45 ++++
  .../Customize-home-screen-widgets.grdp        |  66 +++++
- .../delegate/HtmlColorPickerCoordinator.java  |   4 +-
- 26 files changed, 893 insertions(+), 13 deletions(-)
+ .../delegate/HtmlColorPickerCoordinator.java  |   2 +-
+ 27 files changed, 978 insertions(+), 15 deletions(-)
  create mode 100644 chrome/android/java/res/drawable/widget_preview_wallpaper.xml
  create mode 100644 chrome/android/java/res/layout/widget_preview_preference.xml
  create mode 100644 chrome/android/java/res/xml-v31/bookmark_widget_info.xml
@@ -55,6 +56,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  create mode 100644 chrome/browser/ui/android/quickactionsearchwidget/java/res/xml-v31/quick_action_search_widget_dino_info.xml
  create mode 100644 chrome/browser/ui/android/quickactionsearchwidget/java/res/xml-v31/quick_action_search_widget_small_info.xml
  create mode 100644 chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/WidgetStyle.java
+ create mode 100644 chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/WidgetStyleTest.java
  create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Customize-home-screen-widgets.grdp
 
 diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
@@ -150,7 +152,7 @@ diff --git a/chrome/android/java/res/layout/widget_preview_preference.xml b/chro
 new file mode 100644
 --- /dev/null
 +++ b/chrome/android/java/res/layout/widget_preview_preference.xml
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,23 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +Copyright 2026 The Chromium Authors
@@ -173,13 +175,6 @@ new file mode 100644
 +        android:descendantFocusability="blocksDescendants"
 +        android:importantForAccessibility="noHideDescendants"
 +        android:padding="16dp" />
-+
-+    <View
-+        android:layout_width="match_parent"
-+        android:layout_height="match_parent"
-+        android:clickable="true"
-+        android:focusable="false"
-+        android:importantForAccessibility="no" />
 +</FrameLayout>
 diff --git a/chrome/android/java/res/values/dimens.xml b/chrome/android/java/res/values/dimens.xml
 --- a/chrome/android/java/res/values/dimens.xml
@@ -319,7 +314,7 @@ diff --git a/chrome/android/java/res/xml/widget_preferences.xml b/chrome/android
 new file mode 100644
 --- /dev/null
 +++ b/chrome/android/java/res/xml/widget_preferences.xml
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,81 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +Copyright 2026 The Chromium Authors
@@ -348,6 +343,7 @@ new file mode 100644
 +        android:title="@string/widget_background_color_title" />
 +    <androidx.preference.SeekBarPreference
 +        android:key="home_widget_background_opacity"
++        android:persistent="true"
 +        android:defaultValue="100"
 +        android:layout="@layout/preference_widget_seekbar_material"
 +        android:max="100"
@@ -364,6 +360,7 @@ new file mode 100644
 +        android:title="@string/widget_search_box_color_title" />
 +    <androidx.preference.SeekBarPreference
 +        android:key="home_widget_search_box_opacity"
++        android:persistent="true"
 +        android:defaultValue="100"
 +        android:layout="@layout/preference_widget_seekbar_material"
 +        android:max="100"
@@ -503,25 +500,32 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bookmarkswidget
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/quickactionsearchwidget/QuickActionSearchWidgetProvider.java b/chrome/android/java/src/org/chromium/chrome/browser/quickactionsearchwidget/QuickActionSearchWidgetProvider.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/quickactionsearchwidget/QuickActionSearchWidgetProvider.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/quickactionsearchwidget/QuickActionSearchWidgetProvider.java
-@@ -186,6 +186,23 @@ public abstract class QuickActionSearchWidgetProvider extends AppWidgetProvider
+@@ -186,6 +186,30 @@ public abstract class QuickActionSearchWidgetProvider extends AppWidgetProvider
          }
      }
  
-+    /** Draws all quick action widgets on the home screen again, after their look changed. */
-+    public static void updateAllWidgets(Context context) {
++    /** Redraws the quick action widget and, if its colors changed, the dinosaur widget. */
++    public static void updateAllWidgets(Context context, boolean updateDino) {
 +        AppWidgetManager manager = AppWidgetManager.getInstance(context);
 +        // The device does not support widgets.
 +        if (manager == null) return;
 +        SearchActivityPreferences prefs = SearchActivityPreferencesManager.getCurrent();
-+        new QuickActionSearchWidgetProviderDino().updateWidgets(context, manager, prefs, null);
++        if (updateDino) {
++            new QuickActionSearchWidgetProviderDino().updateWidgets(context, manager, prefs, null);
++        }
 +        new QuickActionSearchWidgetProviderSearch().updateWidgets(context, manager, prefs, null);
 +    }
 +
 +    /** Returns the search widget as the launcher would draw it in an area of the given size. */
 +    public static RemoteViews createPreview(Context context, int widthDp, int heightDp) {
 +        return new QuickActionSearchWidgetProviderSearch()
-+                .createWidget(
-+                        context, SearchActivityPreferencesManager.getCurrent(), widthDp, heightDp);
++                .getDelegate()
++                .createSearchWidgetRemoteViews(
++                        context,
++                        /* client= */ null,
++                        SearchActivityPreferencesManager.getCurrent(),
++                        widthDp,
++                        heightDp);
 +    }
 +
      /** Get (create if necessary) an instance of QuickActionSearchWidgetProviderDelegate. */
@@ -693,7 +697,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/widgets/setting
 new file mode 100644
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/widgets/settings/WidgetSettingsFragment.java
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,209 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -726,6 +730,7 @@ new file mode 100644
 +import org.chromium.components.browser_ui.settings.SettingsUtils;
 +import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 +import org.chromium.components.embedder_support.delegate.HtmlColorPickerCoordinator;
++import org.chromium.components.embedder_support.delegate.HtmlColorPickerDialogView;
 +
 +import java.util.Locale;
 +
@@ -738,6 +743,7 @@ new file mode 100644
 +        WidgetStyle.PREF_BACKGROUND, WidgetStyle.PREF_SEARCH_BOX, WidgetStyle.PREF_CONTENT
 +    };
 +
++    private @Nullable HtmlColorPickerDialogView mPicker;
 +    private final SettableMonotonicObservableSupplier<String> mPageTitle =
 +            ObservableSuppliers.createMonotonic();
 +
@@ -786,9 +792,25 @@ new file mode 100644
 +    }
 +
 +    private void pickColor(String key) {
-+        HtmlColorPickerCoordinator.create(
-+                        requireContext(), color -> WidgetStyle.saveColor(key, color))
-+                .show(WidgetStyle.getSavedColor(key));
++        int initial = WidgetStyle.getSavedColor(key);
++        var dialog = new HtmlColorPickerDialogView(requireContext());
++        mPicker = dialog;
++        // The web picker accepts the preview on Back. Settings saves only on Set.
++        dialog.setOnCancelListener(null);
++        dialog.setOnDismissListener(_ -> mPicker = null);
++        new HtmlColorPickerCoordinator(
++                        requireContext(),
++                        color -> {
++                            if (color != initial) WidgetStyle.saveColor(key, color);
++                        },
++                        dialog)
++                .show(initial);
++    }
++
++    @Override
++    public void onDestroyView() {
++        if (mPicker != null) mPicker.dismiss();
++        super.onDestroyView();
 +    }
 +
 +    @Override
@@ -808,23 +830,29 @@ new file mode 100644
 +    @Override
 +    public void onSharedPreferenceChanged(SharedPreferences prefs, @Nullable String key) {
 +        if (key == null || !key.startsWith(WidgetStyle.PREF_PREFIX)) return;
-+        updateRows();
++        boolean content = key.startsWith(WidgetStyle.PREF_CONTENT);
++        boolean background = key.startsWith(WidgetStyle.PREF_BACKGROUND);
++        boolean searchBox = key.startsWith(WidgetStyle.PREF_SEARCH_BOX);
++        if (content || background || searchBox) updateRows();
 +        ((WidgetPreviewPreference) findPreference(PREF_PREVIEW)).refresh();
-+        QuickActionSearchWidgetProvider.updateAllWidgets(requireContext());
-+        SearchWidgetProvider.performUpdate(null, null);
-+        BookmarkWidgetProvider.refreshAllWidgets();
++        QuickActionSearchWidgetProvider.updateAllWidgets(requireContext(), background || content);
++        if (searchBox || content) SearchWidgetProvider.performUpdate(null, null);
++        if (background || content) BookmarkWidgetProvider.refreshAllWidgets();
 +    }
 +
 +    /** Shows color and opacity only where a custom color is chosen. */
 +    private void updateRows() {
 +        for (String key : COLORED_KEYS) {
 +            ListPreference mode = findPreference(key);
-+            boolean custom = WidgetStyle.MODE_CUSTOM.equals(mode.getValue());
++            boolean custom =
++                    WidgetStyle.supportsColors() && WidgetStyle.MODE_CUSTOM.equals(mode.getValue());
 +            Preference colorRow = findPreference(key + WidgetStyle.SUFFIX_COLOR);
 +            colorRow.setVisible(custom);
-+            int color = WidgetStyle.getSavedColor(key);
-+            colorRow.setSummary(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF));
-+            colorRow.setIcon(createSwatch(color));
++            if (custom) {
++                int color = WidgetStyle.getSavedColor(key);
++                colorRow.setSummary(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF));
++                colorRow.setIcon(createSwatch(color));
++            }
 +            Preference opacityRow = findPreference(key + WidgetStyle.SUFFIX_OPACITY);
 +            if (opacityRow != null) opacityRow.setVisible(custom);
 +        }
@@ -900,7 +928,15 @@ diff --git a/chrome/browser/ui/android/quickactionsearchwidget/BUILD.gn b/chrome
      "//third_party/androidx:androidx_annotation_annotation_java",
      "//third_party/androidx:androidx_core_core_java",
    ]
-@@ -81,6 +85,8 @@ android_resources("java_resources") {
+@@ -23,6 +27,7 @@ android_library("javatests") {
+   sources = [
+     "java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/QuickActionSearchWidgetProviderDelegateTest.java",
+     "java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/QuickActionSearchWidgetTestUtils.java",
++    "java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/WidgetStyleTest.java",
+   ]
+   deps = [
+     ":java",
+@@ -81,6 +86,8 @@ android_resources("java_resources") {
      "java/res/values-v31/dimens.xml",
      "java/res/values/dimens.xml",
      "java/res/values/styles.xml",
@@ -964,7 +1000,15 @@ new file mode 100644
 diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/QuickActionSearchWidgetProviderDelegate.java b/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/QuickActionSearchWidgetProviderDelegate.java
 --- a/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/QuickActionSearchWidgetProviderDelegate.java
 +++ b/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/QuickActionSearchWidgetProviderDelegate.java
-@@ -132,9 +132,11 @@ public class QuickActionSearchWidgetProviderDelegate {
+@@ -18,6 +18,7 @@ import androidx.annotation.VisibleForTesting;
+ 
+ import org.chromium.base.IntentUtils;
+ import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityClient;
+ import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.SearchType;
+ import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityPreferences;
+@@ -132,9 +133,11 @@ public class QuickActionSearchWidgetProviderDelegate {
          /** Construct an instance of this class from the SearchActivityPreferences. */
          public WidgetButtonSettings(SearchActivityPreferences prefs) {
              voiceSearchVisible = prefs.voiceSearchAvailable;
@@ -978,7 +1022,7 @@ diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chro
          }
  
          /**
-@@ -425,6 +427,7 @@ public class QuickActionSearchWidgetProviderDelegate {
+@@ -425,6 +428,7 @@ public class QuickActionSearchWidgetProviderDelegate {
          // complicated since we have to compute everything manually.
          resizeDinoWidgetToFillTargetCellArea(
                  context.getApplicationContext().getResources(), views, areaWidthDp, areaHeightDp);
@@ -986,9 +1030,31 @@ diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chro
          return views;
      }
  
-@@ -450,6 +453,8 @@ public class QuickActionSearchWidgetProviderDelegate {
+@@ -435,7 +439,7 @@ public class QuickActionSearchWidgetProviderDelegate {
+      * orientation changes.
+      *
+      * @param context Current context.
+-     * @param client SearchActivity client to use to talk to Search Activity.
++     * @param client SearchActivity client, or null for a non-interactive preview.
+      * @param prefs Structure describing current preferences and feature availability.
+      * @param areaWidthDp Width of the widget area.
+      * @param areaHeightDp Height of the widget area.
+@@ -443,13 +447,19 @@ public class QuickActionSearchWidgetProviderDelegate {
+      */
+     public RemoteViews createSearchWidgetRemoteViews(
+             Context context,
+-            SearchActivityClient client,
++            @Nullable SearchActivityClient client,
+             SearchActivityPreferences prefs,
+             int areaWidthDp,
+             int areaHeightDp) {
          WidgetVariant variant = getSearchWidgetVariantForHeight(areaHeightDp);
-         RemoteViews views = createWidgetRemoteViews(context, client, variant.layout);
+-        RemoteViews views = createWidgetRemoteViews(context, client, variant.layout);
++        // A preview never handles taps. Avoid creating five pending intents on every redraw.
++        RemoteViews views =
++                client == null
++                        ? new RemoteViews(context.getPackageName(), variant.layout)
++                        : createWidgetRemoteViews(context, client, variant.layout);
          applyRemoteViewsButtonVisibilityToFitWidth(views, prefs, variant, areaWidthDp);
 +        WidgetStyle.applyToSearchWidget(
 +                views, /* plainButtons= */ variant == mExtraSmallWidgetVariant);
@@ -999,7 +1065,7 @@ diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chro
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/WidgetStyle.java
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,248 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1099,8 +1165,8 @@ new file mode 100644
 +        String mode = prefs().getString(key, MODE_DEFAULT);
 +        if (MODE_TRANSPARENT.equals(mode)) return Color.TRANSPARENT;
 +        if (!MODE_CUSTOM.equals(mode)) return null;
-+        int opacity = prefs().getInt(key + SUFFIX_OPACITY, 100);
-+        return ColorUtils.setAlphaComponent(getSavedColor(key), opacity * 255 / 100);
++        int opacity = Math.max(0, Math.min(100, prefs().getInt(key + SUFFIX_OPACITY, 100)));
++        return ColorUtils.setAlphaComponent(getSavedColor(key), Math.round(opacity * 255f / 100));
 +    }
 +
 +    /**
@@ -1122,8 +1188,11 @@ new file mode 100644
 +    /** Returns the content color for elements drawn on the search box or on a button. */
 +    private static @Nullable @ColorInt Integer getSearchBoxContentColor() {
 +        Integer box = getSurfaceColor(PREF_SEARCH_BOX);
-+        boolean seesBackground = box != null && Color.alpha(box) < MIN_ALPHA_FOR_CONTRAST;
-+        return getContentColor(seesBackground ? getSurfaceColor(PREF_BACKGROUND) : box);
++        if (box != null && Color.alpha(box) < 255) {
++            Integer background = getSurfaceColor(PREF_BACKGROUND);
++            if (background != null) box = ColorUtils.compositeColors(box, background);
++        }
++        return getContentColor(box);
 +    }
 +
 +    /** Returns the content color for elements drawn right on the widget's background. */
@@ -1184,15 +1253,18 @@ new file mode 100644
 +    public static void applyToSearchBox(
 +            RemoteViews views, @IdRes int box, @IdRes int text, @IdRes int icon) {
 +        if (!supportsColors()) return;
-+        if (getSurfaceColor(PREF_SEARCH_BOX) != null) {
-+            setBackground(views, box, PREF_SEARCH_BOX);
++        Integer surface = getSurfaceColor(PREF_SEARCH_BOX);
++        // Keep the template's 90% alpha only for system colors. Custom opacity is in the tint.
++        views.setFloat(box, "setAlpha", surface == null ? 0.9f : 1f);
++        if (surface != null) {
++            views.setColorStateList(box, "setBackgroundTintList", ColorStateList.valueOf(surface));
 +        } else {
 +            // Unlike the other widgets, this layout gets its default color from a tint.
 +            views.setColorStateList(
 +                    box, "setBackgroundTintList", R.color.widget_searchbox_bg);
 +        }
 +        // This widget has nothing behind its box but the wallpaper.
-+        Integer content = getContentColor(getSurfaceColor(PREF_SEARCH_BOX));
++        Integer content = getContentColor(surface);
 +        setHintColor(views, text, content);
 +        setIconColor(views, icon, content);
 +    }
@@ -1239,6 +1311,56 @@ new file mode 100644
 +            views.setColorStateList(id, "setImageTintList", ColorStateList.valueOf(color));
 +        } else {
 +            views.setColorStateListAttr(id, "setImageTintList", R.attr.colorOnSurfaceVariant);
++        }
++    }
++}
+diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/WidgetStyleTest.java b/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/WidgetStyleTest.java
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/WidgetStyleTest.java
+@@ -0,0 +1,45 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.ui.quickactionsearchwidget;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertNull;
++
++import android.graphics.Color;
++
++import androidx.test.filters.SmallTest;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++
++import org.chromium.base.ContextUtils;
++import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
++
++/** Tests for the colors stored by the Widgets settings page. */
++@RunWith(ChromeJUnit4ClassRunner.class)
++public class WidgetStyleTest {
++    @Test
++    @SmallTest
++    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
++    public void testSurfaceModes() {
++        var prefs = ContextUtils.getAppSharedPreferences();
++        String key = "test_widget_surface";
++        String opacity = key + WidgetStyle.SUFFIX_OPACITY;
++        try {
++            assertNull(WidgetStyle.getSurfaceColor(key));
++            prefs.edit().putString(key, WidgetStyle.MODE_CUSTOM).apply();
++            assertEquals(Integer.valueOf(Color.BLACK), WidgetStyle.getSurfaceColor(key));
++            assertEquals(Integer.valueOf(Color.WHITE), WidgetStyle.getContentColor(Color.BLACK));
++            prefs.edit().putInt(opacity, 50).apply();
++            assertEquals(Integer.valueOf(0x80000000), WidgetStyle.getSurfaceColor(key));
++            prefs.edit().putString(key, WidgetStyle.MODE_TRANSPARENT).apply();
++            assertEquals(Integer.valueOf(Color.TRANSPARENT), WidgetStyle.getSurfaceColor(key));
++            prefs.edit().putString(key, WidgetStyle.MODE_DEFAULT).apply();
++            assertNull(WidgetStyle.getSurfaceColor(key));
++        } finally {
++            prefs.edit().remove(key).remove(opacity).apply();
 +        }
 +    }
 +}
@@ -1316,15 +1438,6 @@ new file mode 100644
 diff --git a/components/embedder_support/android/java/src/org/chromium/components/embedder_support/delegate/HtmlColorPickerCoordinator.java b/components/embedder_support/android/java/src/org/chromium/components/embedder_support/delegate/HtmlColorPickerCoordinator.java
 --- a/components/embedder_support/android/java/src/org/chromium/components/embedder_support/delegate/HtmlColorPickerCoordinator.java
 +++ b/components/embedder_support/android/java/src/org/chromium/components/embedder_support/delegate/HtmlColorPickerCoordinator.java
-@@ -74,7 +74,7 @@ public class HtmlColorPickerCoordinator {
-     private MVCListAdapter.ModelList mSuggestionsModelList;
-     private ModelListAdapter mSuggestionsAdapter;
- 
--    static HtmlColorPickerCoordinator create(
-+    public static HtmlColorPickerCoordinator create(
-             Context context, Callback<Integer> dialogDismissedCallback) {
-         HtmlColorPickerDialogView dialogView = new HtmlColorPickerDialogView(context);
-         return new HtmlColorPickerCoordinator(context, dialogDismissedCallback, dialogView);
 @@ -91,7 +91,7 @@ public class HtmlColorPickerCoordinator {
      }
  
