@@ -37,14 +37,15 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../settings/WidgetPreviewPreference.java     |  52 ++++
  .../settings/WidgetSettingsFragment.java      | 209 +++++++++++++++
  .../android/quickactionsearchwidget/BUILD.gn  |   9 +-
+ ...quick_action_search_widget_dino_layout.xml |   1 +
  .../quick_action_search_widget_dino_info.xml  |  19 ++
  .../quick_action_search_widget_small_info.xml |  23 ++
  ...ickActionSearchWidgetProviderDelegate.java |  20 +-
- .../quickactionsearchwidget/WidgetStyle.java  | 248 ++++++++++++++++++
+ .../quickactionsearchwidget/WidgetStyle.java  | 246 ++++++++++++++++++
  .../WidgetStyleTest.java                      |  45 ++++
  .../Customize-home-screen-widgets.grdp        |  66 +++++
  .../delegate/HtmlColorPickerCoordinator.java  |   2 +-
- 27 files changed, 978 insertions(+), 15 deletions(-)
+ 28 files changed, 977 insertions(+), 15 deletions(-)
  create mode 100644 chrome/android/java/res/drawable/widget_preview_wallpaper.xml
  create mode 100644 chrome/android/java/res/layout/widget_preview_preference.xml
  create mode 100644 chrome/android/java/res/xml-v31/bookmark_widget_info.xml
@@ -945,6 +946,17 @@ diff --git a/chrome/browser/ui/android/quickactionsearchwidget/BUILD.gn b/chrome
      "java/res/xml/quick_action_search_widget_dino_info.xml",
      "java/res/xml/quick_action_search_widget_small_info.xml",
    ]
+diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/quick_action_search_widget_dino_layout.xml b/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/quick_action_search_widget_dino_layout.xml
+--- a/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/quick_action_search_widget_dino_layout.xml
++++ b/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/quick_action_search_widget_dino_layout.xml
+@@ -40,6 +40,7 @@ found in the LICENSE file.
+       android:orientation="vertical">
+ 
+       <ImageView
++          android:id="@+id/dino_quick_action_image"
+           android:layout_width="match_parent"
+           android:layout_height="wrap_content"
+           android:importantForAccessibility="no"
 diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/res/xml-v31/quick_action_search_widget_dino_info.xml b/chrome/browser/ui/android/quickactionsearchwidget/java/res/xml-v31/quick_action_search_widget_dino_info.xml
 new file mode 100644
 --- /dev/null
@@ -1065,7 +1077,7 @@ diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chro
 new file mode 100644
 --- /dev/null
 +++ b/chrome/browser/ui/android/quickactionsearchwidget/java/src/org/chromium/chrome/browser/ui/quickactionsearchwidget/WidgetStyle.java
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,246 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1242,11 +1254,9 @@ new file mode 100644
 +    static void applyToDinoWidget(RemoteViews views) {
 +        if (!supportsColors()) return;
 +        setBackground(views, R.id.dino_quick_action_button, PREF_BACKGROUND);
-+        setTextColor(
-+                views,
-+                R.id.dino_quick_action_text,
-+                getBackgroundContentColor(),
-+                R.attr.colorOnSurface);
++        Integer content = getBackgroundContentColor();
++        setIconColor(views, R.id.dino_quick_action_image, content);
++        setTextColor(views, R.id.dino_quick_action_text, content, R.attr.colorOnSurface);
 +    }
 +
 +    /** Colors the one-line search widget, which is a search box without a background. */

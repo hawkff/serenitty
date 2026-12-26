@@ -23,7 +23,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../java/res/xml/appearance_preferences.xml   |  21 ++
  .../chrome/browser/ChromeTabbedActivity.java  |   2 +
  .../settings/AppearanceSettingsFragment.java  |  53 +++++
- .../browser/night_mode/NightModeUtils.java    | 113 ++++++++++-
+ .../browser/night_mode/NightModeUtils.java    | 112 ++++++++++-
  .../Show-the-logo-on-the-start-screen.grdp    |  27 +++
  components/browser_ui/theme/android/BUILD.gn  |   4 +
  .../java/res/drawable/start_screen_logo.xml   |  90 +++++++++
@@ -33,7 +33,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../android/java/res/values-night/colors.xml  |   3 +
  .../theme/android/java/res/values/colors.xml  |   4 +
  .../android/templates/res/values/themes.xml   |  13 ++
- 14 files changed, 597 insertions(+), 8 deletions(-)
+ 14 files changed, 596 insertions(+), 8 deletions(-)
  create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Show-the-logo-on-the-start-screen.grdp
  create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo.xml
  create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo_blink.xml
@@ -222,7 +222,7 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
  import android.content.res.Configuration;
  import android.content.res.Resources;
  import android.os.Build;
-@@ -18,16 +20,37 @@ import androidx.annotation.StyleRes;
+@@ -18,16 +20,35 @@ import androidx.annotation.StyleRes;
  import org.jni_zero.CalledByNative;
  import org.jni_zero.JNINamespace;
  
@@ -253,14 +253,12 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +    public static final String LAUNCH_ANIMATION_BLINK = "blink";
 +
 +    /** The longest time an animation can hold the start screen, whatever the system reports. */
-+    private static final int MAX_LAUNCH_ANIMATION_MS = 1000;
-+
-+    private static final int LAUNCH_LOGO_FADE_MS = 150;
++    private static final int MAX_LAUNCH_ANIMATION_MS = 900;
 +
      /**
       * Name of the start screen theme last passed to Android by this process, empty for the
       * manifest theme. Android has no public getter, and this process is the only writer.
-@@ -141,18 +164,15 @@ public class NightModeUtils {
+@@ -141,18 +162,15 @@ public class NightModeUtils {
      /**
       * Sets the theme of the start screen that Android 13 and later show when the browser starts
       * without a running activity. With AMOLED black on, it is light by day and black at night;
@@ -284,7 +282,7 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
          // Android stores the theme by name. Each call goes to the system's package service, so
          // call it once per process and then only when the theme changes.
          String name =
-@@ -162,6 +182,83 @@ public class NightModeUtils {
+@@ -162,6 +180,84 @@ public class NightModeUtils {
          sStartScreenThemeName = name;
      }
  
@@ -330,7 +328,7 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +    }
 +
 +    /**
-+     * Keeps the start screen until its logo animation has played once, then fades it out. The
++     * Keeps the start screen until its logo animation has played once, up to 900 ms. The
 +     * browser goes on loading behind it. Does nothing unless the user turned an animation on, so
 +     * that the start screen otherwise leaves with the first frame.
 +     *
@@ -339,7 +337,8 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +    public static void finishLaunchAnimation(Activity activity) {
 +        if (!canChangeStartScreen()
 +                || !isLaunchLogoEnabled()
-+                || LAUNCH_ANIMATION_NONE.equals(getLaunchAnimation())) {
++                || LAUNCH_ANIMATION_NONE.equals(getLaunchAnimation())
++                || !ValueAnimator.areAnimatorsEnabled()) {
 +            return;
 +        }
 +        activity.getSplashScreen()
@@ -356,12 +355,12 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +                                        Duration.between(Instant.now(), start.plus(duration))
 +                                                .toMillis();
 +                            }
-+                            view.animate()
-+                                    .alpha(0f)
-+                                    .setStartDelay(
-+                                            Math.max(0, Math.min(left, MAX_LAUNCH_ANIMATION_MS)))
-+                                    .setDuration(LAUNCH_LOGO_FADE_MS)
-+                                    .withEndAction(view::remove);
++                            // An animator's delay would scale with the system animation speed.
++                            if (left <= 0) {
++                                view.remove();
++                            } else {
++                                view.postDelayed(view::remove, Math.min(left, MAX_LAUNCH_ANIMATION_MS));
++                            }
 +                        });
 +    }
 +
