@@ -2,26 +2,23 @@ From: hawkff <109485367+hawkff@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 10:39:32 +0000
 Subject: Show the logo on the start screen, optionally animated
 
-The start screen shows no icon, so that the browser appears as soon as its
-first frame is ready. Appearance > Launch screen now has a switch to show
-the logo there, off by default. A second setting, also off by default,
-animates the logo: its lines draw themselves, its blades turn once, or its
-cursor blinks.
+On Android 13 and later, the logo spins by default, including on the
+first launch. In Settings > Appearance > Launch screen, turn off the
+logo or choose None, Draw, Spin or Blinking cursor. Keep saved choices.
 
-Android plays the animation while the browser loads. The logo uses
-different colors for light and dark start screens. Android can dismiss
-the screen on the first frame, even if the animation is still playing.
-The browser never waits for the animation.
-
-Android 13 and later let an app choose its start screen; older versions do
-not show the settings.
+Android uses the system theme and can dismiss the logo as soon as the
+first frame is ready. Older Android versions keep the plain start screen.
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
- chrome/android/aapt2.config                   |   8 +
+ chrome/android/aapt2.config                   |   9 +
+ chrome/android/chrome_java_resources.gni      |   1 +
+ .../android/java/res/values-v33/drawables.xml |   4 +
+ chrome/android/java/res/values/drawables.xml  |   1 +
+ chrome/android/java/res/values/styles.xml     |   4 +-
  .../java/res/xml/appearance_preferences.xml   |  21 ++
  .../settings/AppearanceSettingsFragment.java  |  53 +++++
- .../browser/night_mode/NightModeUtils.java    |  68 ++++++-
+ .../browser/night_mode/NightModeUtils.java    |  78 ++++++--
  .../Show-the-logo-on-the-start-screen.grdp    |  27 +++
  components/browser_ui/theme/android/BUILD.gn  |   4 +
  .../java/res/drawable/start_screen_logo.xml   |  90 +++++++++
@@ -30,8 +27,9 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../res/drawable/start_screen_logo_spin.xml   |  25 +++
  .../android/java/res/values-night/colors.xml  |   3 +
  .../theme/android/java/res/values/colors.xml  |   4 +
- .../android/templates/res/values/themes.xml   |  13 ++
- 13 files changed, 550 insertions(+), 8 deletions(-)
+ .../android/templates/res/values/themes.xml   |  22 ++-
+ 17 files changed, 567 insertions(+), 21 deletions(-)
+ create mode 100644 chrome/android/java/res/values-v33/drawables.xml
  create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Show-the-logo-on-the-start-screen.grdp
  create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo.xml
  create mode 100644 components/browser_ui/theme/android/java/res/drawable/start_screen_logo_blink.xml
@@ -41,9 +39,11 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/android/aapt2.config b/chrome/android/aapt2.config
 --- a/chrome/android/aapt2.config
 +++ b/chrome/android/aapt2.config
-@@ -25,3 +25,11 @@ drawable/topic_taxonomy_1_id_57#no_collapse
+@@ -24,4 +24,13 @@ drawable/topic_taxonomy_1_id_332#no_collapse
+ drawable/topic_taxonomy_1_id_57#no_collapse
  drawable/topic_taxonomy_1_id_86#no_collapse
  dimen/automotive_ui_scale_factor#no_collapse
++style/Theme.BrowserUI.StartScreen#no_collapse
  style/Theme.BrowserUI.StartScreen.DayBlack#no_collapse
 +style/Theme.BrowserUI.StartScreen.Logo#no_collapse
 +style/Theme.BrowserUI.StartScreen.Logo.Draw#no_collapse
@@ -53,6 +53,51 @@ diff --git a/chrome/android/aapt2.config b/chrome/android/aapt2.config
 +style/Theme.BrowserUI.StartScreen.DayBlack.Logo.Draw#no_collapse
 +style/Theme.BrowserUI.StartScreen.DayBlack.Logo.Spin#no_collapse
 +style/Theme.BrowserUI.StartScreen.DayBlack.Logo.Blink#no_collapse
+diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
+--- a/chrome/android/chrome_java_resources.gni
++++ b/chrome/android/chrome_java_resources.gni
+@@ -628,6 +628,7 @@ chrome_java_resources = [
+   "java/res/values-sw600dp/styles.xml",
+   "java/res/values-sw600dp/values.xml",
+   "java/res/values-v31/styles.xml",
++  "java/res/values-v33/drawables.xml",
+   "java/res/values-w1000dp/dimens.xml",
+   "java/res/values-w1200dp/dimens.xml",
+   "java/res/values-w412dp/bools.xml",
+diff --git a/chrome/android/java/res/values-v33/drawables.xml b/chrome/android/java/res/values-v33/drawables.xml
+new file mode 100644
+--- /dev/null
++++ b/chrome/android/java/res/values-v33/drawables.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <drawable name="default_start_screen_icon">@drawable/start_screen_logo_spin</drawable>
++</resources>
+diff --git a/chrome/android/java/res/values/drawables.xml b/chrome/android/java/res/values/drawables.xml
+--- a/chrome/android/java/res/values/drawables.xml
++++ b/chrome/android/java/res/values/drawables.xml
+@@ -5,6 +5,7 @@ Use of this source code is governed by a BSD-style license that can be
+ found in the LICENSE file.
+ -->
+ <resources>
++    <drawable name="default_start_screen_icon">@android:color/transparent</drawable>
+     <drawable name="shared_clipboard_zero_state">
+         @drawable/shared_clipboard_zero_state_light
+     </drawable>
+diff --git a/chrome/android/java/res/values/styles.xml b/chrome/android/java/res/values/styles.xml
+--- a/chrome/android/java/res/values/styles.xml
++++ b/chrome/android/java/res/values/styles.xml
+@@ -66,8 +66,8 @@ found in the LICENSE file.
+     <style name="Base.Theme.Chromium.TabbedMode" parent="Theme.Chromium.WithWindowAnimation">
+         <item name="android:statusBarColor">@macro/default_bg_color</item>
+         <item name="android:windowLightStatusBar">@bool/window_light_status_bar</item>
+-        <!-- The start screen shows only its background color, without the app icon. -->
+-        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@android:color/transparent</item>
++        <!-- Android draws the first launch before the browser can set a splash theme. -->
++        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/default_start_screen_icon</item>
+     </style>
+     <style name="Theme.Chromium.TabbedMode" parent="Base.Theme.Chromium.TabbedMode"/>
+ 
 diff --git a/chrome/android/java/res/xml/appearance_preferences.xml b/chrome/android/java/res/xml/appearance_preferences.xml
 --- a/chrome/android/java/res/xml/appearance_preferences.xml
 +++ b/chrome/android/java/res/xml/appearance_preferences.xml
@@ -68,7 +113,7 @@ diff --git a/chrome/android/java/res/xml/appearance_preferences.xml b/chrome/and
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
 +        android:order="11"
 +        android:key="launch_logo"
-+        android:defaultValue="false"
++        android:defaultValue="true"
 +        android:persistent="true"
 +        android:summary="@string/launch_logo_summary"
 +        android:title="@string/launch_logo_title" />
@@ -76,7 +121,7 @@ diff --git a/chrome/android/java/res/xml/appearance_preferences.xml b/chrome/and
 +    <org.chromium.components.browser_ui.settings.ChromeBaseListPreference
 +        android:order="12"
 +        android:key="launch_logo_animation"
-+        android:defaultValue="none"
++        android:defaultValue="spin"
 +        android:dependency="launch_logo"
 +        android:persistent="true"
 +        android:title="@string/launch_logo_animation_title" />
@@ -190,15 +235,17 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/appearance/sett
 diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
 --- a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
 +++ b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/NightModeUtils.java
-@@ -8,6 +8,7 @@ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_TH
+@@ -8,8 +8,8 @@ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_TH
  
  import android.app.Activity;
  import android.content.Context;
 +import android.content.SharedPreferences;
  import android.content.res.Configuration;
- import android.content.res.Resources;
+-import android.content.res.Resources;
  import android.os.Build;
-@@ -18,6 +19,7 @@ import androidx.annotation.StyleRes;
+ import android.view.ContextThemeWrapper;
+ 
+@@ -18,6 +18,7 @@ import androidx.annotation.StyleRes;
  import org.jni_zero.CalledByNative;
  import org.jni_zero.JNINamespace;
  
@@ -206,7 +253,7 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
  import org.chromium.base.ResettersForTesting;
  import org.chromium.build.annotations.NullMarked;
  import org.chromium.build.annotations.Nullable;
-@@ -28,6 +30,18 @@ import org.chromium.components.browser_ui.styles.ChromeColors;
+@@ -28,9 +29,20 @@ import org.chromium.components.browser_ui.styles.ChromeColors;
  @JNINamespace("night_mode")
  @NullMarked
  public class NightModeUtils {
@@ -223,18 +270,23 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +    public static final String LAUNCH_ANIMATION_BLINK = "blink";
 +
      /**
-      * Name of the start screen theme last passed to Android by this process, empty for the
-      * manifest theme. Android has no public getter, and this process is the only writer.
-@@ -141,18 +155,15 @@ public class NightModeUtils {
+-     * Name of the start screen theme last passed to Android by this process, empty for the
+-     * manifest theme. Android has no public getter, and this process is the only writer.
++     * Android has no getter for the start screen theme. Remember the last name we set.
+      */
+     private static @Nullable String sStartScreenThemeName;
+ 
+@@ -139,29 +151,65 @@ public class NightModeUtils {
+     }
+ 
      /**
-      * Sets the theme of the start screen that Android 13 and later show when the browser starts
-      * without a running activity. With AMOLED black on, it is light by day and black at night;
+-     * Sets the theme of the start screen that Android 13 and later show when the browser starts
+-     * without a running activity. With AMOLED black on, it is light by day and black at night;
 -     * otherwise it is the theme in the manifest. Both follow the system's dark mode, not the
 -     * browser's theme setting: Android keeps one such theme for the whole app, and custom tabs
 -     * follow the system's dark mode as well.
-+     * otherwise it is the theme in the manifest. The logo is on it only if the user turned it on.
-+     * All of them follow the system's dark mode, not the browser's theme setting: Android keeps one
-+     * such theme for the whole app, and custom tabs follow the system's dark mode as well.
++     * Sets the next start screen on Android 13 and later. It follows the system's dark mode,
++     * including for custom tabs. AMOLED black changes the background at night.
       *
       * @param activity Any running activity of the browser.
       */
@@ -248,8 +300,11 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +        @StyleRes int theme = getStartScreenTheme();
          // Android stores the theme by name. Each call goes to the system's package service, so
          // call it once per process and then only when the theme changes.
-         String name =
-@@ -162,6 +173,47 @@ public class NightModeUtils {
+-        String name =
+-                theme == Resources.ID_NULL ? "" : activity.getResources().getResourceName(theme);
++        String name = activity.getResources().getResourceName(theme);
+         if (name.equals(sStartScreenThemeName)) return;
+         activity.getSplashScreen().setSplashScreenTheme(theme);
          sStartScreenThemeName = name;
      }
  
@@ -261,18 +316,20 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
 +    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
 +    private static String getLaunchAnimation() {
 +        SharedPreferences prefs = ContextUtils.getAppSharedPreferences();
-+        return prefs.getString(PREF_LAUNCH_LOGO_ANIMATION, LAUNCH_ANIMATION_NONE);
++        return prefs.getString(PREF_LAUNCH_LOGO_ANIMATION, LAUNCH_ANIMATION_SPIN);
 +    }
 +
 +    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
 +    private static boolean isLaunchLogoEnabled() {
-+        return ContextUtils.getAppSharedPreferences().getBoolean(PREF_LAUNCH_LOGO, false);
++        return ContextUtils.getAppSharedPreferences().getBoolean(PREF_LAUNCH_LOGO, true);
 +    }
 +
 +    private static @StyleRes int getStartScreenTheme() {
 +        boolean amoled = ChromeColors.isAmoledBlackEnabled();
 +        if (!isLaunchLogoEnabled()) {
-+            return amoled ? R.style.Theme_BrowserUI_StartScreen_DayBlack : Resources.ID_NULL;
++            return amoled
++                    ? R.style.Theme_BrowserUI_StartScreen_DayBlack
++                    : R.style.Theme_BrowserUI_StartScreen;
 +        }
 +        return switch (getLaunchAnimation()) {
 +            case LAUNCH_ANIMATION_DRAW ->
@@ -746,10 +803,23 @@ diff --git a/components/browser_ui/theme/android/java/res/values/colors.xml b/co
 diff --git a/components/browser_ui/theme/android/templates/res/values/themes.xml b/components/browser_ui/theme/android/templates/res/values/themes.xml
 --- a/components/browser_ui/theme/android/templates/res/values/themes.xml
 +++ b/components/browser_ui/theme/android/templates/res/values/themes.xml
-@@ -355,6 +355,19 @@ Note: This is a jinja2 template, processed at build time into the final resource
-         <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_amoled_bg</item>
+@@ -347,13 +347,27 @@ Note: This is a jinja2 template, processed at build time into the final resource
+         <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">false</item>
      </style>
  
+-    <!-- Start screen theme while AMOLED black is on, set on Android 13 and later. It follows the
+-         system: light by day, black at night. Android looks it up by name at launch, so release
+-         builds keep its name. Like the tabbed browser theme, it shows no icon. -->
+-    <style name="Theme.BrowserUI.StartScreen.DayBlack" parent="Theme.BrowserUI.DayNight">
++    <!-- A disabled logo needs an explicit theme: the manifest now shows the spinning logo. -->
++    <style name="Theme.BrowserUI.StartScreen" parent="Theme.BrowserUI.DayNight">
+         <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@android:color/transparent</item>
++        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_bg</item>
++    </style>
++    <style name="Theme.BrowserUI.StartScreen.DayBlack" parent="Theme.BrowserUI.StartScreen">
++        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_amoled_bg</item>
++    </style>
++
 +    <!-- The same start screens with the logo, still or animated. Android gives an icon at most one
 +         second to play. -->
 +    {% for name, drawable in [("", ""), (".Draw", "_draw"), (".Spin", "_spin"), (".Blink", "_blink")] %}
@@ -759,11 +829,10 @@ diff --git a/components/browser_ui/theme/android/templates/res/values/themes.xml
 +        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_bg</item>
 +    </style>
 +    <style name="Theme.BrowserUI.StartScreen.DayBlack.Logo{{ name }}" parent="Theme.BrowserUI.StartScreen.Logo{{ name }}">
-+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_amoled_bg</item>
-+    </style>
+         <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_screen_amoled_bg</item>
+     </style>
 +    {% endfor %}
-+
+ 
      <!-- Theme overlays -->
      <style name="ThemeOverlay.BrowserUI.ElegantTextHeight" parent="">
-         <item name="android:elegantTextHeight">true</item>
 --
