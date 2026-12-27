@@ -21,6 +21,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  chrome/android/chrome_java_sources.gni        |   3 +
  chrome/android/java/AndroidManifest.xml       |  11 +
  .../res/drawable/widget_preview_wallpaper.xml |  17 ++
+ .../java/res/layout/search_widget_template.xml |   1 +
  .../res/layout/widget_preview_preference.xml  |  23 ++
  chrome/android/java/res/values/dimens.xml     |   4 +
  .../java/res/xml-v31/bookmark_widget_info.xml |  24 ++
@@ -38,14 +39,16 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../settings/WidgetSettingsFragment.java      | 209 +++++++++++++++
  .../android/quickactionsearchwidget/BUILD.gn  |   9 +-
  ...quick_action_search_widget_dino_layout.xml |   1 +
+ .../quick_action_search_widget_small_layout.xml |   3 +
  .../quick_action_search_widget_dino_info.xml  |  19 ++
  .../quick_action_search_widget_small_info.xml |  23 ++
  ...ickActionSearchWidgetProviderDelegate.java |  20 +-
  .../quickactionsearchwidget/WidgetStyle.java  | 246 ++++++++++++++++++
  .../WidgetStyleTest.java                      |  45 ++++
+ .../android/strings/android_chrome_strings.grd  |   2 +-
  .../Customize-home-screen-widgets.grdp        |  66 +++++
  .../delegate/HtmlColorPickerCoordinator.java  |   2 +-
- 28 files changed, 977 insertions(+), 15 deletions(-)
+ 31 files changed, 982 insertions(+), 16 deletions(-)
  create mode 100644 chrome/android/java/res/drawable/widget_preview_wallpaper.xml
  create mode 100644 chrome/android/java/res/layout/widget_preview_preference.xml
  create mode 100644 chrome/android/java/res/xml-v31/bookmark_widget_info.xml
@@ -149,6 +152,17 @@ new file mode 100644
 +        android:endColor="#CFE3D4" />
 +    <corners android:radius="16dp" />
 +</shape>
+diff --git a/chrome/android/java/res/layout/search_widget_template.xml b/chrome/android/java/res/layout/search_widget_template.xml
+--- a/chrome/android/java/res/layout/search_widget_template.xml
++++ b/chrome/android/java/res/layout/search_widget_template.xml
+@@ -40,6 +40,7 @@
+ 
+     <ImageView
+             android:id="@+id/microphone_icon"
++            android:visibility="gone"
+             android:layout_width="48dp"
+             android:layout_height="48dp"
+             android:src="@drawable/ic_mic_white_24dp"
 diff --git a/chrome/android/java/res/layout/widget_preview_preference.xml b/chrome/android/java/res/layout/widget_preview_preference.xml
 new file mode 100644
 --- /dev/null
@@ -957,6 +971,33 @@ diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/q
            android:layout_width="match_parent"
            android:layout_height="wrap_content"
            android:importantForAccessibility="no"
+diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/quick_action_search_widget_small_layout.xml b/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/quick_action_search_widget_small_layout.xml
+--- a/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/quick_action_search_widget_small_layout.xml
++++ b/chrome/browser/ui/android/quickactionsearchwidget/java/res/layout/quick_action_search_widget_small_layout.xml
+@@ -63,6 +63,7 @@
+ 
+         <ImageButton
+             android:id="@+id/voice_search_quick_action_button"
++            android:visibility="gone"
+             style="@style/QuickActionSearchWidgetSmallButton"
+             android:layout_marginHorizontal="@dimen/quick_action_search_widget_small_button_horizontal_margin"
+             android:contentDescription="@string/accessibility_toolbar_btn_mic"
+@@ -77,6 +78,7 @@
+ 
+         <ImageButton
+             android:id="@+id/lens_quick_action_button"
++            android:visibility="gone"
+             style="@style/QuickActionSearchWidget.SmallLensButton"
+             android:layout_marginHorizontal="@dimen/quick_action_search_widget_small_button_horizontal_margin"
+             android:contentDescription="@string/accessibility_btn_lens_camera"
+@@ -84,6 +86,7 @@
+ 
+         <ImageButton
+             android:id="@+id/dino_quick_action_button"
++            android:visibility="visible"
+             style="@style/QuickActionSearchWidget.SmallDinoButton"
+             android:layout_marginHorizontal="@dimen/quick_action_search_widget_small_button_horizontal_margin"
+             android:contentDescription="@string/accessibility_quick_action_search_widget_start_dino_game"
 diff --git a/chrome/browser/ui/android/quickactionsearchwidget/java/res/xml-v31/quick_action_search_widget_dino_info.xml b/chrome/browser/ui/android/quickactionsearchwidget/java/res/xml-v31/quick_action_search_widget_dino_info.xml
 new file mode 100644
 --- /dev/null
@@ -1374,6 +1415,18 @@ new file mode 100644
 +        }
 +    }
 +}
+diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+--- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
++++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+@@ -6935,7 +6935,7 @@
+         Google Lens is not available on this device
+       </message>
+       <message name="IDS_QUICK_ACTION_SEARCH_WIDGET_DESCRIPTION" desc="Description text for the quick action search widget">
+-        Search using keyboard, voice, Incognito, or camera
++        Search, open an Incognito tab or play the dinosaur game
+       </message>
+ 
+       <!-- Dino Widget -->
 diff --git a/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Customize-home-screen-widgets.grdp b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Customize-home-screen-widgets.grdp
 new file mode 100644
 --- /dev/null
