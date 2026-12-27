@@ -15,15 +15,15 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../base/version_info/VersionInfo.java        |   5 +-
  base/version_info/version_info.cc             |   4 +-
  chrome/android/BUILD.gn                       |  12 ++
- .../inline/BromiteInlineUpdateController.java | 124 +++++++-----------
+ .../inline/BromiteInlineUpdateController.java | 136 ++++++++----------
  .../chromium/chrome/browser/NavigateTest.java |   4 +-
  .../preferences/about_settings_bridge.cc      |   2 +-
  .../chrome/browser/omaha/OmahaPrefUtils.java  |  19 ++-
  .../browser/omaha/UpdateMenuItemHelper.java   |   2 +-
- .../browser/omaha/UpdateStatusProvider.java   |  39 +++---
+ .../browser/omaha/UpdateStatusProvider.java   |  39 ++---
  .../chrome/browser/omaha/VersionNumber.java   |  50 ++++---
  .../browser/omaha/VersionNumberTest.java      |  35 +++++
- 11 files changed, 171 insertions(+), 125 deletions(-)
+ 11 files changed, 182 insertions(+), 126 deletions(-)
 
 diff --git a/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java b/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java
 --- a/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java
@@ -80,7 +80,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/BromiteInlineUpdateController.java b/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/BromiteInlineUpdateController.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/BromiteInlineUpdateController.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/BromiteInlineUpdateController.java
-@@ -54,7 +54,6 @@ import java.io.InputStream;
+@@ -54,22 +54,27 @@ import java.io.InputStream;
  import java.net.MalformedURLException;
  import java.net.URL;
  import java.net.HttpURLConnection;
@@ -88,8 +88,10 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
  
  import org.chromium.chrome.browser.endpoint_fetcher.EndpointFetcher;
  import org.chromium.chrome.browser.endpoint_fetcher.EndpointResponse;
-@@ -62,14 +61,19 @@ import org.chromium.chrome.browser.endpoint_fetcher.EndpointResponse;
- public class BromiteInlineUpdateController implements InlineUpdateController {
+ 
+-public class BromiteInlineUpdateController implements InlineUpdateController {
++public class BromiteInlineUpdateController
++        implements InlineUpdateController, SharedPreferences.OnSharedPreferenceChangeListener {
  
      private static final String TAG = "BromiteInlineUpdateController";
 -    private final String REDIRECT_URL_PREFIX = "https://github.com/hawkff/serenitty/releases/download/";
@@ -110,7 +112,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
      }
  
      @Override
-@@ -106,6 +110,7 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -106,6 +111,7 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
                          + "}");
  
      private boolean mEnabled = true;
@@ -118,18 +120,34 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
      private Runnable mCallback;
      private @Nullable @UpdateStatusProvider.UpdateState Integer mUpdateState =
                                                      UpdateStatusProvider.UpdateState.NONE;
-@@ -145,7 +150,9 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -116,6 +122,15 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+     @Override
+     public void setCallback(Runnable callback) {
+         mCallback = callback;
++        OmahaPrefUtils.getSharedPreferences().registerOnSharedPreferenceChangeListener(this);
++    }
++
++    @Override
++    public void onSharedPreferenceChanged(SharedPreferences preferences, String key) {
++        if (OmahaPrefUtils.PREF_ALLOW_INLINE_UPDATE.equals(key)) {
++            // About also clears the cached tag. Drop the live offer on the same change.
++            postStatus(UpdateStatusProvider.UpdateState.NONE, "");
++        }
+     }
+ 
+     @Override
+@@ -145,7 +160,9 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
          ChromeActivity thisActivity = (ChromeActivity) activity;
          // Always open in new incognito tab
          TabCreator tabCreator = thisActivity.getTabCreator(true);
 -        tabCreator.createNewTab(new LoadUrlParams(mUpdateUrl, PageTransition.AUTO_BOOKMARK),
-+        String url = getDownloadUrl();
++        String url = mUpdateUrl.isEmpty() ? getDownloadUrl() : mUpdateUrl;
 +        if (url.isEmpty()) return;
 +        tabCreator.createNewTab(new LoadUrlParams(url, PageTransition.AUTO_BOOKMARK),
                  TabLaunchType.FROM_LINK, thisActivity.getActivityTab());
      }
  
-@@ -160,46 +167,24 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -160,46 +177,24 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
              return;
          }
  
@@ -192,7 +210,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
      }
  
      private boolean shallUpdate() {
-@@ -212,46 +197,33 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -212,46 +207,33 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
      private void checkLatestVersion(final Callback<VersionNumber> callback) {
          assert UPDATE_VERSION_URL != null;
  
