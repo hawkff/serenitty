@@ -15,15 +15,15 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../base/version_info/VersionInfo.java        |   5 +-
  base/version_info/version_info.cc             |   4 +-
  chrome/android/BUILD.gn                       |  12 ++
- .../inline/BromiteInlineUpdateController.java | 118 +++++++-----------
+ .../inline/BromiteInlineUpdateController.java | 124 +++++++-----------
  .../chromium/chrome/browser/NavigateTest.java |   4 +-
  .../preferences/about_settings_bridge.cc      |   2 +-
- .../chrome/browser/omaha/OmahaPrefUtils.java  |   7 +-
+ .../chrome/browser/omaha/OmahaPrefUtils.java  |  19 ++-
  .../browser/omaha/UpdateMenuItemHelper.java   |   2 +-
- .../browser/omaha/UpdateStatusProvider.java   |  19 ++-
- .../chrome/browser/omaha/VersionNumber.java   |  50 +++++---
- .../browser/omaha/VersionNumberTest.java      |  35 ++++++
- 11 files changed, 148 insertions(+), 110 deletions(-)
+ .../browser/omaha/UpdateStatusProvider.java   |  39 +++---
+ .../chrome/browser/omaha/VersionNumber.java   |  50 ++++---
+ .../browser/omaha/VersionNumberTest.java      |  35 +++++
+ 11 files changed, 171 insertions(+), 125 deletions(-)
 
 diff --git a/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java b/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java
 --- a/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java
@@ -88,7 +88,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
  
  import org.chromium.chrome.browser.endpoint_fetcher.EndpointFetcher;
  import org.chromium.chrome.browser.endpoint_fetcher.EndpointResponse;
-@@ -62,14 +61,15 @@ import org.chromium.chrome.browser.endpoint_fetcher.EndpointResponse;
+@@ -62,14 +61,19 @@ import org.chromium.chrome.browser.endpoint_fetcher.EndpointResponse;
  public class BromiteInlineUpdateController implements InlineUpdateController {
  
      private static final String TAG = "BromiteInlineUpdateController";
@@ -102,11 +102,15 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
      @Override
      public String getDownloadUrl() {
 -        return UPDATE_VERSION_URL + BuildConfig.BUILD_TARGET_CPU + "_ChromePublic.apk";
-+        return UPDATE_VERSION_URL + APK_NAME;
++        // Only discovery uses "latest". Download the exact release we checked.
++        String tag = OmahaPrefUtils.getLatestReleaseTag();
++        VersionNumber release = VersionNumber.fromReleaseTag(tag);
++        if (release == null || !OmahaPrefUtils.isNewVersionAvailableByVersion(release)) return "";
++        return REDIRECT_URL_PREFIX + tag + "/" + APK_NAME;
      }
  
      @Override
-@@ -106,6 +106,7 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -106,6 +110,7 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
                          + "}");
  
      private boolean mEnabled = true;
@@ -114,18 +118,18 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
      private Runnable mCallback;
      private @Nullable @UpdateStatusProvider.UpdateState Integer mUpdateState =
                                                      UpdateStatusProvider.UpdateState.NONE;
-@@ -145,7 +146,9 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -145,7 +150,9 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
          ChromeActivity thisActivity = (ChromeActivity) activity;
          // Always open in new incognito tab
          TabCreator tabCreator = thisActivity.getTabCreator(true);
 -        tabCreator.createNewTab(new LoadUrlParams(mUpdateUrl, PageTransition.AUTO_BOOKMARK),
-+        // A cached notification has no in-memory URL after a restart.
-+        String url = mUpdateUrl.isEmpty() ? getDownloadUrl() : mUpdateUrl;
++        String url = getDownloadUrl();
++        if (url.isEmpty()) return;
 +        tabCreator.createNewTab(new LoadUrlParams(url, PageTransition.AUTO_BOOKMARK),
                  TabLaunchType.FROM_LINK, thisActivity.getActivityTab());
      }
  
-@@ -160,46 +163,24 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -160,46 +167,24 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
              return;
          }
  
@@ -188,7 +192,13 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
      }
  
      private boolean shallUpdate() {
-@@ -217,41 +198,28 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -212,46 +197,33 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+     private void checkLatestVersion(final Callback<VersionNumber> callback) {
+         assert UPDATE_VERSION_URL != null;
+ 
+-        String urlToCheck = getDownloadUrl();
++        String urlToCheck = UPDATE_VERSION_URL + APK_NAME;
+         Log.i(TAG, "BromiteUpdater: fetching with HEAD '%s'", urlToCheck);
  
          EndpointFetcher.nativeHeadWithNoAuth(
                  (endpointResponse) -> {
@@ -237,7 +247,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
 +                                redirect.length() - APK_NAME.length() - 1);
 +                        VersionNumber version = VersionNumber.fromReleaseTag(tag);
 +                        if (version != null) {
-+                            OmahaPrefUtils.setLatestModifiedVersion(version.toString());
++                            OmahaPrefUtils.setLatestReleaseTag(tag);
 +                            callback.onResult(version);
 +                            return;
 +                        }
@@ -306,7 +316,15 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
  
  @NullMarked
  public class OmahaPrefUtils {
-@@ -34,7 +34,7 @@ public class OmahaPrefUtils {
+@@ -27,14 +27,14 @@ public class OmahaPrefUtils {
+     static final String PREF_TIMESTAMP_FOR_NEXT_POST_ATTEMPT = "timestampForNextPostAttempt";
+     static final String PREF_TIMESTAMP_OF_INSTALL = "timestampOfInstall";
+     public static final String PREF_TIMESTAMP_OF_REQUEST = "timestampOfRequest";
+-    static final String PREF_LATEST_MODIFIED_VERSION = "latestModifiedVersion";
++    private static final String PREF_LATEST_RELEASE_TAG = "latestReleaseTag";
+     static final String PREF_LATEST_UPSTREAM_VERSION = "latestUpstreamVersion";
+     public static final String PREF_ALLOW_INLINE_UPDATE = "allowInlineUpdate";
+ 
      static final String TAG = "omaha_utils";
  
      public static boolean isNewVersionAvailableByVersion(VersionNumber latestVersion) {
@@ -315,14 +333,33 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
          if (mCurrentProductVersion == null) {
              Log.e(TAG, "BromiteUpdater: current product version is null");
              return false;
-@@ -57,6 +57,7 @@ public class OmahaPrefUtils {
+@@ -53,10 +53,15 @@ public class OmahaPrefUtils {
+         editor.apply();
+     }
+ 
+-    public static void setLatestModifiedVersion(String version) {
++    public static String getLatestReleaseTag() {
++        return getSharedPreferences().getString(PREF_LATEST_RELEASE_TAG, "");
++    }
++
++    public static void setLatestReleaseTag(String tag) {
          SharedPreferences preferences = getSharedPreferences();
          SharedPreferences.Editor editor = preferences.edit();
-         editor.putString(PREF_LATEST_MODIFIED_VERSION, version);
+-        editor.putString(PREF_LATEST_MODIFIED_VERSION, version);
++        editor.putString(PREF_LATEST_RELEASE_TAG, tag);
 +        editor.putLong(PREF_TIMESTAMP_OF_REQUEST, System.currentTimeMillis());
          editor.apply();
      }
  
+@@ -71,7 +76,7 @@ public class OmahaPrefUtils {
+         SharedPreferences preferences = getSharedPreferences();
+         SharedPreferences.Editor editor = preferences.edit();
+         editor.putLong(PREF_TIMESTAMP_OF_REQUEST, 0);
+-        editor.putString(PREF_LATEST_MODIFIED_VERSION, "");
++        editor.remove(PREF_LATEST_RELEASE_TAG);
+         editor.putString(PREF_LATEST_UPSTREAM_VERSION, "");
+         editor.apply();
+     }
 diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
 --- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
 +++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
@@ -338,7 +375,7 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
 diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateStatusProvider.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateStatusProvider.java
 --- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateStatusProvider.java
 +++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateStatusProvider.java
-@@ -294,12 +294,19 @@ public abstract class UpdateStatusProvider implements ActivityStateListener {
+@@ -294,12 +294,20 @@ public abstract class UpdateStatusProvider implements ActivityStateListener {
                  }
              }
          } else {
@@ -349,7 +386,8 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
 -            mStatus.updateState = inlineState;
 -            mStatus.updateUrl = mInlineController.getUpdateUrl();
 +            SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
-+            String latest = prefs.getString(OmahaPrefUtils.PREF_LATEST_MODIFIED_VERSION, "");
++            VersionNumber release = VersionNumber.fromReleaseTag(OmahaPrefUtils.getLatestReleaseTag());
++            String latest = release == null ? null : release.toString();
 +            @UpdateState int inlineState = mInlineController.getStatus();
 +            if (!prefs.getBoolean(OmahaPrefUtils.PREF_ALLOW_INLINE_UPDATE, false)) {
 +                mStatus = new UpdateStatus();
@@ -364,6 +402,33 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
          }
  
          if (!mRecordedInitialStatus) {
+@@ -371,17 +379,16 @@ public abstract class UpdateStatusProvider implements ActivityStateListener {
+             UpdateStatus status = new UpdateStatus();
+ 
+             SharedPreferences preferences = OmahaPrefUtils.getSharedPreferences();
+-            status.latestVersion = preferences.getString(OmahaPrefUtils.PREF_LATEST_MODIFIED_VERSION, "");
+-
++            VersionNumber latestVersion =
++                    VersionNumber.fromReleaseTag(OmahaPrefUtils.getLatestReleaseTag());
+             status.updateState = UpdateState.NONE;
+-            if (status.latestVersion != null && status.latestVersion.length() != 0) {
+-                VersionNumber latestVersion = VersionNumber.fromString(status.latestVersion);
+-                if (latestVersion == null) {
+-                   Log.e(TAG, "BromiteUpdater: stored latest version '%s' is invalid", status.latestVersion);
+-                } else if (OmahaPrefUtils.isNewVersionAvailableByVersion(latestVersion)) {
+-                   status.updateState = UpdateState.INLINE_UPDATE_AVAILABLE;
+-                   status.updateUrl = mInlineController.getDownloadUrl();
+-                   return status;
++            if (latestVersion != null) {
++                status.latestVersion = latestVersion.toString();
++                String url = mInlineController.getDownloadUrl();
++                if (!url.isEmpty()) {
++                    status.updateState = UpdateState.INLINE_UPDATE_AVAILABLE;
++                    status.updateUrl = url;
++                    return status;
+                 }
+                 String latestUpstreamVersion = preferences.getString(OmahaPrefUtils.PREF_LATEST_UPSTREAM_VERSION, "");
+                 if (latestUpstreamVersion != null && latestUpstreamVersion.length() != 0) {
 diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumber.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumber.java
 --- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumber.java
 +++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumber.java
