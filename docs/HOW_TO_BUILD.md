@@ -252,6 +252,24 @@ Use the same command with `out/fast-arm64` or `out/release-x64`. Run it in a she
 
 The APK is written to `out/<dir>/apks/ChromePublic.apk`, with package name `xyz.serenitty.browser`.
 
+## Android release versions
+
+Keep `build/RELEASE` at the Chromium tag. For each Serenitty release, increase
+`serenitty_revision` in [build/cromite.gn_args](../build/cromite.gn_args).
+Start at 1 and never reset it, even after a Chromium upgrade. Regenerate
+the build arguments after changing it.
+
+For example, Chromium `160.0.8195.60` and revision 1 produce version
+`160.0.8195.60-r1` and Android version code `820000001`. The code is
+`820000000 + serenitty_revision`, above the last unnumbered ARM64 build
+at `819506002`. Tag the release `v<version>-<full commit hash>`. Use the
+APK version name, including the revision, as the release title.
+
+The updater requires a higher revision and the same or newer Chromium.
+Browsers without revision support only notice Chromium upgrades. To get
+the first revision on the same Chromium version, install the signed APK
+over the existing app once.
+
 ## Steps of upstream's build to skip
 
 Upstream Cromite builds inside its own Ubuntu container images and runs some steps that fail or do nothing here:

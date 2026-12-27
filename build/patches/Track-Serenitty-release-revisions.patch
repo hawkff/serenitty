@@ -1,0 +1,586 @@
+From: hawkff <109485367+hawkff@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 15:42:01 +0000
+Subject: Track Serenitty release revisions
+
+Give each Android APK a higher version code, even when Chromium stays
+at the same version. Show the revision in About and keep the internal
+Chromium version numeric.
+
+Read the revision from the release tag and keep it in the update cache.
+Offer a new revision only if it does not roll back Chromium. Restore
+the menu item after a restart and remember which revision was clicked.
+
+License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
+---
+ .../base/version_info/VersionInfo.java        |   5 +-
+ base/version_info/version_info.cc             |   4 +-
+ chrome/android/BUILD.gn                       |  12 ++
+ .../inline/BromiteInlineUpdateController.java | 136 ++++++++----------
+ .../chromium/chrome/browser/NavigateTest.java |   4 +-
+ .../preferences/about_settings_bridge.cc      |   2 +-
+ .../chrome/browser/omaha/OmahaPrefUtils.java  |  19 ++-
+ .../browser/omaha/UpdateMenuItemHelper.java   |   2 +-
+ .../browser/omaha/UpdateStatusProvider.java   |  39 ++---
+ .../chrome/browser/omaha/VersionNumber.java   |  50 ++++---
+ .../browser/omaha/VersionNumberTest.java      |  35 +++++
+ 11 files changed, 182 insertions(+), 126 deletions(-)
+
+diff --git a/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java b/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java
+--- a/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java
++++ b/base/version_info/android/java/src/org/chromium/base/version_info/VersionInfo.java
+@@ -84,7 +84,10 @@ public class VersionInfo {
+      * @return The version number.
+      */
+     public static String getProductVersion() {
+-        return ApkInfo.getPackageVersionName();
++        // Match native GetVersionNumber(). Only the app version carries the revision.
++        String name = ApkInfo.getPackageVersionName();
++        int revision = name.indexOf("-r");
++        return revision < 0 ? name : name.substring(0, revision);
+     }
+ 
+     /**
+diff --git a/base/version_info/version_info.cc b/base/version_info/version_info.cc
+--- a/base/version_info/version_info.cc
++++ b/base/version_info/version_info.cc
+@@ -19,7 +19,9 @@ namespace version_info {
+ 
+ #if BUILDFLAG(IS_ANDROID)
+ std::string_view GetVersionNumber() {
+-  return base::android::apk_info::package_version_name();
++  // Chromium needs a numeric version even when the APK has a release revision.
++  std::string_view name = base::android::apk_info::package_version_name();
++  return name.substr(0, name.find("-r"));
+ }
+ #endif
+ 
+diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
+--- a/chrome/android/BUILD.gn
++++ b/chrome/android/BUILD.gn
+@@ -2130,7 +2130,19 @@ if (_is_default_toolchain) {
+     }
+   }
+ 
++  declare_args() {
++    # Leave Chromium's numbering alone for builds without the Serenitty arguments.
++    serenitty_revision = -1
++  }
++
+   chrome_public_apk_or_module_tmpl("chrome_public_apk") {
++    if (serenitty_revision != -1) {
++      assert(serenitty_revision > 0 && serenitty_revision < 1000000000)
++      # Start above all pre-revision APKs, including arm64 at 819506002.
++      _code = 820000000 + serenitty_revision
++      version_code = "$_code"
++      version_name = "${chrome_version_name}-r${serenitty_revision}"
++    }
+     target_type = "android_apk"
+     apk_name = "ChromePublic"
+     if (defined(android_app_secondary_abi)) {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/BromiteInlineUpdateController.java b/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/BromiteInlineUpdateController.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/BromiteInlineUpdateController.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/BromiteInlineUpdateController.java
+@@ -54,22 +54,27 @@ import java.io.InputStream;
+ import java.net.MalformedURLException;
+ import java.net.URL;
+ import java.net.HttpURLConnection;
+-import java.util.regex.Pattern;
+ 
+ import org.chromium.chrome.browser.endpoint_fetcher.EndpointFetcher;
+ import org.chromium.chrome.browser.endpoint_fetcher.EndpointResponse;
+ 
+-public class BromiteInlineUpdateController implements InlineUpdateController {
++public class BromiteInlineUpdateController
++        implements InlineUpdateController, SharedPreferences.OnSharedPreferenceChangeListener {
+ 
+     private static final String TAG = "BromiteInlineUpdateController";
+-    private final String REDIRECT_URL_PREFIX = "https://github.com/hawkff/serenitty/releases/download/";
++    private static final String REDIRECT_URL_PREFIX = "https://github.com/hawkff/serenitty/releases/download/";
++    private static final String APK_NAME = BuildConfig.BUILD_TARGET_CPU + "_ChromePublic.apk";
+     private static final String UPDATE_VERSION_URL = "https://github.com/hawkff/serenitty/releases/latest/download/";
+     private final String UPSTREAM_VERSION_URL = "";
+     public static final String VULNERABLE_VERSION_DOC_URL = "";
+ 
+     @Override
+     public String getDownloadUrl() {
+-        return UPDATE_VERSION_URL + BuildConfig.BUILD_TARGET_CPU + "_ChromePublic.apk";
++        // Only discovery uses "latest". Download the exact release we checked.
++        String tag = OmahaPrefUtils.getLatestReleaseTag();
++        VersionNumber release = VersionNumber.fromReleaseTag(tag);
++        if (release == null || !OmahaPrefUtils.isNewVersionAvailableByVersion(release)) return "";
++        return REDIRECT_URL_PREFIX + tag + "/" + APK_NAME;
+     }
+ 
+     @Override
+@@ -106,6 +111,7 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+                         + "}");
+ 
+     private boolean mEnabled = true;
++    private boolean mChecking;
+     private Runnable mCallback;
+     private @Nullable @UpdateStatusProvider.UpdateState Integer mUpdateState =
+                                                     UpdateStatusProvider.UpdateState.NONE;
+@@ -116,6 +122,15 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+     @Override
+     public void setCallback(Runnable callback) {
+         mCallback = callback;
++        OmahaPrefUtils.getSharedPreferences().registerOnSharedPreferenceChangeListener(this);
++    }
++
++    @Override
++    public void onSharedPreferenceChanged(SharedPreferences preferences, String key) {
++        if (OmahaPrefUtils.PREF_ALLOW_INLINE_UPDATE.equals(key)) {
++            // About also clears the cached tag. Drop the live offer on the same change.
++            postStatus(UpdateStatusProvider.UpdateState.NONE, "");
++        }
+     }
+ 
+     @Override
+@@ -145,7 +160,9 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+         ChromeActivity thisActivity = (ChromeActivity) activity;
+         // Always open in new incognito tab
+         TabCreator tabCreator = thisActivity.getTabCreator(true);
+-        tabCreator.createNewTab(new LoadUrlParams(mUpdateUrl, PageTransition.AUTO_BOOKMARK),
++        String url = mUpdateUrl.isEmpty() ? getDownloadUrl() : mUpdateUrl;
++        if (url.isEmpty()) return;
++        tabCreator.createNewTab(new LoadUrlParams(url, PageTransition.AUTO_BOOKMARK),
+                 TabLaunchType.FROM_LINK, thisActivity.getActivityTab());
+     }
+ 
+@@ -160,46 +177,24 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+             return;
+         }
+ 
+-        // do not pull state if there is already a state set
+-        if (mUpdateState != UpdateStatusProvider.UpdateState.NONE)
+-            return;
+-
+-        if (shallUpdate() == false)
+-            return;
++        if (mChecking || !shallUpdate()) return;
+ 
+-        switch (mUpdateState) {
+-            case UpdateStatusProvider.UpdateState.INLINE_UPDATE_AVAILABLE:
+-                break;
+-            case UpdateStatusProvider.UpdateState.NONE:
+-                OmahaPrefUtils.resetUpdatePrefs();
+-                checkLatestVersion((latestVersion) -> {
+-                    if (latestVersion == null) return;
+-
+-                    if (OmahaPrefUtils.isNewVersionAvailableByVersion(latestVersion)) {
+-                        postStatus(UpdateStatusProvider.UpdateState.INLINE_UPDATE_AVAILABLE, getDownloadUrl());
+-                    } else {
+-                        checkLatestUpstreamVersion((latestUpstreamVersion) -> {
+-                           if (latestUpstreamVersion == null) return;
+-                           if (OmahaPrefUtils.isNewVersionAvailableByVersion(latestUpstreamVersion)) {
+-                               postStatus(UpdateStatusProvider.UpdateState.VULNERABLE_VERSION, VULNERABLE_VERSION_DOC_URL);
+-                           }
+-                        });
+-                    }
+-                });
+-                break;
+-            case UpdateStatusProvider.UpdateState.INLINE_UPDATE_READY:
+-                // Intentional fall through.
+-            case UpdateStatusProvider.UpdateState.INLINE_UPDATE_FAILED:
+-                // Intentional fall through.
+-            case UpdateStatusProvider.UpdateState.INLINE_UPDATE_DOWNLOADING:
+-                // Intentional fall through.
+-            case UpdateStatusProvider.UpdateState.UNSUPPORTED_OS_VERSION:
+-                // Intentional fall through.
+-            case UpdateStatusProvider.UpdateState.VULNERABLE_VERSION:
+-                // Intentional fall through.
+-            default:
++        mChecking = true;
++        checkLatestVersion(latestVersion -> {
++            mChecking = false;
++            // Keep the last confirmed release and its notification when offline.
++            if (latestVersion == null) return;
++            if (OmahaPrefUtils.isNewVersionAvailableByVersion(latestVersion)) {
++                postStatus(UpdateStatusProvider.UpdateState.INLINE_UPDATE_AVAILABLE, getDownloadUrl());
+                 return;
+-        }
++            }
++            postStatus(UpdateStatusProvider.UpdateState.NONE, "");
++            checkLatestUpstreamVersion(upstream -> {
++                if (upstream != null && OmahaPrefUtils.isNewVersionAvailableByVersion(upstream)) {
++                    postStatus(UpdateStatusProvider.UpdateState.VULNERABLE_VERSION, VULNERABLE_VERSION_DOC_URL);
++                }
++            });
++        });
+     }
+ 
+     private boolean shallUpdate() {
+@@ -212,46 +207,33 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+     private void checkLatestVersion(final Callback<VersionNumber> callback) {
+         assert UPDATE_VERSION_URL != null;
+ 
+-        String urlToCheck = getDownloadUrl();
++        String urlToCheck = UPDATE_VERSION_URL + APK_NAME;
+         Log.i(TAG, "BromiteUpdater: fetching with HEAD '%s'", urlToCheck);
+ 
+         EndpointFetcher.nativeHeadWithNoAuth(
+                 (endpointResponse) -> {
+-                    boolean versionFound = false;
+-                    String redirectURL = endpointResponse.getRedirectUrl();
+-                    if (redirectURL != null) {
+-                        Log.i(TAG, "BromiteUpdater: obtained response '%s' and redirect URL '%s'", endpointResponse.getResponseString(), redirectURL);
+-                        if (redirectURL.indexOf(REDIRECT_URL_PREFIX) == 0) {
+-                            redirectURL = redirectURL.substring(REDIRECT_URL_PREFIX.length());
+-                            // adapt url
+-                            // example https://github.com/hawkff/serenitty/releases/download/v114.0.5735.199-af55aa0ddfc47fbaffafd60c385d4c43c7c5ad0c
+-                            String[] url_parts = redirectURL.split(Pattern.quote("-"));
+-                            if (url_parts.length > 0) {
+-                                redirectURL = url_parts[0].substring(1);
+-                                Log.e(TAG, redirectURL);
+-                            }
+-                            String[] parts = redirectURL.split(Pattern.quote("/"));
+-                            if (parts.length > 0) {
+-                                VersionNumber version = VersionNumber.fromString(parts[0]);
+-                                if (version != null) {
+-                                    versionFound = true;
+-                                    if (UPSTREAM_VERSION_URL.equals(""))
+-                                        OmahaPrefUtils.updateLastPushedTimeStamp(System.currentTimeMillis());
+-                                    OmahaPrefUtils.setLatestModifiedVersion(parts[0]);
+-                                    callback.onResult(version);
+-                                    return;
+-                                }
+-                            }
+-                        }
++                    if (!OmahaPrefUtils.getSharedPreferences().getBoolean(
++                            OmahaPrefUtils.PREF_ALLOW_INLINE_UPDATE, false)) {
++                        callback.onResult(null);
++                        return;
+                     }
+-                    if (!versionFound) {
+-                        // retry after 1 hour
+-                        OmahaPrefUtils.updateLastPushedTimeStamp(
+-                            System.currentTimeMillis() - getUpdateNotificationInterval() +
+-                            DateUtils.HOUR_IN_MILLIS);
+-                        Log.e(TAG, "BromiteUpdater: failed, will retry in 1 hour");
++                    String redirect = endpointResponse.getRedirectUrl();
++                    if (redirect != null && redirect.startsWith(REDIRECT_URL_PREFIX)
++                            && redirect.length() > REDIRECT_URL_PREFIX.length() + APK_NAME.length() + 1
++                            && redirect.endsWith("/" + APK_NAME)) {
++                        String tag = redirect.substring(REDIRECT_URL_PREFIX.length(),
++                                redirect.length() - APK_NAME.length() - 1);
++                        VersionNumber version = VersionNumber.fromReleaseTag(tag);
++                        if (version != null) {
++                            OmahaPrefUtils.setLatestReleaseTag(tag);
++                            callback.onResult(version);
++                            return;
++                        }
+                     }
+-
++                    OmahaPrefUtils.updateLastPushedTimeStamp(
++                            System.currentTimeMillis() - getUpdateNotificationInterval()
++                                    + DateUtils.HOUR_IN_MILLIS);
++                    Log.e(TAG, "BromiteUpdater: failed, will retry in 1 hour");
+                     callback.onResult(null);
+                 },
+                 ProfileManager.getLastUsedRegularProfile(),
+diff --git a/chrome/android/javatests/src/org/chromium/chrome/browser/NavigateTest.java b/chrome/android/javatests/src/org/chromium/chrome/browser/NavigateTest.java
+--- a/chrome/android/javatests/src/org/chromium/chrome/browser/NavigateTest.java
++++ b/chrome/android/javatests/src/org/chromium/chrome/browser/NavigateTest.java
+@@ -28,7 +28,6 @@ import org.junit.Test;
+ import org.junit.runner.RunWith;
+ 
+ import org.chromium.base.ApiCompatibilityUtils;
+-import org.chromium.base.ApkInfo;
+ import org.chromium.base.ContextUtils;
+ import org.chromium.base.DeviceInfo;
+ import org.chromium.base.FakeTimeTestRule;
+@@ -43,6 +42,7 @@ import org.chromium.base.test.util.Feature;
+ import org.chromium.base.test.util.HistogramWatcher;
+ import org.chromium.base.test.util.Restriction;
+ import org.chromium.base.test.util.UrlUtils;
++import org.chromium.base.version_info.VersionInfo;
+ import org.chromium.chrome.R;
+ import org.chromium.chrome.browser.back_press.BackPressMetrics;
+ import org.chromium.chrome.browser.tab.Tab;
+@@ -278,7 +278,7 @@ public class NavigateTest {
+     // TODO(crbug.com/40612550) Remove switch when UA-CH-* launched.
+     public void testRequestDesktopSiteClientHintsForDesktopAndroidFormFactor() throws Exception {
+         Map<String, String> clientHints = new HashMap<>();
+-        String packageVersionName = ApkInfo.getPackageVersionName();
++        String packageVersionName = VersionInfo.getProductVersion();
+         String[] versionNameParts = packageVersionName.split("\\.");
+         Assert.assertTrue(versionNameParts.length > 0);
+         String packageMajorVersionName = versionNameParts[0];
+diff --git a/chrome/browser/android/preferences/about_settings_bridge.cc b/chrome/browser/android/preferences/about_settings_bridge.cc
+--- a/chrome/browser/android/preferences/about_settings_bridge.cc
++++ b/chrome/browser/android/preferences/about_settings_bridge.cc
+@@ -17,7 +17,7 @@ const char kSeparator[] = " ";
+ 
+ static std::string JNI_AboutSettingsBridge_GetApplicationVersion() {
+   return base::JoinString({base::android::apk_info::host_package_label(),
+-                           version_info::GetVersionNumber()},
++                           base::android::apk_info::package_version_name()},
+                           kSeparator);
+ }
+ 
+diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/OmahaPrefUtils.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/OmahaPrefUtils.java
+--- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/OmahaPrefUtils.java
++++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/OmahaPrefUtils.java
+@@ -7,10 +7,10 @@ package org.chromium.chrome.browser.omaha;
+ import android.content.Context;
+ import android.content.SharedPreferences;
+ 
+-import org.chromium.base.Log;
++import org.chromium.base.ApkInfo;
+ import org.chromium.base.ContextUtils;
++import org.chromium.base.Log;
+ import org.chromium.build.annotations.NullMarked;
+-import org.chromium.base.version_info.VersionInfo;
+ 
+ @NullMarked
+ public class OmahaPrefUtils {
+@@ -27,14 +27,14 @@ public class OmahaPrefUtils {
+     static final String PREF_TIMESTAMP_FOR_NEXT_POST_ATTEMPT = "timestampForNextPostAttempt";
+     static final String PREF_TIMESTAMP_OF_INSTALL = "timestampOfInstall";
+     public static final String PREF_TIMESTAMP_OF_REQUEST = "timestampOfRequest";
+-    static final String PREF_LATEST_MODIFIED_VERSION = "latestModifiedVersion";
++    private static final String PREF_LATEST_RELEASE_TAG = "latestReleaseTag";
+     static final String PREF_LATEST_UPSTREAM_VERSION = "latestUpstreamVersion";
+     public static final String PREF_ALLOW_INLINE_UPDATE = "allowInlineUpdate";
+ 
+     static final String TAG = "omaha_utils";
+ 
+     public static boolean isNewVersionAvailableByVersion(VersionNumber latestVersion) {
+-        VersionNumber mCurrentProductVersion = VersionNumber.fromString(VersionInfo.getProductVersion());
++        VersionNumber mCurrentProductVersion = VersionNumber.fromString(ApkInfo.getPackageVersionName());
+         if (mCurrentProductVersion == null) {
+             Log.e(TAG, "BromiteUpdater: current product version is null");
+             return false;
+@@ -53,10 +53,15 @@ public class OmahaPrefUtils {
+         editor.apply();
+     }
+ 
+-    public static void setLatestModifiedVersion(String version) {
++    public static String getLatestReleaseTag() {
++        return getSharedPreferences().getString(PREF_LATEST_RELEASE_TAG, "");
++    }
++
++    public static void setLatestReleaseTag(String tag) {
+         SharedPreferences preferences = getSharedPreferences();
+         SharedPreferences.Editor editor = preferences.edit();
+-        editor.putString(PREF_LATEST_MODIFIED_VERSION, version);
++        editor.putString(PREF_LATEST_RELEASE_TAG, tag);
++        editor.putLong(PREF_TIMESTAMP_OF_REQUEST, System.currentTimeMillis());
+         editor.apply();
+     }
+ 
+@@ -71,7 +76,7 @@ public class OmahaPrefUtils {
+         SharedPreferences preferences = getSharedPreferences();
+         SharedPreferences.Editor editor = preferences.edit();
+         editor.putLong(PREF_TIMESTAMP_OF_REQUEST, 0);
+-        editor.putString(PREF_LATEST_MODIFIED_VERSION, "");
++        editor.remove(PREF_LATEST_RELEASE_TAG);
+         editor.putString(PREF_LATEST_UPSTREAM_VERSION, "");
+         editor.apply();
+     }
+diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
+--- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
++++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
+@@ -315,7 +315,7 @@ public class UpdateMenuItemHelper {
+                     showBadge |= !TextUtils.equals(
+                         getPrefService().getString(
+                                 Pref.LATEST_VERSION_WHEN_CLICKED_UPDATE_MENU_ITEM),
+-                        mStatus.latestUnsupportedVersion);
++                        mStatus.latestVersion);
+                     if (showBadge) {
+                         mMenuUiState.buttonState = new MenuButtonState();
+                         mMenuUiState.buttonState.menuContentDescription = R.string.accessibility_toolbar_btn_menu_update;
+diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateStatusProvider.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateStatusProvider.java
+--- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateStatusProvider.java
++++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateStatusProvider.java
+@@ -294,12 +294,20 @@ public abstract class UpdateStatusProvider implements ActivityStateListener {
+                 }
+             }
+         } else {
+-            // used by Bromite to resolve update status
+-            // ignores Omaha status
+-            @UpdateState
+-            int inlineState = mInlineController.getStatus();
+-            mStatus.updateState = inlineState;
+-            mStatus.updateUrl = mInlineController.getUpdateUrl();
++            SharedPreferences prefs = OmahaPrefUtils.getSharedPreferences();
++            VersionNumber release = VersionNumber.fromReleaseTag(OmahaPrefUtils.getLatestReleaseTag());
++            String latest = release == null ? null : release.toString();
++            @UpdateState int inlineState = mInlineController.getStatus();
++            if (!prefs.getBoolean(OmahaPrefUtils.PREF_ALLOW_INLINE_UPDATE, false)) {
++                mStatus = new UpdateStatus();
++            } else if (inlineState != UpdateState.NONE) {
++                mStatus.updateState = inlineState;
++                mStatus.updateUrl = mInlineController.getUpdateUrl();
++                mStatus.latestVersion = latest;
++            } else if (!TextUtils.equals(latest, mStatus.latestVersion)) {
++                // A new check cleared or replaced the cached release.
++                mStatus = new UpdateStatus();
++            }
+         }
+ 
+         if (!mRecordedInitialStatus) {
+@@ -371,17 +379,16 @@ public abstract class UpdateStatusProvider implements ActivityStateListener {
+             UpdateStatus status = new UpdateStatus();
+ 
+             SharedPreferences preferences = OmahaPrefUtils.getSharedPreferences();
+-            status.latestVersion = preferences.getString(OmahaPrefUtils.PREF_LATEST_MODIFIED_VERSION, "");
+-
++            VersionNumber latestVersion =
++                    VersionNumber.fromReleaseTag(OmahaPrefUtils.getLatestReleaseTag());
+             status.updateState = UpdateState.NONE;
+-            if (status.latestVersion != null && status.latestVersion.length() != 0) {
+-                VersionNumber latestVersion = VersionNumber.fromString(status.latestVersion);
+-                if (latestVersion == null) {
+-                   Log.e(TAG, "BromiteUpdater: stored latest version '%s' is invalid", status.latestVersion);
+-                } else if (OmahaPrefUtils.isNewVersionAvailableByVersion(latestVersion)) {
+-                   status.updateState = UpdateState.INLINE_UPDATE_AVAILABLE;
+-                   status.updateUrl = mInlineController.getDownloadUrl();
+-                   return status;
++            if (latestVersion != null) {
++                status.latestVersion = latestVersion.toString();
++                String url = mInlineController.getDownloadUrl();
++                if (!url.isEmpty()) {
++                    status.updateState = UpdateState.INLINE_UPDATE_AVAILABLE;
++                    status.updateUrl = url;
++                    return status;
+                 }
+                 String latestUpstreamVersion = preferences.getString(OmahaPrefUtils.PREF_LATEST_UPSTREAM_VERSION, "");
+                 if (latestUpstreamVersion != null && latestUpstreamVersion.length() != 0) {
+diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumber.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumber.java
+--- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumber.java
++++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumber.java
+@@ -8,50 +8,60 @@ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ 
+ import java.util.Locale;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
+ 
+ /** Utility for dealing with Chrome version numbers. */
+ @NullMarked
+ public class VersionNumber {
+-    private final int[] mVersion = {0, 0, 0, 0};
++    private static final String COMPONENT = "(0|[1-9][0-9]{0,9})";
++    private static final Pattern VERSION =
++            Pattern.compile(
++                    COMPONENT + "\\." + COMPONENT + "\\." + COMPONENT + "\\." + COMPONENT
++                            + "(?:-r([1-9][0-9]{0,8}))?");
++    private static final Pattern RELEASE_TAG = Pattern.compile("v(.+)-[0-9a-f]{40}");
+ 
+-    /**
+-     * Parses out the version numbers from a given version string.
+-     * @param str a version number of the format a.b.c.d, where each is an integer.
+-     * @return A VersionNumber containing the version info, or null if it couldn't be parsed.
+-     */
+-    public static @Nullable VersionNumber fromString(@Nullable String str) {
+-        if (str == null) {
+-            return null;
+-        }
++    private final int[] mVersion = new int[4];
++    private int mRevision;
+ 
+-        // Parse out the version numbers.
+-        String[] pieces = str.split("\\.");
+-        if (pieces.length != 4) {
+-            return null;
+-        }
++    /** Reads {@code v<version>-<commit>} without treating the commit as a revision. */
++    public static @Nullable VersionNumber fromReleaseTag(String tag) {
++        Matcher match = RELEASE_TAG.matcher(tag);
++        return match.matches() ? fromString(match.group(1)) : null;
++    }
++
++    /** Parses a.b.c.d or a.b.c.d-rN, as stored in the manifest and update cache. */
++    public static @Nullable VersionNumber fromString(@Nullable String str) {
++        if (str == null) return null;
++        Matcher match = VERSION.matcher(str);
++        if (!match.matches()) return null;
+ 
+         VersionNumber version = new VersionNumber();
+         try {
+             for (int i = 0; i < 4; ++i) {
+-                version.mVersion[i] = Integer.parseInt(pieces[i]);
++                version.mVersion[i] = Integer.parseInt(match.group(i + 1));
+             }
++            String revision = match.group(5);
++            if (revision != null) version.mRevision = Integer.parseInt(revision);
+         } catch (NumberFormatException e) {
+             return null;
+         }
+-
+         return version;
+     }
+ 
+     @Override
+     public String toString() {
+-        return String.format(
++        String chromium = String.format(
+                 Locale.US, "%d.%d.%d.%d", mVersion[0], mVersion[1], mVersion[2], mVersion[3]);
++        return mRevision == 0 ? chromium : chromium + "-r" + mRevision;
+     }
+ 
+     /**
+-     * @return whether this VersionNumber is smaller than the given one, going from left to right.
++     * A release must advance the APK revision without rolling back Chromium.
++     * Two legacy releases have no revision, so compare only Chromium.
+      */
+     public boolean isSmallerThan(VersionNumber version) {
++        if (mRevision != 0 && mRevision >= version.mRevision) return false;
+         for (int i = 0; i < 4; ++i) {
+             if (mVersion[i] < version.mVersion[i]) {
+                 return true;
+@@ -59,6 +69,6 @@ public class VersionNumber {
+                 return false;
+             }
+         }
+-        return false;
++        return mRevision < version.mRevision;
+     }
+ }
+diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumberTest.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumberTest.java
+--- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumberTest.java
++++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/VersionNumberTest.java
+@@ -89,6 +89,41 @@ public class VersionNumberTest {
+                 "Should have been bigger", BUILD_27_0_1453_42.isSmallerThan(BUILD_26_0_1410_49));
+     }
+ 
++    @Test
++    @Feature({"Omaha"})
++    public void testReleaseRevisions() {
++        String commit = "-1234567890abcdef1234567890abcdef12345678";
++        VersionNumber legacy = VersionNumber.fromReleaseTag("v1.2.3.4" + commit);
++        VersionNumber current = VersionNumber.fromString("1.2.3.4-r9");
++        VersionNumber next = VersionNumber.fromReleaseTag("v1.2.3.4-r10" + commit);
++        Assert.assertEquals("1.2.3.4", legacy.toString());
++        Assert.assertEquals("1.2.3.4-r10", next.toString());
++        Assert.assertTrue(legacy.isSmallerThan(current));
++        Assert.assertTrue(current.isSmallerThan(next));
++        Assert.assertFalse(next.isSmallerThan(current));
++        Assert.assertFalse(next.isSmallerThan(VersionNumber.fromString(next.toString())));
++        Assert.assertTrue(current.isSmallerThan(VersionNumber.fromString("1.2.3.5-r10")));
++        Assert.assertFalse(current.isSmallerThan(VersionNumber.fromString("1.2.3.3-r10")));
++        Assert.assertFalse(current.isSmallerThan(VersionNumber.fromString("1.2.3.5-r8")));
++        Assert.assertFalse(current.isSmallerThan(VersionNumber.fromString("1.2.3.5-r9")));
++        Assert.assertFalse(current.isSmallerThan(VersionNumber.fromString("1.2.3.5")));
++    }
++
++    @Test
++    @Feature({"Omaha"})
++    public void testInvalidReleaseVersions() {
++        Assert.assertNull(VersionNumber.fromReleaseTag("v1.2.3.4-r1"));
++        Assert.assertNull(VersionNumber.fromReleaseTag("v1.2.3.4-r1-not-a-commit"));
++        checkFailParse("1.2.3.4.");
++        checkFailParse("1.2.3.4-r");
++        checkFailParse("1.2.3.4-r0");
++        checkFailParse("1.2.3.4-r01");
++        checkFailParse("1.2.3.4-r-1");
++        checkFailParse("1.2.3.4-r1-beta");
++        checkFailParse("1.2.3.4-r1000000000");
++        checkFailParse("1.2.3.9999999999-r1");
++    }
++
+     /** Asserts that parsing a particular string should fail. */
+     public void checkFailParse(String str) {
+         VersionNumber number = VersionNumber.fromString(str);
+--
