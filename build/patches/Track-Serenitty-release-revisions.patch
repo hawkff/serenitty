@@ -15,10 +15,10 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../base/version_info/VersionInfo.java        |   5 +-
  base/version_info/version_info.cc             |   4 +-
  chrome/android/BUILD.gn                       |  12 ++
- .../inline/BromiteInlineUpdateController.java | 119 +++++++-----------
+ .../inline/BromiteInlineUpdateController.java | 118 +++++++-----------
  .../chromium/chrome/browser/NavigateTest.java |   4 +-
  .../preferences/about_settings_bridge.cc      |   2 +-
- .../chrome/browser/omaha/OmahaPrefUtils.java  |   6 +-
+ .../chrome/browser/omaha/OmahaPrefUtils.java  |   7 +-
  .../browser/omaha/UpdateMenuItemHelper.java   |   2 +-
  .../browser/omaha/UpdateStatusProvider.java   |  19 ++-
  .../chrome/browser/omaha/VersionNumber.java   |  50 +++++---
@@ -169,16 +169,16 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
 -                // Intentional fall through.
 -            default:
 +        mChecking = true;
-+        OmahaPrefUtils.resetUpdatePrefs();
 +        checkLatestVersion(latestVersion -> {
 +            mChecking = false;
-+            if (latestVersion != null && OmahaPrefUtils.isNewVersionAvailableByVersion(latestVersion)) {
++            // Keep the last confirmed release and its notification when offline.
++            if (latestVersion == null) return;
++            if (OmahaPrefUtils.isNewVersionAvailableByVersion(latestVersion)) {
 +                postStatus(UpdateStatusProvider.UpdateState.INLINE_UPDATE_AVAILABLE, getDownloadUrl());
                  return;
 -        }
 +            }
 +            postStatus(UpdateStatusProvider.UpdateState.NONE, "");
-+            if (latestVersion == null) return;
 +            checkLatestUpstreamVersion(upstream -> {
 +                if (upstream != null && OmahaPrefUtils.isNewVersionAvailableByVersion(upstream)) {
 +                    postStatus(UpdateStatusProvider.UpdateState.VULNERABLE_VERSION, VULNERABLE_VERSION_DOC_URL);
@@ -188,7 +188,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
      }
  
      private boolean shallUpdate() {
-@@ -217,41 +198,29 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
+@@ -217,41 +198,28 @@ public class BromiteInlineUpdateController implements InlineUpdateController {
  
          EndpointFetcher.nativeHeadWithNoAuth(
                  (endpointResponse) -> {
@@ -237,7 +237,6 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
 +                                redirect.length() - APK_NAME.length() - 1);
 +                        VersionNumber version = VersionNumber.fromReleaseTag(tag);
 +                        if (version != null) {
-+                            OmahaPrefUtils.updateLastPushedTimeStamp(System.currentTimeMillis());
 +                            OmahaPrefUtils.setLatestModifiedVersion(version.toString());
 +                            callback.onResult(version);
 +                            return;
@@ -316,6 +315,14 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
          if (mCurrentProductVersion == null) {
              Log.e(TAG, "BromiteUpdater: current product version is null");
              return false;
+@@ -57,6 +57,7 @@ public class OmahaPrefUtils {
+         SharedPreferences preferences = getSharedPreferences();
+         SharedPreferences.Editor editor = preferences.edit();
+         editor.putString(PREF_LATEST_MODIFIED_VERSION, version);
++        editor.putLong(PREF_TIMESTAMP_OF_REQUEST, System.currentTimeMillis());
+         editor.apply();
+     }
+ 
 diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
 --- a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
 +++ b/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/UpdateMenuItemHelper.java
